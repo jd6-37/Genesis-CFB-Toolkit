@@ -375,50 +375,82 @@ export function GoalsBox({ team }: { team: number }) {
 /** Manage XP (spec: per coach, off unless the user turns it on): on, the user spends his XP on his ratings. */
 function ManageXp({ c }: { c: DCoach }) {
   const { d, commit } = useDyn();
-  const [add, setAdd] = useState<Partial<Record<CoachRating, number>>>({});
-  const [err, setErr] = useState<string | null>(null);
   if (c.status === 'retired') return null;
+  return (
+    <div className="dy-xp">
+      <SubHead>Manage XP</SubHead>
+      <Check checked={!!c.manageXp} onChange={(on) => void commit(setManageXp(d, c.id, on))}>I spend his XP</Check>
+      <p className="dy-small dy-dim">
+        Head coaches earn XP each season: wins, postseason wins, titles, goals met and the signing class. Off: it's spent for him on his best areas when the season ends.
+        On: you spend it here, and he gets job offers from other schools each offseason (the coaching carousel). A point costs more the higher the rating: 40 XP below 70, 80 to 79, 150 to 89, 300 from 90.
+      </p>
+      {c.manageXp && <XpSpender c={c} />}
+    </div>
+  );
+}
+
+/**
+ * All of a coach's XP spread so every rating goes up by the same number of points (user, 2026-11-29: "even meaning the
+ * ratings increases, not the points spent"): whole rounds of +1 each, then +1 for the cheapest ones the rest buys.
+ */
+export function evenSpend(r: CoachRatings, xp: number): Partial<Record<CoachRating, number>> {
+  const add: Record<string, number> = {};
+  let left = xp;
+  for (let guard = 0; guard < 500; guard++) {
+    const open = COACH_RATINGS.filter((k) => r[k] + (add[k] ?? 0) < 99);
+    if (!open.length) break;
+    const cost = (k: CoachRating) => xpCost(r[k] + (add[k] ?? 0));
+    const round = open.reduce((a, k) => a + cost(k), 0);
+    if (round <= left) { for (const k of open) { left -= cost(k); add[k] = (add[k] ?? 0) + 1; } continue; }
+    for (const k of open.slice().sort((a, b) => cost(a) - cost(b) || r[a] - r[b])) if (cost(k) <= left) { left -= cost(k); add[k] = (add[k] ?? 0) + 1; }
+    break;
+  }
+  return add;
+}
+
+/** Spending a coach's XP on his ratings (his page, and the offseason's Spend coach XP step). */
+export function XpSpender({ c, onPicks }: { c: DCoach; /** The points picked and not saved yet (the XP step saves them on Continue). */ onPicks?: (add: Partial<Record<CoachRating, number>>) => void }) {
+  const { d, commit } = useDyn();
+  const [add, setAdd0] = useState<Partial<Record<CoachRating, number>>>({});
+  const setAdd = (f: Partial<Record<CoachRating, number>> | ((a: Partial<Record<CoachRating, number>>) => Partial<Record<CoachRating, number>>)) =>
+    setAdd0((a) => { const n = typeof f === 'function' ? f(a) : f; onPicks?.(n); return n; });
+  const [err, setErr] = useState<string | null>(null);
   const xp = c.xp ?? 0;
   const val = (k: CoachRating) => c.ratings[k] + (add[k] ?? 0);
   let spent = 0;
   for (const k of COACH_RATINGS) for (let i = 0; i < (add[k] ?? 0); i++) spent += xpCost(c.ratings[k] + i);
   const left = xp - spent;
   const bump = (k: CoachRating, n: number) => setAdd((a) => ({ ...a, [k]: Math.max(0, (a[k] ?? 0) + n) }));
+  const after = coachOvr(Object.fromEntries(COACH_RATINGS.map((k) => [k, val(k)])) as CoachRatings);
   return (
-    <div className="dy-xp">
-      <SubHead>Manage XP</SubHead>
-      <Check checked={!!c.manageXp} onChange={(on) => { setAdd({}); void commit(setManageXp(d, c.id, on)); }}>I spend his XP</Check>
-      <p className="dy-small dy-dim">
-        Head coaches earn XP each season: wins, postseason wins, titles, goals met and the signing class. Off: it's spent for him on his best areas when the season ends.
-        On: you spend it here, and he gets job offers from other schools each offseason (the coaching carousel). A point costs more the higher the rating: 40 XP below 70, 80 to 79, 150 to 89, 300 from 90.
-      </p>
-      {c.manageXp && (
-        <>
-          <p><span className="ui-num">{left.toLocaleString('en-US')}</span> XP to spend{spent ? ` (${spent.toLocaleString('en-US')} picked)` : ''}</p>
-          <Table>
-            <thead><tr><th className="ui-left">Rating</th><th>Now</th><th>Cost</th><th></th></tr></thead>
-            <tbody>
-              {COACH_RATINGS.map((k) => (
-                <tr key={k}>
-                  <td className="ui-left">{COACH_RATING_LABELS[k]}</td>
-                  <td className="ui-num">{val(k)}{add[k] ? <span className="dy-w"> +{add[k]}</span> : ''}</td>
-                  <td className="ui-num">{val(k) >= 99 ? '' : xpCost(val(k))}</td>
-                  <td className="dy-xp-btns">
-                    <Button variant="quiet" label={`Take 1 off ${COACH_RATING_LABELS[k]}`} disabled={!add[k]} onClick={() => bump(k, -1)}>−</Button>
-                    <Button variant="quiet" label={`Add 1 to ${COACH_RATING_LABELS[k]}`} disabled={val(k) >= 99 || xpCost(val(k)) > left} onClick={() => bump(k, 1)}>+</Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-          {err && <Note kind="error">{err}</Note>}
-          <div className="dy-row">
-            <Button disabled={!spent} onClick={() => { try { void commit(spendXp(d, c.id, add)); setAdd({}); setErr(null); } catch (e) { setErr((e as Error).message); } }}>Save</Button>
-            <Button variant="quiet" disabled={!spent} onClick={() => setAdd({})}>Reset</Button>
-          </div>
-        </>
-      )}
-    </div>
+    <>
+      <div className="dy-xp-left">
+        <span className="dy-xp-left-n">{left.toLocaleString('en-US')}</span>
+        <span className="dy-xp-left-t">XP to spend{spent ? <small>{spent.toLocaleString('en-US')} XP in unsaved points, OVR {coachOvr(c.ratings)} → {after}. Save to keep them.</small> : null}</span>
+        <Button variant="quiet" disabled={xp < Math.min(...COACH_RATINGS.map((k) => (c.ratings[k] >= 99 ? Infinity : xpCost(c.ratings[k]))))} onClick={() => setAdd(evenSpend(c.ratings, xp))}>Distribute all points evenly</Button>
+      </div>
+      <Table>
+        <thead><tr><th className="ui-left">Rating</th><th>Now</th><th>Cost</th><th></th></tr></thead>
+        <tbody>
+          {COACH_RATINGS.map((k) => (
+            <tr key={k}>
+              <td className="ui-left">{COACH_RATING_LABELS[k]}</td>
+              <td className="ui-num">{val(k)}{add[k] ? <span className="dy-w"> +{add[k]}</span> : ''}</td>
+              <td className="ui-num">{val(k) >= 99 ? '' : xpCost(val(k))}</td>
+              <td className="dy-xp-btns">
+                <Button variant="quiet" label={`Take 1 off ${COACH_RATING_LABELS[k]}`} disabled={!add[k]} onClick={() => bump(k, -1)}>−</Button>
+                <Button variant="quiet" label={`Add 1 to ${COACH_RATING_LABELS[k]}`} disabled={val(k) >= 99 || xpCost(val(k)) > left} onClick={() => bump(k, 1)}>+</Button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+      {err && <Note kind="error">{err}</Note>}
+      <div className="dy-row">
+        <Button disabled={!spent} onClick={() => { try { void commit(spendXp(d, c.id, add)); setAdd({}); setErr(null); } catch (e) { setErr((e as Error).message); } }}>Save</Button>
+        <Button variant="quiet" disabled={!spent} onClick={() => setAdd({})}>Reset</Button>
+      </div>
+    </>
   );
 }
 

@@ -5,7 +5,7 @@ import { Button, Field, Note, PageHead, Select, StepNav, Steps, SubHead, Table, 
 import { useMemo, useState } from 'react';
 import type { DPlayer, Dynasty, OffseasonEvent } from '../../core/dynasty/model';
 import {
-  applyCuts, cancelOffseason, classRankings, cutOrder, cutProblems, finishOffseason, recruitTemplates, runSigningDay,
+  applyCuts, cancelOffseason, finishCoachXp, classRankings, cutOrder, cutProblems, finishOffseason, recruitTemplates, runSigningDay,
   seasonDone, startOffseason, suggestCuts, groupMins, ROSTER_LIMIT, type RecruitTemplates,
 } from '../../core/dynasty/offseason';
 import { finishRecruiting, openRecruiting, simRecruiting } from '../../core/dynasty/recruiting';
@@ -29,6 +29,7 @@ import { applyEdits, editLock } from '../../core/dynasty/edit';
 import { sideOf } from '../../core/dynasty/numbers';
 import { POSITIONS } from '../../core/dynasty/offseason';
 import { CarouselStep, CarouselSummary } from './CarouselStep';
+import { CoachXpStep } from './CoachXpStep';
 
 export interface OffseasonActions {
   /** Saves the new dynasty (and shows errors). */
@@ -51,7 +52,8 @@ export interface OffseasonActions {
  * 2026-11-16, conferences.ts).
  */
 const STEPS = ['Coaching carousel', 'Projected depth chart', 'Players leaving', 'Recruiting', 'Signing day and cuts', 'Training', 'Training results', 'Edit players', 'Depth chart', 'Impact players', 'Conferences', 'Schedule', 'Walsh Reports', 'Download the ROM'] as const;
-const STEP_OF = { carousel: 0, depth: 1, portal: 2, recruiting: 3, signing: 3, cuts: 4, ready: 6 } as const;
+// Spend coach XP is part of step 1 (it comes right before the carousel, only when a coach of yours has XP to spend).
+const STEP_OF = { xp: 0, carousel: 0, depth: 1, portal: 2, recruiting: 3, signing: 3, cuts: 4, ready: 6 } as const;
 const FIRST_SEASON_STEP = 7;
 const SEASON_STEPS = ['players', 'depth', 'impact', 'conferences', 'schedule', 'walsh', 'rom'] as const;
 type SeasonStep = typeof SEASON_STEPS[number];
@@ -213,8 +215,9 @@ export function Offseason({ actions, busy, arg }: { actions: OffseasonActions; b
       <PageHead title={`Offseason ${st.year}`} />
       <OffSteps steps={stepList(st.mode === 'full', false, hasTransfers(d))} current={step} />
 
+      {st.step === 'xp' && <><SubHead>Spend coach XP</SubHead><CoachXpStep busy={!!busy} onContinue={(x) => actions.run('Running the coaching carousel…', () => actions.commit(finishCoachXp(x)))} /></>}
       {st.step === 'carousel' && <CarouselStep actions={actions} busy={busy} />}
-      {st.step !== 'carousel' && <CarouselSummary />}
+      {st.step !== 'carousel' && st.step !== 'xp' && <CarouselSummary />}
 
       {st.step === 'depth' && <ProjectedDepth actions={actions} busy={busy} />}
 
