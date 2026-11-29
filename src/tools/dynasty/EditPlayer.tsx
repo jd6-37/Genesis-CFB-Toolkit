@@ -1,6 +1,6 @@
 // Roster editing on the player and team pages (edit.ts). Mobile first: one column of fields on phones.
 
-import { Button, Check, Field, Note, Select, SubHead } from '../../ui';
+import { Button, Check, Confirm, Field, Note, Select, SubHead } from '../../ui';
 import { useState } from 'react';
 import { applyEdits, editLock, editLook, newSkin, type PlayerEdit } from '../../core/dynasty/edit';
 import { AGE_LABELS, AGES, BEARD_LABELS, BEARD_STYLES, EYE_COLOR_LABELS, HAIR_COLOR_LABELS, HAIR_STYLE_LABELS, HAIR_STYLES, JAWS, lookChoices, MOUTH_LABELS, MOUTHS, NECKS, SIZE_LABELS, type LookEdit } from '../../core/dynasty/headshot';
@@ -20,6 +20,7 @@ export function EditPlayer({ p }: { p: DPlayer }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<PlayerEdit>({});
   const [error, setError] = useState<string | null>(null);
+  const [release, setRelease] = useState(false);
   const lock = editLock(d);
   if (lock) return null;
   const val = <K extends keyof PlayerEdit>(k: K) => (form[k] !== undefined ? form[k] : (p as unknown as PlayerEdit)[k]);
@@ -101,8 +102,17 @@ export function EditPlayer({ p }: { p: DPlayer }) {
       <div className="dy-row">
         <Button type="submit">Save</Button>
         <Button variant="quiet" onClick={() => { setOpen(false); setForm({}); setError(null); }}>Cancel</Button>
-        <Button variant="danger" onClick={() => void save({ team: null })}>Release him</Button>
+        <Button variant="danger" onClick={() => setRelease(true)}>Release him</Button>
       </div>
+      {release && (
+        <Confirm
+          title={`Release ${p.first} ${p.last}?`}
+          lose={[`${p.pos} ${p.first} ${p.last} leaves ${p.team !== null ? d.teams[p.team].school : 'his team'} for good, off the roster and the depth chart`]}
+          go="Release him" stay="Keep him"
+          onStay={() => setRelease(false)}
+          onGo={() => { setRelease(false); void save({ team: null }); }}
+        />
+      )}
     </form>
   );
 }
