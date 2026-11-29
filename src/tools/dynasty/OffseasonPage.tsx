@@ -50,7 +50,7 @@ export interface OffseasonActions {
  * state; the last six come once the new season is set up and can be visited in any order (Conferences: user,
  * 2026-11-16, conferences.ts).
  */
-const STEPS = ['Coaching carousel', 'Projected depth chart', 'Players leaving', 'Transfer portal', 'Signing day and cuts', 'Training', 'Training results', 'Edit players', 'Depth chart', 'Impact players', 'Conferences', 'Schedule', 'Walsh Reports', 'Download the ROM'] as const;
+const STEPS = ['Coaching carousel', 'Projected depth chart', 'Players leaving', 'Recruiting', 'Signing day and cuts', 'Training', 'Training results', 'Edit players', 'Depth chart', 'Impact players', 'Conferences', 'Schedule', 'Walsh Reports', 'Download the ROM'] as const;
 const STEP_OF = { carousel: 0, depth: 1, portal: 2, recruiting: 3, signing: 3, cuts: 4, ready: 6 } as const;
 const FIRST_SEASON_STEP = 7;
 const SEASON_STEPS = ['players', 'depth', 'impact', 'conferences', 'schedule', 'walsh', 'rom'] as const;
