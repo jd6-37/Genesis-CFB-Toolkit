@@ -8,7 +8,7 @@ import type { Dynasty } from '../src/core/dynasty/model';
 import { editionOf } from '../src/core/dynasty/edition';
 import { autoSpend, finishCarousel, fireCoach, goalResults, goalsFor, hotSeat, openings, placeCoach, setManageXp, spendXp, tenure, xpCost } from '../src/core/dynasty/carousel';
 import { rng } from '../src/core/dynasty/model';
-import { cancelOffseason, startOffseason } from '../src/core/dynasty/offseason';
+import { canSpendXp, cancelOffseason, finishCoachXp, startOffseason } from '../src/core/dynasty/offseason';
 import { coachTransfers, developmentBoost, recruitingDiscount, simNudges, transferFactor } from '../src/core/dynasty/coachEffects';
 import { DYN_AREA } from '../src/core/dynasty/dynastyArea';
 /** A season ROM's team OVRs (the dynasty area's OVR1 table, header +0x18). */
@@ -102,14 +102,34 @@ function carouselChecks(c: Dynasty, ok: (name: string) => void) {
   // The carousel: the offseason's first step.
   const user = c.userTeams[0] ?? 0;
   const managed = setManageXp(c, c.coaches!.find((x) => x.team === user)!.id, true);
+  const mid = managed.coaches!.find((x) => x.team === user)!.id;
+  // Spend coach XP (user, 2026-11-29): the offseason starts there when a managed coach has XP to spend.
+  const rich2 = { ...managed, coaches: managed.coaches!.map((x) => (x.id === mid ? { ...x, xp: 500 } : x)) };
+  const ox = startOffseason(rich2, { seed: 3, force: true });
+  assert.equal(ox.offseason!.step, 'xp', 'XP to spend: the Spend coach XP step first');
+  const earned = ox.offseason!.coachXp!.xp[mid] ?? 0;
+  assert.equal(ox.coaches![mid].xp, 500 + earned, 'the season\'s XP is added once');
+  const back0 = cancelOffseason(ox);
+  assert.deepEqual(back0.coaches, rich2.coaches, 'starting over from the XP step gives the coaches back as they were');
+  assert.equal(back0.coachXpYear, undefined);
+  const spent = spendXp(ox, mid, { recruiting: 1 });
+  const ocar = finishCoachXp(spent);
+  assert.equal(ocar.offseason!.step, 'carousel');
+  assert.equal(ocar.coaches![mid].ratings.recruiting, rich2.coaches![mid].ratings.recruiting + 1, 'the carousel works on the new ratings');
+  const back1 = cancelOffseason(ocar);
+  assert.equal(back1.coaches![mid].ratings.recruiting, rich2.coaches![mid].ratings.recruiting + 1, 'starting over keeps the XP spent');
+  const again = startOffseason(back1, { seed: 3, force: true });
+  assert.equal(again.coaches![mid].xp, spent.coaches![mid].xp, 'and doesn\'t add the season\'s XP again');
+  assert.equal(again.offseason!.step, 'xp', 'left-over XP: the step again');
   const o = startOffseason(managed, { seed: 3, force: true });
-  assert.equal(o.offseason!.step, 'carousel');
-  assert.ok(o.coaches!.every((x) => x.status !== 'coach' || x.team !== null));
+  assert.equal(o.offseason!.step, canSpendXp(o.coaches![mid]) ? 'xp' : 'carousel');
+  const oc = o.offseason!.step === 'xp' ? finishCoachXp(o) : o;
+  assert.ok(oc.coaches!.every((x) => x.status !== 'coach' || x.team !== null));
   assert.throws(() => placeCoach(c, 0, 0), /carousel/);
   // The user's changes: fire a coach, put a pool coach on another team.
   const target = (user + 1) % n;
-  const pool = o.coaches!.find((x) => x.status === 'pool')!;
-  let x = fireCoach(o, user);
+  const pool = oc.coaches!.find((x) => x.status === 'pool')!;
+  let x = fireCoach(oc, user);
   assert.ok(openings(x).includes(user));
   x = placeCoach(x, pool.id, target);
   assert.equal(x.coaches![pool.id].team, target);
@@ -122,10 +142,10 @@ function carouselChecks(c: Dynasty, ok: (name: string) => void) {
   assert.ok(done.coaches!.every((y) => y.status !== 'retired' || y.team === null));
   assert.equal(done.coaches![pool.id].team, target, 'the user\'s pick stays');
   const back = cancelOffseason(done);
-  assert.deepEqual(back.coaches, managed.coaches, 'starting the offseason over restores the coaches');
-  const st = o.offseason!.carousel!;
+  assert.deepEqual(back.coaches, oc.offseason!.carousel!.before, 'starting the offseason over restores the coaches as the carousel found them');
+  const st = oc.offseason!.carousel!;
   effectChecks(c, done, ok);
-  moreChecks(c, o, ok);
+  moreChecks(c, oc, ok);
   ok(`coaching carousel: ${st.retired.length} retired, ${st.fired.length} fired, ${done.offseason!.carousel!.moves.length} hired; offers to the managed coach: ${(st.offers[managed.coaches!.find((y) => y.team === user)!.id] ?? []).length}; goals, hot seat, XP`);
 }
 

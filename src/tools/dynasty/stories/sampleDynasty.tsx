@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { readSnapshot, type Snapshot } from '../../../core/dynasty/snapshot';
 import { seasonView } from '../../../core/dynasty/derive';
 import { setRatingScale } from '../../../core/dynasty/ratings';
-import { confirmDepth, recruitTemplates, startOffseason } from '../../../core/dynasty/offseason';
+import { confirmDepth, finishCoachXp, recruitTemplates, startOffseason } from '../../../core/dynasty/offseason';
 import { finishCarousel } from '../../../core/dynasty/carousel';
 import { openRecruiting, simRecruiting } from '../../../core/dynasty/recruiting';
 import type { Dynasty } from '../../../core/dynasty/model';
@@ -23,7 +23,8 @@ const loads: Partial<Record<Stage, Promise<Snapshot>>> = {};
 
 /** The sample's offseason with the coaching carousel done (every opening filled by the computer). */
 function carousel(s: Snapshot): Snapshot {
-  const x = startOffseason(s.dynasty, { seed: 7, force: true });
+  let x = startOffseason(s.dynasty, { seed: 7, force: true });
+  if (x.offseason!.step === 'xp') x = finishCoachXp(x);
   return { ...s, dynasty: x.offseason!.step === 'carousel' ? finishCarousel(x) : x };
 }
 
@@ -35,6 +36,7 @@ function leaving(s: Snapshot): Snapshot {
 
 function recruiting(s: Snapshot): Snapshot {
   let x = startOffseason(s.dynasty, { seed: 7, force: true });
+  if (x.offseason!.step === 'xp') x = finishCoachXp(x);
   if (x.offseason!.step === 'carousel') x = finishCarousel(x);
   x = confirmDepth(x);
   x = openRecruiting(x, recruitTemplates(x));

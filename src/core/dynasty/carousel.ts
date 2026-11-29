@@ -340,26 +340,22 @@ export function nextCoachPrestige(c: DCoach, title: boolean, fired: boolean) {
 }
 
 /**
- * The season is over: every head coach's XP (spent for him unless the user manages him), aging, prestige; then
- * retirements, firings, and the job offers to the coaches the user manages. The coaches change in the dynasty;
- * the rest waits in the carousel state for the user (offers, changes) and `finishCarousel` (the hiring).
+ * The season's XP for every head coach (spent for him unless the user manages him), aging and prestige: once a
+ * season, at the offseason's start (before Spend coach XP).
  */
-export function startCarousel(d: Dynasty, seed: number): { coaches: DCoach[]; carousel: CarouselState; events: OffseasonEvent[]; coachQueue: { player: number; year: number }[] } {
+export function creditCoachXp(d: Dynasty, seed: number): { coaches: DCoach[]; xp: Record<number, number> } {
   const r = rng((seed ^ 0xc0ac4) >>> 0);
   const si = d.seasons.length - 1;
   const v = seasonView(d, d.seasons[si]);
   const year = d.seasons[si].year;
-  const before = d.coaches!;
-  const st: CarouselState = { xp: {}, retired: [], fired: [], offers: {}, moves: [], before, queueBefore: d.coachQueue };
-  const events: OffseasonEvent[] = [];
-  let coaches = before.map((c) => ({ ...c }));
-  // XP, aging and prestige for the season's head coaches.
+  const xpOf: Record<number, number> = {};
+  const coaches = d.coaches!.map((c) => ({ ...c, ratings: { ...c.ratings } }));
   for (const c of coaches) {
     if (c.status === 'retired') continue;
     const team = d.seasons[si].coach?.indexOf(c.id) ?? -1;
     if (team >= 0 && v.done) {
       const xp = seasonXp(d, si, team, v).total;
-      st.xp[c.id] = xp;
+      xpOf[c.id] = xp;
       c.xp = (c.xp ?? 0) + xp;
       if (!c.manageXp) { const s = autoSpend(c.ratings, c.xp, r); c.ratings = s.ratings; c.xp = s.xp; }
       c.prestige = nextCoachPrestige(c, v.champion === team, false);
@@ -367,6 +363,23 @@ export function startCarousel(d: Dynasty, seed: number): { coaches: DCoach[]; ca
     // From about 65 his ratings slip a little each year (spec, aging).
     if (coachAge(c, year + 1) >= 65) for (const k of COACH_RATINGS) if (r() < 0.4) c.ratings[k] = Math.max(30, c.ratings[k] - 1);
   }
+  return { coaches, xp: xpOf };
+}
+
+/**
+ * The season is over (its XP already added: creditCoachXp): retirements, firings, and the job offers to the coaches
+ * the user manages. The coaches change in the dynasty;
+ * the rest waits in the carousel state for the user (offers, changes) and `finishCarousel` (the hiring).
+ */
+export function startCarousel(d: Dynasty, seed: number): { coaches: DCoach[]; carousel: CarouselState; events: OffseasonEvent[]; coachQueue: { player: number; year: number }[] } {
+  // Its own random stream (the XP's is creditCoachXp's), so the results don't depend on whether XP was spent first.
+  const r = rng((seed ^ 0xc0ac5) >>> 0);
+  const si = d.seasons.length - 1;
+  const year = d.seasons[si].year;
+  const before = d.coaches!;
+  const st: CarouselState = { xp: {}, retired: [], fired: [], offers: {}, moves: [], before, queueBefore: d.coachQueue };
+  const events: OffseasonEvent[] = [];
+  let coaches = before.map((c) => ({ ...c }));
   // Retirements: from 60 a yearly chance that rises with age (most are gone by about 75).
   for (const c of coaches) {
     if (c.status === 'retired') continue;

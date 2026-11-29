@@ -18,7 +18,8 @@
 import { newerRomMessage, readManifest } from '../manifest';
 import { impactTable } from './impact';
 import { writeDynastySim, writeDynastyStats } from './seasonSim';
-import { startCarousel } from './carousel';
+import { creditCoachXp, startCarousel, xpCost } from './carousel';
+import { COACH_RATINGS, type DCoach } from './coaches';
 import { developmentBoost, headCoach, recruitingLift, simNudges, transferFactor } from './coachEffects';
 import { pollSet, preseasonPoll } from './poll';
 import { seasonReports } from './walshStore';
@@ -84,7 +85,7 @@ export function groupMins(R: OffseasonRules = DEFAULT_RULES): { name: string; po
 /** The defaults (rules.ts has the dynasty's own). */
 export const GROUP_MIN = groupMins();
 
-export type OffseasonStep = 'carousel' | 'depth' | 'portal' | 'recruiting' | 'signing' | 'cuts' | 'ready';
+export type OffseasonStep = 'xp' | 'carousel' | 'depth' | 'portal' | 'recruiting' | 'signing' | 'cuts' | 'ready';
 
 export interface OffseasonState {
   /** The season that just ended. */
@@ -93,6 +94,9 @@ export interface OffseasonState {
   seed: number;
   /** The players as they were when the offseason started (to start it over). */
   before: DPlayer[];
+  /** Spend coach XP (step 'xp', user 2026-11-29): the season's XP per head coach, and the coaches and queue as they
+      were before it was added (starting over from this step gives it back fresh). */
+  coachXp?: { xp: Record<number, number>; before: DCoach[]; queueBefore?: { player: number; year: number }[]; fresh: boolean };
   events: OffseasonEvent[];
   /** Development of every returning player: OVR before and after (filled at the end of the offseason). */
   growth: { player: number; from: number; to: number }[];
@@ -295,12 +299,38 @@ export function startOffseason(d: Dynasty, opt: { seed?: number; force?: boolean
     st.train!.push({ player: p.id, leaving: p.cls, starter: inGame.has(p.id) });
     return { ...p, cls: CLASSES[Math.min(4, CLASSES.indexOf(p.cls) + 1)] };
   });
-  // Coaches (carousel.ts): the season's XP, retirements, firings and job offers; the carousel is the first step.
+  // Coaches (carousel.ts): the season's XP (once a season: starting the offseason over keeps what was spent; user,
+  // 2026-11-29), then, when the user manages a coach's XP, the Spend coach XP step; then retirements, firings and
+  // job offers, the carousel.
   if (d.coaches) {
-    const c = startCarousel({ ...d, players, offseason: st }, st.seed);
-    return { ...d, players, coaches: c.coaches, coachQueue: c.coachQueue.length ? c.coachQueue : undefined, offseason: { ...st, step: 'carousel', carousel: c.carousel, events: [...st.events, ...c.events] } };
+    const fresh = d.coachXpYear !== year;
+    const credited = fresh ? creditCoachXp({ ...d, players }, st.seed) : { coaches: d.coaches, xp: {} };
+    const x: Dynasty = { ...d, players, coaches: credited.coaches, coachXpYear: year, offseason: st };
+    // The step shows whenever one of the user's coaches has XP he can spend (user, 2026-11-29: also left over after
+    // starting the offseason over).
+    if (credited.coaches.some(canSpendXp)) {
+      return { ...x, offseason: { ...st, step: 'xp', coachXp: { xp: credited.xp, before: d.coaches, queueBefore: d.coachQueue, fresh } } };
+    }
+    return runCarousel(x, credited.xp);
   }
   return { ...d, players, offseason: st };
+}
+
+/** A coach whose XP the user manages and who has enough for at least one point. */
+export const canSpendXp = (c: DCoach) => !!c.manageXp && c.status !== 'retired' && COACH_RATINGS.some((k) => c.ratings[k] < 99 && xpCost(c.ratings[k]) <= (c.xp ?? 0));
+
+/** The carousel's firings, retirements and offers on the coaches as they are now (after any XP spent). */
+function runCarousel(d: Dynasty, xp: Record<number, number>): Dynasty {
+  const st = d.offseason!;
+  const c = startCarousel(d, st.seed);
+  const { coachXp: _done, ...rest } = st;
+  return { ...d, coaches: c.coaches, coachQueue: c.coachQueue.length ? c.coachQueue : undefined, offseason: { ...rest, step: 'carousel', carousel: { ...c.carousel, xp: { ...xp, ...(st.coachXp?.xp ?? {}) } }, events: [...st.events, ...c.events] } };
+}
+
+/** Spend coach XP is done: on to the coaching carousel, which decides firings and offers with the new ratings. */
+export function finishCoachXp(d: Dynasty): Dynasty {
+  if (d.offseason?.step !== 'xp') throw new Error('This isn\'t the Spend coach XP step.');
+  return runCarousel(d, d.offseason.coachXp?.xp ?? {});
 }
 
 /** A team's projected depth chart for next season: the one the user set, else the computer's. */
@@ -343,7 +373,11 @@ export function confirmDepth(d: Dynasty, projected: Record<number, (number | nul
 /** Starts the offseason over (the players as they were before it). */
 export function cancelOffseason(d: Dynasty): Dynasty {
   if (!d.offseason) return d;
-  return { ...d, players: d.offseason.before, ...(d.offseason.carousel ? { coaches: d.offseason.carousel.before, coachQueue: d.offseason.carousel.queueBefore } : {}), offseason: undefined };
+  const o = d.offseason;
+  // From the XP step: the coaches as they were, and the season's XP not added yet. Later: the coaches as the carousel
+  // found them, so the XP spent stays and isn't added again (coachXpYear).
+  if (o.coachXp) return { ...d, players: o.before, coaches: o.coachXp.before, coachQueue: o.coachXp.queueBefore, coachXpYear: o.coachXp.fresh ? undefined : d.coachXpYear, offseason: undefined };
+  return { ...d, players: o.before, ...(o.carousel ? { coaches: o.carousel.before, coachQueue: o.carousel.queueBefore } : {}), offseason: undefined };
 }
 
 // ---- 2. transfer portal

@@ -274,6 +274,8 @@ export interface Dynasty {
   coachQueue?: { player: number; year: number }[];
   /** The user's teams' coaches can be fired too (spec: a setting; absent = yes). */
   yourCoachFired?: boolean;
+  /** The season whose coach XP has been added (offseason.ts): starting the offseason over doesn't add it twice. */
+  coachXpYear?: number;
   /** Coach job security, 0-10 (Offseason rules; absent = 5, about real life): how easily coaches are fired. 0 fires
       about 6× as often, 10 fires nobody (user, 2026-11-29). */
   coachSecurity?: number;
