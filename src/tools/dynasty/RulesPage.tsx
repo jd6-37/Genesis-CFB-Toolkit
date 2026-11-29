@@ -1,6 +1,6 @@
 // Offseason rules (user, 2026-11-12): every number the computer's offseason uses, behind a spoiler warning,
 // with each section's reset, a reset for everything, and rules files to move them between dynasties.
-import { Button, Check, Modal, Note, PageHead, SubHead } from '../../ui';
+import { Button, Check, Confirm, Modal, Note, PageHead, SubHead } from '../../ui';
 import { useRef, useState } from 'react';
 import {
   DEFAULT_RULES, RULE_SECTIONS, changedRules, readRulesFile, ruleProblems, rulesFileText, rulesOf, setRules,
@@ -43,6 +43,7 @@ export function Rules({ actions, busy }: { actions: OffseasonActions; busy: stri
   const [ok, setOk] = useState(() => { try { return sessionStorage.getItem(SEEN_KEY) === '1'; } catch { return false; } });
   const [draft, setDraft] = useState<OffseasonRules>(() => rulesOf(d));
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [reset, setReset] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const saved = rulesOf(d);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
@@ -88,8 +89,18 @@ export function Rules({ actions, busy }: { actions: OffseasonActions; busy: stri
       <div className="dy-row">
         <Button disabled={!dirty || !!busy} onClick={() => save(draft, 'The rules are saved.')}>Save changes</Button>
         <Button variant="quiet" disabled={!dirty} onClick={() => { setDraft(saved); setMsg(null); }}>Undo changes</Button>
-        <Button variant="quiet" disabled={!!busy} onClick={() => { setDraft(DEFAULT_RULES); save(DEFAULT_RULES, 'Every rule is back to its default.'); }}>Reset everything</Button>
+        <Button variant="quiet" disabled={!!busy} onClick={() => setReset(true)}>Reset everything</Button>
       </div>
+      {reset && (
+        <Confirm
+          title="Reset every rule?"
+          lose={[changedCount ? `Your ${changedCount} changed ${changedCount === 1 ? 'rule' : 'rules'}: every rule goes back to its default and is saved` : 'Every rule goes back to its default and is saved', ...(dirty ? ['Your unsaved changes'] : [])]}
+          note="Export the rules first if you may want them back."
+          go="Reset every rule" stay="Keep my rules"
+          onStay={() => setReset(false)}
+          onGo={() => { setReset(false); setDraft(DEFAULT_RULES); save(DEFAULT_RULES, 'Every rule is back to its default.'); }}
+        />
+      )}
       <div className="dy-row">
         <Button variant="quiet" onClick={() => download(`${d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'dynasty'}-offseason-rules.json`, rulesFileText(d))}>Export rules</Button>
         <Button variant="quiet" disabled={!!busy} onClick={() => fileRef.current?.click()}>Import rules</Button>

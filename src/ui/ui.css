@@ -430,3 +430,12 @@ a.ui-button.ui-button-chrome, a.ui-button.ui-button-chrome:hover { color: var(--
   .ui-padtest { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
   .ui-padtest > .ui-padd { grid-row: span 3; max-height: 52vh; }
 }
+
+/* Confirm: a warning before an action that can't be undone; its buttons stay in view on short screens. */
+.ui-confirm { border-left: 4px solid var(--bad); background: var(--bad-wash); padding: var(--sp-3) var(--sp-4); }
+.ui-confirm p, .ui-confirm-keep p { margin: 0 0 var(--sp-2); }
+.ui-confirm ul, .ui-confirm-keep ul { margin: 0; padding-left: var(--sp-5); }
+.ui-confirm li, .ui-confirm-keep li { margin-bottom: var(--sp-1); }
+.ui-confirm-keep { margin-top: var(--sp-3); padding: 0 var(--sp-4); color: var(--text-muted); }
+.ui-confirm-note { margin: var(--sp-3) 0 0; font-size: var(--fs-2); color: var(--text-muted); }
+.ui-modal:has(.ui-confirm) .ui-modal-actions { position: sticky; bottom: calc(-1 * var(--sp-5)); margin-bottom: calc(-1 * var(--sp-5)); padding: var(--sp-3) 0 var(--sp-5); background: var(--surface-raised); }

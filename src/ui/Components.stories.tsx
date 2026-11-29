@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
-import { Button, Check, Combobox, Segments, Stepper, Field, LinkSwitch, FileButton, DataTable, Empty, Masthead, Meter, Modal, NavBar, Note, Num, PageHead, Row, Select, Stat, Steps, SubHead, Table, Tabs, ThemeToggle } from './index';
+import { Button, Check, Combobox, Confirm, Segments, Stepper, Field, LinkSwitch, FileButton, DataTable, Empty, Masthead, Meter, Modal, NavBar, Note, Num, PageHead, Row, Select, Stat, Steps, SubHead, Table, Tabs, ThemeToggle } from './index';
 
 const meta: Meta = { title: 'Components' };
 export default meta;
@@ -308,4 +308,17 @@ export const StepperStory: Story = {
       </div>
     );
   },
+};
+
+/** Confirm: the warning before an action that can't be undone (safe button first, the action in the danger style). */
+export const ConfirmWarning: StoryObj = {
+  render: () => (
+    <Confirm
+      title="Start the offseason over?"
+      lose={['The coaching carousel: who was fired, retired and hired', 'Your projected depth chart', 'Who left your team and who entered the transfer portal', 'Recruiting: 3 weeks done, your board and offers, and 5 commitments to you']}
+      keep={['The 2026 season, its results and your imported saves', 'Coach XP you already spent']}
+      note="The offseason starts again from the end of the season, and everything in it is decided again."
+      go="Start the offseason over" stay="Keep going" onGo={() => {}} onStay={() => {}}
+    />
+  ),
 };

@@ -2,7 +2,7 @@
 // offer after a save import (Manage), the upgrade window, Manage's Game version rows, the What's next line and the
 // offseason's version choice.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Button, Check, FileButton, Modal, Note } from '../../ui';
+import { Button, Check, Confirm, FileButton, Modal, Note } from '../../ui';
 import { readManifest } from '../../core/manifest';
 import { sha1Hex } from '../../core/bytes';
 import { openRom } from '../../core/romfile';
@@ -271,6 +271,7 @@ export function UpgradeCard({ d, up }: { d: Dynasty; up: Upgrader }) {
 
 /** Manage, This season: the game version, the kept original game and an upgrade waiting for its save (mockup 5). */
 export function VersionRows({ d, up, busy, commit }: { d: Dynasty; up: Upgrader; busy: boolean; commit: (next: Dynasty) => Promise<void> }) {
+  const [removeAsk, setRemoveAsk] = useState(false);
   const i = up.info;
   const pend = pendingUpgrade(d);
   const s = d.seasons[d.seasons.length - 1];
@@ -296,9 +297,19 @@ export function VersionRows({ d, up, busy, commit }: { d: Dynasty; up: Upgrader;
       )}
       <p className="dy-small dy-dim">
         {i?.original
-          ? <>The original game is kept in this browser (about 2 MB), so a new version is patched without a file. <Button variant="link" onClick={up.removeOriginal}>Remove it</Button></>
+          ? <>The original game is kept in this browser (about 2 MB), so a new version is patched without a file. <Button variant="link" onClick={() => setRemoveAsk(true)}>Remove it</Button></>
           : <>An upgrade asks for the new ROM or the original game once; the app then keeps the original game for the next one.</>}
       </p>
+      {removeAsk && (
+        <Confirm
+          title="Remove the original game?"
+          lose={['The copy of the original game kept in this browser: the next upgrade asks for the new ROM or the original game file again']}
+          keep={['Your dynasty and its season ROMs']}
+          go="Remove it" stay="Keep it"
+          onStay={() => setRemoveAsk(false)}
+          onGo={() => { setRemoveAsk(false); up.removeOriginal(); }}
+        />
+      )}
       {/* Release candidates and test builds in the upgrade prompts (user, 2026-11-27): last in Game version, beside the
           check it changes; turning it on checks right away. */}
       <div className="dy-setup-switch">

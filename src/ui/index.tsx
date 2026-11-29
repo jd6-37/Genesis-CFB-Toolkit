@@ -443,6 +443,41 @@ export function Modal({ title, children, actions, onClose, media, sub, wide = fa
   );
 }
 
+/**
+ * A warning before an action that can't be undone (user, 2026-11-29: "The 'start the offseason over' button needs a
+ * warning"): what will be lost, what stays, and two buttons — the safe one first, the action in the danger style.
+ * Esc, a click outside or the safe button closes it without doing anything.
+ */
+export function Confirm({ title, lose, keep, note, go, stay = 'Cancel', onGo, onStay }: {
+  title: string;
+  /** What the action throws away or changes for good, one line each. */
+  lose: ReactNode[];
+  /** What it leaves as it is (optional). */
+  keep?: ReactNode[];
+  /** One more line under the lists (optional). */
+  note?: ReactNode;
+  /** The action's button: say what it does ("Start the offseason over"). */
+  go: string;
+  stay?: string;
+  onGo: () => void; onStay: () => void;
+}) {
+  return (
+    <Modal title={title} onClose={onStay} actions={<><Button variant="quiet" onClick={onStay}>{stay}</Button><Button variant="danger" onClick={onGo}>{go}</Button></>}>
+      <div className="ui-confirm">
+        <p className="ui-confirm-head"><strong>This can't be undone.</strong> You lose:</p>
+        <ul className="ui-confirm-lose">{lose.map((l, i) => <li key={i}>{l}</li>)}</ul>
+      </div>
+      {keep && keep.length > 0 && (
+        <div className="ui-confirm-keep">
+          <p>This stays:</p>
+          <ul>{keep.map((l, i) => <li key={i}>{l}</li>)}</ul>
+        </div>
+      )}
+      {note && <p className="ui-confirm-note">{note}</p>}
+    </Modal>
+  );
+}
+
 /** A controller button as the game draws it on its hints: a white circle with the letter, or START, or the
     D-pad (`dpad`, or one direction: `up`, `down`, `left`, `right`). Put it in a sentence or a controls list. */
 export type GlyphKey = 'A' | 'B' | 'C' | 'X' | 'Y' | 'Z' | 'START' | 'MODE' | 'dpad' | 'up' | 'down' | 'left' | 'right';

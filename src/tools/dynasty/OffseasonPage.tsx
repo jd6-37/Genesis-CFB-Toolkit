@@ -1,7 +1,7 @@
 // The offseason, step by step: departures, the transfer portal, signing day, cuts, the next season.
 import { fcsLabel } from '../../core/dynasty/fcs';
 import { VersionPick, type Upgrader } from './Upgrade';
-import { Button, Field, Note, PageHead, Select, StepNav, Steps, SubHead, Table, Tabs } from '../../ui';
+import { Button, Confirm, Field, Note, PageHead, Select, StepNav, Steps, SubHead, Table, Tabs } from '../../ui';
 import { useMemo, useState } from 'react';
 import type { DPlayer, Dynasty, OffseasonEvent } from '../../core/dynasty/model';
 import {
@@ -55,6 +55,27 @@ const STEPS = ['Coaching carousel', 'Projected depth chart', 'Players leaving', 
 // Spend coach XP is part of step 1 (it comes right before the carousel, only when a coach of yours has XP to spend).
 const STEP_OF = { xp: 0, carousel: 0, depth: 1, portal: 2, recruiting: 3, signing: 3, cuts: 4, ready: 6 } as const;
 const FIRST_SEASON_STEP = 7;
+
+/** What Start the offseason over throws away, by how far the offseason has come. */
+export function restartLoses(d: Dynasty): string[] {
+  const st = d.offseason;
+  if (!st) return [];
+  const at = STEP_OF[st.step as keyof typeof STEP_OF] ?? 0;
+  const out: string[] = [];
+  if (st.step === 'xp') out.push('The Coach XP you spent on this step');
+  if (at >= 1) out.push('The coaching carousel: who was fired, retired and hired');
+  if (at >= 2) out.push('Your projected depth chart');
+  if (at >= 3) out.push(hasTransfers(d) ? 'Who left your team and who entered the transfer portal' : 'Who left your team');
+  const rs = st.recruiting;
+  if (rs) {
+    const mine = rs.prospects.filter((p) => p.committed !== null && d.userTeams.includes(p.committed)).length;
+    out.push(`Recruiting: ${rs.week === 0 ? 'your board and offers' : `${rs.week} week${rs.week === 1 ? '' : 's'} done, your board and offers`}${mine ? `, and ${mine} commitment${mine === 1 ? '' : 's'} to you` : ''}`);
+  }
+  if (at >= 4) out.push('Signing day: every signing class');
+  if (at >= 5) out.push('Your cuts and offseason training');
+  if (!out.length) out.push('Everything done in this offseason so far');
+  return out;
+}
 const SEASON_STEPS = ['players', 'depth', 'impact', 'conferences', 'schedule', 'walsh', 'rom'] as const;
 type SeasonStep = typeof SEASON_STEPS[number];
 // Without transfers (the 1994 edition) step 4 is recruiting either way.
@@ -182,6 +203,8 @@ export function Offseason({ actions, busy, arg }: { actions: OffseasonActions; b
   const events = st?.events ?? [];
   const of = <K extends OffseasonEvent['kind']>(k: K) => events.filter((e) => e.kind === k) as Extract<OffseasonEvent, { kind: K }>[];
   const users = d.userTeams;
+  const [restart, setRestart] = useState(false);
+  const [finish, setFinish] = useState(false);
 
   if (!st) {
     const done = seasonDone(d);
@@ -273,17 +296,38 @@ export function Offseason({ actions, busy, arg }: { actions: OffseasonActions; b
           <Next
             busy={busy}
             label={`Next: set up the ${st.year + 1} season`}
-            onClick={() => actions.run('Setting the depth charts…', async () => {
-              await actions.commit(finishOffseason(d), `The ${st.year + 1} season is set up. Five steps are left: your players' numbers and looks, your depth chart, the conferences, your schedule and the ROM.`);
-            })}
+            onClick={() => setFinish(true)}
           />
+          {finish && (
+            <Confirm
+              title={`Set up the ${st.year + 1} season?`}
+              lose={['Starting the offseason over: from here the offseason is done', 'Every result of this offseason becomes final: the carousel, transfers, signing day, cuts and training']}
+              keep={['The new season\'s steps: numbers and looks, your depth chart, the conferences, your schedule and the ROM']}
+              go={`Set up the ${st.year + 1} season`} stay="Not yet"
+              onStay={() => setFinish(false)}
+              onGo={() => { setFinish(false); void actions.run('Setting the depth charts…', async () => {
+                await actions.commit(finishOffseason(d), `The ${st.year + 1} season is set up. Five steps are left: your players' numbers and looks, your depth chart, the conferences, your schedule and the ROM.`);
+              }); }}
+            />
+          )}
         </>
       )}
 
       <p className="dy-small dy-dim dy-restart">
-        <Button variant="link" onClick={() => actions.run('Starting over…', () => actions.commit(cancelOffseason(d)))}>Start the offseason over</Button>
+        <Button variant="link" onClick={() => setRestart(true)}>Start the offseason over</Button>
         {' '}(back to the end of the {st.year} season).
       </p>
+      {restart && (
+        <Confirm
+          title="Start the offseason over?"
+          lose={restartLoses(d)}
+          keep={[`The ${st.year} season, its results and your imported saves`, ...(st.step === 'xp' ? [] : ['Coach XP you already spent'])]}
+          note="The offseason starts again from the end of the season, and everything in it is decided again: the carousel, who leaves and recruiting can turn out differently."
+          go="Start the offseason over" stay="Keep going"
+          onStay={() => setRestart(false)}
+          onGo={() => { setRestart(false); void actions.run('Starting over…', () => actions.commit(cancelOffseason(d))); }}
+        />
+      )}
     </section>
   );
 }
@@ -447,6 +491,7 @@ function SigningAndCuts({ actions, busy }: { actions: OffseasonActions; busy: st
   const moved = st.events.filter((e): e is Extract<OffseasonEvent, { kind: 'transfer' }> => e.kind === 'transfer');
   const [team, setTeam] = useState(firstTeam(d, focus));
   const [cuts, setCuts] = useState<Record<number, number[]>>(() => ({ ...(st.suggestedCuts ?? {}) }));
+  const [simAsk, setSimAsk] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [allClass, setAllClass] = useState(false);
   const rosters = useMemo(
@@ -589,9 +634,18 @@ function SigningAndCuts({ actions, busy }: { actions: OffseasonActions; busy: st
         </aside>
       </div>
       <div className="dy-row dy-hub-sim">
-        <Button variant="quiet" disabled={!!busy} onClick={() => actions.run('Making the cuts…', async () => actions.commit(simCuts(d, await getTemplates(d))))}>Sim the cuts</Button>
+        <Button variant="quiet" disabled={!!busy} onClick={() => setSimAsk(true)}>Sim the cuts</Button>
         <SimOffseason actions={actions} busy={busy} />
       </div>
+      {simAsk && (
+        <Confirm
+          title="Sim the cuts?"
+          lose={[`The cuts you picked: the computer cuts ${d.userTeams.length > 1 ? 'your teams' : d.teams[d.userTeams[0]].school} down to the roster limit itself`, 'The cut players leave for good']}
+          go="Sim the cuts" stay="Pick them myself"
+          onStay={() => setSimAsk(false)}
+          onGo={() => { setSimAsk(false); void actions.run('Making the cuts…', async () => actions.commit(simCuts(d, await getTemplates(d)))); }}
+        />
+      )}
     </>
   );
 }
@@ -605,7 +659,9 @@ function TrainingStep({ actions, busy }: { actions: OffseasonActions; busy: stri
   const { d } = useDyn();
   const st = d.offseason!;
   const [err, setErr] = useState<string | null>(null);
+  const [cutAsk, setCutAsk] = useState(false);
   const n = d.userTeams.reduce((a, u) => a + (st.suggestedCuts?.[u] ?? []).length, 0);
+  const cutNames = d.userTeams.flatMap((u) => (st.suggestedCuts?.[u] ?? []).map((id) => d.players[id - 1])).filter(Boolean);
   return (
     <>
       <TrainingFocus actions={actions} busy={busy} />
@@ -613,10 +669,23 @@ function TrainingStep({ actions, busy }: { actions: OffseasonActions; busy: stri
       <div className="dy-row dy-next">
         <Button disabled={!!busy} onClick={() => {
           if (trainingBad(d)) return setErr('Use exactly 100 points.');
-          void actions.run('Making the cuts and training…', async () => actions.commit(applyCuts(d, st.suggestedCuts ?? {}, await getTemplates(d))));
+          setErr(null); setCutAsk(true);
         }}>{n ? `Make the ${n} ${n === 1 ? 'cut' : 'cuts'} and train` : 'Train'}</Button>
         <Button variant="quiet" disabled={!!busy} onClick={() => actions.run('Back to the cuts…', async () => actions.commit({ ...d, offseason: { ...st, cutsPicked: false } }))}>Back to the cuts</Button>
       </div>
+      {cutAsk && (
+        <Confirm
+          title={n ? `Make the ${n} ${n === 1 ? 'cut' : 'cuts'} and train?` : 'Train?'}
+          lose={[
+            ...(n ? [`${n === 1 ? 'This player leaves' : `These ${n} players leave`} for good: ${cutNames.slice(0, 6).map((p) => `${p.pos} ${p.first} ${p.last}`).join(', ')}${cutNames.length > 6 ? ` and ${cutNames.length - 6} more` : ''}`] : []),
+            'The training focus: every player trains and his ratings change',
+            'Going back to the cuts',
+          ]}
+          go={n ? `Make the ${n === 1 ? 'cut' : 'cuts'} and train` : 'Train'} stay="Not yet"
+          onStay={() => setCutAsk(false)}
+          onGo={() => { setCutAsk(false); void actions.run('Making the cuts and training…', async () => actions.commit(applyCuts(d, st.suggestedCuts ?? {}, await getTemplates(d)))); }}
+        />
+      )}
     </>
   );
 }

@@ -7,7 +7,7 @@ import type { Dynasty } from '../../core/dynasty/model';
 import { makeSnapshot, snapshotLabel, type DSnapshot } from '../../core/dynasty/snapshot';
 import { newSnapshotKey, snapshotExpired, snapshotExpires, snapshotIdOf, snapshotPath, snapshotUrl, SNAPSHOT_DAYS, SNAPSHOT_LIMIT, SNAPSHOT_TYPE } from '../../core/dynasty/snapshotId';
 import type { TeamArt } from '../../core/dynasty/storage';
-import { Button, Modal, Note } from '../../ui';
+import { Button, Confirm, Modal, Note } from '../../ui';
 import { Ctx, firstTeam, TeamMark, type DynCtx } from './ui';
 
 const API = '/api/snapshot';
@@ -53,6 +53,7 @@ export function SharePanel({ d, art, focus, commit, ctx }: {
   const [shared, setShared] = useState<DSnapshot | null>(null);
   const [full, setFull] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+  const [del, setDel] = useState<DSnapshot | null>(null);
   // Expired snapshots (SNAPSHOT_DAYS) leave the list and the count; the server deletes their files.
   const list = (d.snapshots ?? []).filter((x) => !snapshotExpired(endOf(x)));
   const team = firstTeam(d, focus);
@@ -178,11 +179,21 @@ export function SharePanel({ d, art, focus, commit, ctx }: {
                 <span className="dy-row">
                   <Button variant="quiet" onClick={() => void copy(s.id)}>{copied === s.id ? 'Copied' : 'Copy link'}</Button>
                   <a className="ui-button ui-button-quiet" href={link(s.id)} target="_blank" rel="noopener">Open</a>
-                  <Button variant="quiet" disabled={!!busy} onClick={() => void remove(s)}>Delete</Button>
+                  <Button variant="quiet" disabled={!!busy} onClick={() => setDel(s)}>Delete</Button>
                 </span>
               </li>
             ))}
           </ul>
+          {del && (
+            <Confirm
+              title="Delete this snapshot?"
+              lose={[`The link to ${d.teams[del.team]?.school ?? 'the team'}, ${del.label}: it stops working for everyone you sent it to`]}
+              keep={['Your dynasty: only the shared copy goes']}
+              go="Delete the snapshot" stay="Keep it"
+              onStay={() => setDel(null)}
+              onGo={() => { const s = del; setDel(null); void remove(s); }}
+            />
+          )}
           <p className="dy-small dy-dim">
             A snapshot is deleted {SNAPSHOT_DAYS} days after you share it, or after you last extend it (Extend expiration: {SNAPSHOT_DAYS} days from that day, same link). Deleting one sooner breaks its link within the hour. Only this
             dynasty can delete its snapshots, so keep your dynasty file backed up: it carries them to another browser too.
