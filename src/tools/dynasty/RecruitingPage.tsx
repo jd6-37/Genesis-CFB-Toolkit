@@ -260,12 +260,20 @@ export function Recruiting({ actions, busy }: { actions: OffseasonActions; busy:
           {open && <div><dt>Offers out</dt><dd className={offers > cap ? 'dy-hub-over' : undefined}>{offers}<small> of {cap}</small></dd></div>}
         </dl>
         {open
-          ? <Button disabled={!!busy} onClick={runWeek}>{rs.week + 1 >= R.weeks ? 'Run the last week' : `Advance to week ${rs.week + 2}`}</Button>
+          ? <Button disabled={!!busy} onClick={runWeek}>{rs.week + 1 >= R.weeks ? 'Advance to signing day' : `Advance to week ${rs.week + 2}`}</Button>
           : <Button disabled={!!busy} onClick={() => actions.run('Signing day…', async () => actions.commit(finishRecruiting(d, await getTemplates(d))))}>Signing day</Button>}
       </div>
       {users.length > 1 && (
         <div className="dy-row dy-hub-teams">
           {users.map((u) => <Button key={u} variant={u === team ? 'primary' : 'quiet'} onClick={() => setTeam(u)}>{d.teams[u].school}</Button>)}
+        </div>
+      )}
+      {/* Sims right under the band, beside the week's button (user, 2026-11-29: sim single weeks or the rest). */}
+      {open && (
+        <div className="dy-row dy-hub-sim">
+          <Button variant="quiet" disabled={!!busy} onClick={() => sim(1)}>Sim week {rs.week + 1}</Button>
+          {rs.week + 1 < R.weeks && <Button variant="quiet" disabled={!!busy} onClick={() => sim(R.weeks)}>Sim the rest of recruiting</Button>}
+          <span className="dy-small dy-dim">The computer recruits for {users.length > 1 ? 'your teams' : d.teams[team].school} as for every other team (your board isn't used).</span>
         </div>
       )}
       {err && <Note kind="error">{err}</Note>}
@@ -277,12 +285,7 @@ export function Recruiting({ actions, busy }: { actions: OffseasonActions; busy:
       {tab === 'prospects' && <ProspectsTab hub={hub} portal={false} />}
       {tab === 'school' && <SchoolTab team={team} board={board} />}
       {tab === 'classes' && <ClassesTab team={team} />}
-      <div className="dy-row dy-hub-sim">
-        {open && <Button variant="quiet" disabled={!!busy} onClick={() => sim(1)}>Sim week {rs.week + 1}</Button>}
-        {open && rs.week + 1 < R.weeks && <Button variant="quiet" disabled={!!busy} onClick={() => sim(R.weeks)}>Sim the rest of recruiting</Button>}
-        <SimOffseason actions={actions} busy={busy} />
-      </div>
-      {open && <p className="dy-small dy-dim">Simming lets the computer recruit for {users.length > 1 ? 'your teams' : d.teams[team].school} that week, as for every other team (your board isn't used).</p>}
+      <SimOffseason actions={actions} busy={busy} link />
     </>
   );
 }
