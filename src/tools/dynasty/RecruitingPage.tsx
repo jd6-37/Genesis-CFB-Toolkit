@@ -21,6 +21,7 @@ import { SCHOOL_STATE, stateCode } from '../../core/dynasty/schoolStates';
 import { GROUP_OF_ROLE, roleOfPos, shownAt } from '../../core/dynasty/ratings';
 import { Empty, Headshot, heightText, hometownText, href, inkColor, mainColor, onColor, useDyn } from './ui';
 import { SimOffseason, getTemplates, type OffseasonActions } from './OffseasonPage';
+import { DepthBoard } from './DepthBoard';
 
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 const starText = (n: number) => `${n}★`;
@@ -394,7 +395,8 @@ function NilOffer({ p, hub }: { p: Prospect; hub: Hub }) {
   const rs = d.offseason!.recruiting!;
   const ask = Math.round(valueOf(p, rs.nil!.market) / 1e4) * 1e4;
   const set = hub.plan.nil?.[p.id] ?? rs.nil!.offers[hub.team]?.[p.id] ?? nilSuggest(rs, hub.team, p);
-  const step = set >= 1e6 ? 1e5 : 25e3;
+  // $10,000 either way (user, 2026-11-29: a $25,000 step was rounded to the $10,000 grid, so + gave $30,000 and − $20,000).
+  const step = 1e4;
   const left = hub.nilLeft ?? 0;
   const vs = set >= ask * 1.05 ? 'Over his ask: his interest grows faster.' : set >= ask * 0.95 ? 'About his ask.' : 'Under his ask: his interest grows slower.';
   return (
@@ -407,7 +409,7 @@ function NilOffer({ p, hub }: { p: Prospect; hub: Hub }) {
           <>
             <Stepper
               label={`NIL offer to ${playerName(p.player)}`} value={`${money(set)} a year`}
-              onDown={() => hub.setNil(p.id, set - step)} onUp={() => hub.setNil(p.id, set + step)}
+              onDown={() => hub.setNil(p.id, Math.round(set / step) * step - step)} onUp={() => hub.setNil(p.id, Math.round(set / step) * step + step)}
               downLabel={`${money(step)} less`} upLabel={`${money(step)} more`} atMin={set <= 0} atMax={left < step}
             />
             <p className="dy-small dy-dim">{vs} Room left after your offers: {money(Math.max(0, left))}.</p>
@@ -690,6 +692,9 @@ function SchoolTab({ team, board }: { team: number; board: Prospect[] }) {
     return { k, ...c };
   });
   return (
+    <>
+    <SubHead>Depth chart</SubHead>
+    <DepthBoard team={team} />
     <div className="dy-school">
       <div>
         <SubHead>What you can pitch</SubHead>
@@ -752,6 +757,7 @@ function SchoolTab({ team, board }: { team: number; board: Prospect[] }) {
         </section>
       </aside>
     </div>
+    </>
   );
 }
 
