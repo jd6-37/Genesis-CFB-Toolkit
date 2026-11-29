@@ -5,7 +5,7 @@
 import { rng } from './model';
 import type { DCoach } from './coaches';
 import { eyeColorFor, eyeRgb, type HeadshotLook } from './headshot';
-import { hexRgb, jawNeckFor } from './portrait';
+import { hexRgb, jawNeckFor, type Jaw, type Neck } from './portrait';
 
 export const COACH_HATS = ['none', 'visor', 'cap'] as const;
 export const COACH_HAT_LABELS: Record<(typeof COACH_HATS)[number], string> = { none: 'None', visor: 'Visor', cap: 'Cap' };
@@ -28,6 +28,9 @@ export interface CoachLookEdit {
   beard?: 'none' | 'stubble' | 'mustache' | 'goatee' | 'beard';
   /** Young (under 45), middle-aged (45-59) or older (60 and up) by his age; the user can change it. */
   age?: 'young' | 'middle' | 'older';
+  /** Face and neck shape (user, 2026-11-29: as players have). */
+  jaw?: Jaw;
+  neck?: Neck;
 }
 export const COACH_AGES = ['young', 'middle', 'older'] as const;
 export const COACH_BEARDS = ['none', 'stubble', 'mustache', 'goatee', 'beard'] as const;
@@ -47,7 +50,10 @@ export function coachLookChoices(c: Pick<DCoach, 'id' | 'born' | 'look'>, year: 
   let beard: Required<CoachLookEdit>['beard'] = r() < 0.12 ? 'stubble' : r() < 0.06 ? 'goatee' : 'none';
   if (beard === 'none' && rng((Math.imul(c.id + 3, 0x165667b1) ^ 0x27d4eb2f) >>> 0)() < 0.08) beard = 'mustache';
   const ageLook = age < 45 ? 'young' : age < 60 ? 'middle' : 'older'; // user, 2026-11-18
-  const gen: Required<CoachLookEdit> = { hat, glasses, hair, hairColor, skin, beard, age: ageLook };
+  // Jaw and neck: the same draws coachLook has always made (so no coach's face changes), now editable.
+  const r2 = rng((Math.imul(c.id + 11, 0x7feb352d) ^ 0x846ca68b) >>> 0);
+  const { jaw, neck } = jawNeckFor('QB', r2(), r2());
+  const gen: Required<CoachLookEdit> = { hat, glasses, hair, hairColor, skin, beard, age: ageLook, jaw, neck };
   return { ...gen, ...(c.look ?? {}) };
 }
 
@@ -56,9 +62,9 @@ export function coachLook(c: Pick<DCoach, 'id' | 'born' | 'look'>, year: number,
   const ch = coachLookChoices(c, year);
   const age = year - c.born;
   const r = rng((Math.imul(c.id + 11, 0x7feb352d) ^ 0x846ca68b) >>> 0);
-  const { jaw, neck } = jawNeckFor('QB', r(), r());
+  r(); r(); // the jaw and neck draws (coachLookChoices), kept so the eye color stays the same
   return {
-    skin: ch.skin, build: 'medium', jaw, neck, age: ch.age,
+    skin: ch.skin, build: 'medium', jaw: ch.jaw, neck: ch.neck, age: ch.age,
     hair: ch.hair === 'thinning' ? 'short' : ch.hair, thinning: ch.hair === 'thinning',
     hairColor: hexRgb(COACH_HAIR_COLORS[ch.hairColor] ?? COACH_HAIR_COLORS[0]),
     beard: ch.beard, mouth: age >= 60 ? 'serious' : (['neutral', 'smile', 'serious'] as const)[c.id % 3], eyeColor: eyeRgb(eyeColorFor(ch.skin, r())),

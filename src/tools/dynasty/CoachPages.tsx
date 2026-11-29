@@ -2,7 +2,7 @@
 // mockups" canvas): the Coaches page (every coach, by job) and a page per coach (ratings against the average
 // head coach, his record and career, real seasons marked IRL).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AGE_LABELS, BEARD_LABELS, drawHeadshot, HEAD_SIZE } from '../../core/dynasty/headshot';
+import { AGE_LABELS, BEARD_LABELS, drawHeadshot, HEAD_SIZE, JAWS, NECKS, SIZE_LABELS } from '../../core/dynasty/headshot';
 import { COACH_GLASSES, COACH_GLASSES_LABELS, COACH_HAIR, COACH_HAIR_COLOR_LABELS, COACH_HAIR_LABELS, COACH_HATS, COACH_HAT_LABELS, COACH_AGES, COACH_BEARDS, SKIN_LABELS, coachLook, coachLookChoices } from '../../core/dynasty/coachLook';
 import { SCHOOL_COLORS } from '../../core/dynasty/schoolColors';
 import {
@@ -11,6 +11,7 @@ import {
 import { Button, Check, DataTable, Empty, Field, Note, PageHead, Select, SubHead, Table, Tabs, Tag } from '../../ui';
 import { createCoach, goalResults, heatLabel, hotSeat, setCoachLook, setManageXp, spendXp, tenure, xpCost } from '../../core/dynasty/carousel';
 import type { CoachRating, CoachRatings } from '../../core/dynasty/coaches';
+import type { Dynasty } from '../../core/dynasty/model';
 import { simNudges } from '../../core/dynasty/coachEffects';
 import { href, inkColor, Locked, mainColor, onColor, TeamLink, TeamMark, teamCss, useDyn } from './ui';
 
@@ -59,12 +60,27 @@ function jobText(d: ReturnType<typeof useDyn>['d'], c: DCoach) {
 
 type Show = 'head' | 'hot' | 'pool' | 'retired' | 'all';
 
+/**
+ * Coaches just hired by a school (user, 2026-11-29: a green NEW badge after the carousel): this offseason's hires once
+ * the carousel is done, and through the season after it, the head coaches who weren't there the season before.
+ */
+export function newHires(d: Dynasty): Set<number> {
+  const st = d.offseason?.carousel;
+  if (d.offseason) return new Set(st?.done ? st.moves.filter((m) => d.coaches?.[m.coach]?.team === m.to).map((m) => m.coach) : []);
+  const [prev, cur] = d.seasons.slice(-2);
+  if (!prev?.coach || !cur?.coach || d.seasons.length < 2) return new Set();
+  return new Set(cur.coach.filter((id, t): id is number => id !== null && id !== undefined && prev.coach![t] !== id));
+}
+
+export const NewBadge = () => <span className="dy-new" title="Hired this offseason">NEW</span>;
+
 export function Coaches() {
   const { d, v } = useDyn();
   const [show, setShow] = useState<Show>('head');
   const [q, setQ] = useState('');
   const all = d.coaches ?? [];
   const year = v.season.year;
+  const fresh = useMemo(() => newHires(d), [d]);
   const rows = useMemo(() => {
     const want = q.trim().toLowerCase();
     return all
@@ -93,7 +109,7 @@ export function Coaches() {
         mine={(r) => r.c.team !== null && d.userTeams.includes(r.c.team)}
         empty="No coaches match."
         columns={[
-          { key: 'name', label: 'Coach', left: true, cell: (r) => <CoachLink coach={r.c} /> },
+          { key: 'name', label: 'Coach', left: true, cell: (r) => <><CoachLink coach={r.c} />{fresh.has(r.c.id) && <> <NewBadge /></>}</> },
           { key: 'job', label: 'Job', left: true, cell: (r) => (r.c.team !== null ? <TeamLink team={r.c.team} /> : <span className="dy-dim">{jobText(d, r.c)}</span>) },
           { key: 'age', label: 'Age', num: true, cell: (r) => coachAge(r.c, year) },
           { key: 'stars', label: 'Prestige', left: true, cell: (r) => <CoachStars stars={r.c.prestige} /> },
@@ -450,6 +466,8 @@ function EditCoachLook({ c }: { c: DCoach }) {
       <Select label="Hair color" value={String(ch.hairColor)} onChange={(x) => set({ hairColor: Number(x) })} options={COACH_HAIR_COLOR_LABELS.map((x, i) => ({ value: String(i), label: x }))} />
       <Select label="Skin tone" value={String(ch.skin)} onChange={(x) => set({ skin: Number(x) })} options={SKIN_LABELS.map((x, i) => ({ value: String(i), label: x }))} />
       <Select label="Facial hair" value={ch.beard} onChange={(x) => set({ beard: x as typeof ch.beard })} options={COACH_BEARDS.map((x) => ({ value: x, label: BEARD_LABELS[x] }))} />
+      <Select label="Jaw" value={ch.jaw} onChange={(x) => set({ jaw: x as typeof ch.jaw })} options={JAWS.map((j) => ({ value: j, label: SIZE_LABELS[j] }))} />
+      <Select label="Neck" value={ch.neck} onChange={(x) => set({ neck: x as typeof ch.neck })} options={NECKS.map((n) => ({ value: n, label: SIZE_LABELS[n] }))} />
       <Select label="Age" value={ch.age} onChange={(x) => set({ age: x as typeof ch.age })} options={COACH_AGES.map((x) => ({ value: x, label: AGE_LABELS[x] }))} />
       <div className="dy-row"><Button variant="quiet" onClick={() => setOpen(false)}>Done</Button></div>
     </div>

@@ -312,6 +312,8 @@ export interface CarouselState {
   offers: Record<number, number[]>;
   /** Done: the computer has hired for every opening. */
   done?: boolean;
+  /** The results window has been seen (it opens by itself once after the hiring; user, 2026-11-29). */
+  summarySeen?: boolean;
   moves: CoachMove[];
   /** The coaches as they were when the offseason started (to start it over). */
   before: DCoach[];
