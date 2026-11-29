@@ -174,28 +174,48 @@ export function hotSeat(d: Dynasty, coach: DCoach, seasonIndex = d.seasons.lengt
 
 export const heatLabel = (h: number) => (h >= 75 ? 'Very hot' : h >= 55 ? 'Hot' : h >= 40 ? 'Warm' : 'Safe');
 
+/** The hot seat's firing curve: none below `from`, rising to 90% at `full`. Today's schools fire sooner than in
+    1994 (about 12-20 FBS firings a year lately against about 8-10 in the 1990s); tuned with cli/carouselstudy.ts. */
+const FIRE: Record<string, { from: number; full: number }> = { '2026': { from: 37, full: 76 }, '1994': { from: 52, full: 88 } };
+const curveOf = (d: Dynasty) => { const f = FIRE[editionOf(d).id] ?? FIRE['2026']; return (h: number) => clamp(0.9 * (h - f.from) / (f.full - f.from), 0, 0.9); };
+
+/** Coach job security (Offseason rules, 0-10, 5 by default): how much more or less often coaches are fired. */
+export const securityOf = (d: Pick<Dynasty, 'coachSecurity'>) => clamp(Math.round(d.coachSecurity ?? 5), 0, 10);
+export const securityFactor = (s: number) => (s >= 10 ? 0 : 2 ** ((5 - s) / 2));
+
 /**
- * His chance of being fired after the season (spec: never in years 1-2; year 3 only after a disaster; then the hot
- * seat: from 55, rising to 90% at 90, less for a coach with a big name). Tuned with cli/carouselstudy.ts.
+ * His chance of being fired after the season. User, 2026-11-29: never in years 1-2 at a user team (absolute); a
+ * computer team very rarely fires a coach after his first season and a little more often after his second; from the
+ * third the hot seat (a disaster in year 3 too), less for a coach with a big name. Real life: about 12-20 FBS head
+ * coaches fired a year lately, of about 27-34 changes (CBS Sports, FootballScoop). Tuned with cli/carouselstudy.ts.
+ * Coach job security scales it (never past 95%).
  */
 export function firingChance(d: Dynasty, coach: DCoach, seasonIndex: number): number {
+  return Math.min(0.95, baseFiringChance(d, coach, seasonIndex) * securityFactor(securityOf(d)));
+}
+
+function baseFiringChance(d: Dynasty, coach: DCoach, seasonIndex: number): number {
   const team = d.seasons[seasonIndex]?.coach?.indexOf(coach.id) ?? -1;
   if (team < 0) return 0;
   const years = tenure(d, coach, seasonIndex);
-  if (years <= 2) return 0;
+  if (years <= 2 && d.userTeams.includes(team)) return 0;
   const v = seasonView(d, d.seasons[seasonIndex]);
   if (!v.done) return 0;
+  const h = hotSeat(d, coach, seasonIndex) ?? 0;
+  const curve = curveOf(d);
+  // A coach with a big name lasts longer (a 5-star coach about half as likely as a 1-star one).
+  const name = 1 - 0.12 * (coach.prestige - 1);
+  if (years === 1) return h >= 80 ? 0.04 * name : 0;
+  if (years === 2) return h >= 70 ? clamp(0.12 * (h - 70) / 20, 0, 0.12) * name + 0.02 : 0;
   if (years === 3) {
     const p = starsIn(d, seasonIndex, team);
     const goal = Math.round(regularGames(d) * WIN_SHARE[p]);
     const rec = regularRecord(v, team);
     const cls = classRankBefore(d, seasonIndex, team);
     const disaster = rec.w <= Math.max(1, goal - 6) && (cls === null || cls > CLASS_TARGET[p] * 1.5 + 10);
-    return disaster ? 0.9 : 0;
+    return disaster ? 0.9 : 0.6 * curve(h) * name;
   }
-  const h = hotSeat(d, coach, seasonIndex) ?? 0;
-  // A coach with a big name lasts longer (a 5-star coach about half as likely as a 1-star one).
-  return h < 55 ? 0 : clamp(0.9 * (h - 55) / 35, 0, 0.9) * (1 - 0.12 * (coach.prestige - 1));
+  return curve(h) * name;
 }
 
 // ---- XP
