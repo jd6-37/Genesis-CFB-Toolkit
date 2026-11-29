@@ -1423,3 +1423,49 @@ a.cfp-row:focus-visible { outline: var(--focus-w) solid var(--focus); outline-of
   .dy-xpstep .dy-xp-btns { white-space: nowrap; }
   .dy-xpstep .dy-xp-btns .ui-button { min-width: 40px; padding-left: 0; padding-right: 0; }
 }
+
+/* Recruiting → Advance to week N (WeekWindow.tsx): ask, recruit, then the week's commitments. */
+.dy-ww-warn { padding: var(--sp-2) var(--sp-3); background: var(--bad-wash); border-left: 4px solid var(--bad); }
+.dy-ww-working { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-5) 0; font-size: var(--fs-3); }
+.dy-ww-ball { width: 28px; height: 18px; border-radius: 50%; background: var(--star); border: 2px solid var(--rule-strong); animation: dy-ww-spin 0.9s linear infinite; flex: none; }
+@keyframes dy-ww-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .dy-ww-ball { animation: none; } }
+.dy-ww-none { padding: var(--sp-4) 0; font-size: var(--fs-3); }
+.dy-ww-commit { display: grid; gap: var(--sp-4); }
+.dy-ww-scene { position: relative; width: 100%; max-width: 360px; aspect-ratio: 128 / 112; margin: 0 auto; overflow: hidden; background: var(--cc-wall); border: 2px solid var(--rule); }
+.dy-ww-backdrop { position: absolute; inset: 0 0 14%; display: grid; grid-template-columns: repeat(3, 1fr); place-items: center; opacity: 0.45; }
+/* The cap's front panel in the 48-pixel headshot: about x 19-29, y 4-13. */
+.dy-ww-who h3 { font-size: var(--fs-6); line-height: 1; margin: 0 0 var(--sp-2); }
+.dy-ww-kicker { font: 700 var(--fs-2) var(--font-display); letter-spacing: 0.05em; text-transform: uppercase; margin: 0 0 var(--sp-1); }
+.dy-ww-line { font-size: var(--fs-4); margin: 0 0 var(--sp-2); }
+.dy-ww-stars { color: var(--star); letter-spacing: 0.05em; }
+.dy-ww-ovr { display: inline-flex; align-items: baseline; gap: var(--sp-2); font: 700 var(--fs-6)/1 var(--font-display); margin: 0 0 var(--sp-2); }
+.dy-ww-ovr span { font-size: var(--fs-2); }
+.dy-ww-ratings { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-1) var(--sp-4); margin: 0; }
+.dy-ww-ratings div { display: flex; justify-content: space-between; border-bottom: 1px solid var(--rule); padding: var(--sp-1) 0; }
+.dy-ww-ratings dd { margin: 0; font-weight: 700; }
+.dy-ww-cycle { justify-content: center; align-items: center; gap: var(--sp-3); }
+.dy-ww-h { margin: var(--sp-4) 0 var(--sp-2); }
+.dy-ww-list { list-style: none; margin: 0; padding: 0; }
+.dy-ww-list li { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--rule); min-height: 44px; }
+.dy-ww-flip { background: var(--bad-wash); padding-left: var(--sp-2) !important; }
+@media (min-width: 640px) {
+  .dy-ww-commit { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+  .dy-ww-ratings, .dy-ww-cycle { grid-column: 1 / -1; }
+  .dy-ww-ratings { grid-template-columns: repeat(4, 1fr); }
+}
+.dy-ww-stage { display: grid; gap: var(--sp-2); justify-items: center; }
+.dy-ww-quote { position: relative; margin: 0; max-width: 360px; width: 100%; padding: var(--sp-2) var(--sp-3); background: var(--surface); border: 2px solid var(--rule-strong); font: italic 600 var(--fs-3)/1.35 var(--font-body); }
+.dy-ww-quote::after { content: ''; position: absolute; left: 50%; bottom: -10px; width: 14px; height: 14px; background: var(--surface); border-right: 2px solid var(--rule-strong); border-bottom: 2px solid var(--rule-strong); transform: translateX(-50%) rotate(45deg); }
+.dy-ww-scene > canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+.dy-ww-logo { position: absolute; transform: translate(-50%, -50%); display: flex; }
+/* Short screens (the Odin 2 Portal, 960 × 540): a smaller scene so the window's buttons fit without scrolling. */
+@media (max-height: 620px) {
+  .dy-ww-scene { max-width: 230px; }
+  .dy-ww-quote { max-width: 230px; font-size: var(--fs-2); padding: var(--sp-1) var(--sp-2); }
+  .dy-ww-who h3 { font-size: var(--fs-5); }
+  .dy-ww-ovr { font-size: var(--fs-5); }
+  .dy-ww-commit { gap: var(--sp-2); }
+}
+/* The week's window keeps Continue in view while its news scrolls. */
+.ui-modal:has(.dy-ww-commit, .dy-ww-list) .ui-modal-actions { position: sticky; bottom: calc(-1 * var(--sp-5)); background: var(--surface-raised); padding: var(--sp-3) 0 var(--sp-5); margin-bottom: calc(-1 * var(--sp-5)); border-top: 1px solid var(--rule); }

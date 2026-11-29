@@ -32,6 +32,8 @@ export interface PortraitLook {
   /** Coaches: headwear in the team's colors (or hatColors), glasses. */
   hat?: 'none' | 'visor' | 'cap';
   hatColors?: [string, string];
+  /** A cap's front left plain for a logo (a recruit's commitment cap; user, 2026-11-29). */
+  capPlain?: boolean;
   glasses?: 'none' | 'square' | 'round';
 }
 
@@ -469,7 +471,8 @@ export function drawPortrait(look: PortraitLook, jersey: string, trim: string): 
       if (d > w || w < 3) continue;
       set(x, y, V[clamp(Math.round((0.6 - (x + 0.5 - cx) / w * 0.45 + (y < 5 ? 0.15 : 0)) * 3), 0, 3)]);
     }
-    if (cap) { set(Math.floor(cx), 1, V2[2]); set(Math.floor(cx) + 1, 1, V2[1]); for (let y = 3; y < 14; y++) set(Math.floor(cx), y, mix(get(Math.floor(cx), y), V[0], 0.5)); }
+    if (cap && look.capPlain) { set(Math.floor(cx), 1, V2[2]); set(Math.floor(cx) + 1, 1, V2[1]); }
+    else if (cap) { set(Math.floor(cx), 1, V2[2]); set(Math.floor(cx) + 1, 1, V2[1]); for (let y = 3; y < 14; y++) set(Math.floor(cx), y, mix(get(Math.floor(cx), y), V[0], 0.5)); }
     for (let x = 0; x < S; x++) { // the brim, then its shadow on the forehead
       const d = Math.abs(x + 0.5 - cx);
       if (d <= B.hw + 2.5) { set(x, 15, V2[x < cx ? 2 : 1]); if (d <= B.hw + 1.5) set(x, 16, V2[0]); }
@@ -499,4 +502,121 @@ export function pickW<T>(r: number, table: [T, number][]): T {
   let a = 0;
   for (const [k, w] of table) { a += w / total; if (r < a) return k; }
   return table[table.length - 1][0];
+}
+
+export const TABLE_CAP_W = 30, TABLE_CAP_H = 16;
+/**
+ * A cap lying on the table, its front to us (a recruit's commitment: the caps of the schools he turned down; user,
+ * 2026-11-29). The crown in the main color with a button on top, the brim in the trim color; a logo goes on the front.
+ */
+export function drawTableCap(main: string, brim: string): Uint8ClampedArray<ArrayBuffer> {
+  const W = TABLE_CAP_W, H = TABLE_CAP_H;
+  const px = new Uint8ClampedArray(new ArrayBuffer(W * H * 4));
+  const set = (x: number, y: number, c: RGB) => { const i = (y * W + x) * 4; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255; };
+  const V = ramp(hexRgb(main), 4, { dark: 0.22, light: 0.14 }), B = ramp(hexRgb(brim), 3, { dark: 0.24, light: 0.1 });
+  const cx = W / 2;
+  // As big as the cap on his head (user, 2026-11-29: "The hats on the table are too small").
+  const top = 11;
+  for (let y = 1; y <= top; y++) for (let x = 0; x < W; x++) { // the crown: a dome
+    const dx = (x + 0.5 - cx) / 12.6, dy = (top + 0.5 - y) / 10.6;
+    if (dx * dx + dy * dy > 1) continue;
+    set(x, y, V[clamp(Math.round((0.62 - dx * 0.5 + (y < 5 ? 0.15 : 0) - (y > top - 1 ? 0.2 : 0)) * 3), 0, 3)]);
+  }
+  set(Math.floor(cx) - 1, 0, B[1]); set(Math.floor(cx), 0, B[2]);
+  for (let y = top; y < H; y++) for (let x = 0; x < W; x++) { // the brim toward us, its underside darker
+    const dx = (x + 0.5 - cx) / 14.6, dy = (y - top + 0.4) / 4.9;
+    if (dx * dx + dy * dy > 1) continue;
+    set(x, y, B[y >= H - 1 ? 0 : y === top ? 2 : 1]);
+  }
+  return px;
+}
+
+export const SEAT_W = 128, SEAT_H = 112;
+/**
+ * A recruit seated at a table (user, 2026-11-29, with a signing-day photo: "need to show the recruit's torso … show
+ * arms"), in the portrait's style and light, under his headshot placed in the middle (the head, neck, collar and the tops
+ * of the shoulders come from drawPortrait; the body is big for the head, as a real body is: user, "the head is still too
+ * big compared to the body"): his chest and his arms in a plain shirt with short sleeves, the arms hanging
+ * a little out from the body down behind the table, whose top edge is at row `tableTop` (user: "Just let the arms be
+ * under the table like the reference").
+ */
+/** The neck's half-width for a build (what a seated figure keeps of the headshot below the chin). */
+export const neckHalf = (b: Build) => BUILDS[b].nw;
+/** A seated body by weight (user, 2026-11-29: "3-4 variations of body size that change based on the recruit's height
+    and weight. An o-lineman should not look the same as a CB"). */
+export type Frame = 'lean' | 'athletic' | 'big' | 'huge';
+export const frameOf = (weight: number): Frame => (weight < 200 ? 'lean' : weight < 235 ? 'athletic' : weight < 275 ? 'big' : 'huge');
+/** Per frame: shoulders past the portrait's, arm thickness, extra width at the waist (a lineman's belly). */
+const FRAMES: Record<Frame, { sh: number; arm: number; belly: number }> = {
+  lean: { sh: 9, arm: 0.18, belly: 0 }, athletic: { sh: 14, arm: 0.21, belly: 0 }, big: { sh: 17, arm: 0.225, belly: 1.5 }, huge: { sh: 19, arm: 0.235, belly: 6 },
+};
+/** Where the table cuts him off: a taller man sits taller (rows of the 112-row scene; 6'0" at 96). */
+export const tableTopFor = (heightIn: number) => Math.round(clamp(96 + ((heightIn || 72) - 72) * 1.2, 90, 102));
+
+export function drawSeated(look: PortraitLook, shirt: string, tableTop: number, frame: Frame = 'athletic'): Uint8ClampedArray<ArrayBuffer> {
+  const W = SEAT_W, Hh = SEAT_H;
+  const back = new Uint8ClampedArray(new ArrayBuffer(W * Hh * 4));
+  const put = (px: Uint8ClampedArray, x: number, y: number, c: RGB) => { if (x < 0 || y < 0 || x >= W || y >= Hh) return; const i = (y * W + x) * 4; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255; };
+  const SK = ramp(SKIN[look.skin], 7, { dark: 0.3, light: 0.17, warm: 0.035, cool: look.skin < 2 ? 0.025 : 0.035, sat: look.skin < 2 ? -0.14 : 0.1 });
+  const JR = ramp(hexRgb(shirt), 6, { dark: 0.26, light: 0.14 });
+  const B = BUILDS[look.build];
+  const cx = W / 2 - 0.5;
+  const F = FRAMES[frame];
+  const S0 = B.tr + F.sh;            // shoulder half-width, past the portrait's shoulders (row 47)
+  const r = S0 * F.arm;             // upper arm radius
+  const armX = (y: number) => S0 - r + Math.max(0, y - 54) * (0.14 + F.belly * 0.012); // arm axis, from the middle: the arms spread a little down to the table
+  const torsoW = (y: number) => S0 - 2 * r + 0.6 + (y < 54 ? (54 - y) * 0.4 : 0) + Math.max(0, Math.min(y, 64) - 54) * 0.12 - Math.max(0, y - 70) * 0.05 + F.belly * clamp((y - 66) / 22, 0, 1);
+  const SLEEVE = 66, ELBOW = tableTop + 1;
+
+  // Chest and belly: a cylinder turned to the light, the chest tipped up a little, a shadow under the chest.
+  for (let y = 44; y < tableTop + 2; y++) for (let x = 0; x < W; x++) {
+    const d = x + 0.5 - cx, w = torsoW(y);
+    if (Math.abs(d) > w) continue;
+    const nx = d / (w + 3);
+    const ny = y < 61 ? -0.3 : y < 64 ? 0.45 : F.belly > 3 ? (y < 74 ? -0.15 : 0.08 + (y - 74) * 0.03) : 0.05;
+    let v = light(norm([nx, ny, Math.sqrt(Math.max(0.05, 1 - nx * nx))])) * 0.95;
+    // Folds from the armpits toward the middle.
+    for (const k of [0, 7]) { const fy = 60 + k + (w - Math.abs(d)) * 0.45; if (Math.abs(d) > 3 && Math.abs(y - fy) < 0.6) v -= 0.16; }
+    if (Math.abs(d) > w - 1.2) v -= 0.18; // turning away at the sides
+    if (y > 50 && y < 62 && Math.abs(d) < 0.6) v -= 0.1; // the breastbone between the chest muscles
+    if (y >= 48 && y < 57 && Math.abs(d) > 2 && Math.abs(d) < w - 3) v += frame === 'huge' ? 0.03 : 0.08;
+    if (frame === 'lean' && y > 50 && y < 62 && Math.abs(d) < 0.6) v += 0.05; // less chest // the chest catching the light
+    put(back, x, y, pick(JR, clamp(v, 0, 1), x, y, 31, 0.08));
+  }
+  // The traps and the tops of the shoulders, out from the neck (the portrait's own stop short of these shoulders).
+  for (let y = 40; y < 58; y++) for (let x = 0; x < W; x++) {
+    const d = Math.abs(x + 0.5 - cx), w = B.nw + (S0 + 0.6 - B.nw) * Math.sqrt(clamp((y - 40.5) / 12, 0, 1));
+    if (d > w || y < 40.5 + Math.max(0, d - B.nw) * 0.36) continue;
+    const nx = clamp((x + 0.5 - cx) / (S0 + 4), -1, 1);
+    const v = light(norm([nx * 0.9, y < 49 ? -0.6 : -0.2, 0.8])) * 0.95 + 0.05;
+    put(back, x, y, pick(JR, clamp(v, 0, 1), x, y, 30, 0.08));
+  }
+  // The arms: a round shoulder, sleeves to mid-arm with a hem, bare arm to the elbow; a dark gap against the body.
+  for (const side of [-1, 1]) {
+    for (let y = 46; y <= ELBOW + 1; y++) for (let x = 0; x < W; x++) {
+      const ax = armX(y), rr = y < SLEEVE ? r + 0.6 : r - Math.max(0, y - SLEEVE) * 0.03, d = (x + 0.5 - cx) * side - ax;
+      // The shoulder cap above the arm.
+      const cap = y < 54 ? Math.sqrt(Math.max(0, (rr + 0.4) ** 2 - ((y - 54) * 1.0) ** 2)) : rr;
+      if (Math.abs(d) > cap) continue;
+      const nx = (d / (rr + 1)) * side;
+      const ny = y < 54 ? -0.55 : 0;
+      let v = light(norm([nx, ny, Math.sqrt(Math.max(0.05, 1 - nx * nx))]));
+      if (y < SLEEVE) {
+        if (y === SLEEVE - 1) v -= 0.22; // the hem
+        put(back, x, y, pick(JR, clamp(v * 0.95, 0, 1), x, y, 32, 0.08));
+      } else {
+        if (y === SLEEVE) v -= 0.25; // the sleeve's shadow on the arm
+        if (d * side < -(rr - 1.2) * side * side && d < -(rr - 1.2)) v -= 0.2; // its inner side, toward the body
+        put(back, x, y, pick(SK, clamp(v * 0.88, 0, 1), x, y, 33, 0.08));
+      }
+    }
+    // The shadow where the arm meets the body.
+    for (let y = 56; y < tableTop + 1; y++) {
+      const gx = Math.round(cx + side * (torsoW(y) - 0.5) - 0.5);
+      const i = (y * W + gx) * 4;
+      if (back[i + 3]) { const c = JR[0]; back[i] = c[0]; back[i + 1] = c[1]; back[i + 2] = c[2]; }
+    }
+  }
+
+  return back;
 }

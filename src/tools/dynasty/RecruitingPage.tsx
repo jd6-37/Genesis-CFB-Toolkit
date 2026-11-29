@@ -3,7 +3,7 @@ import { Button, Check, Field, Meter, Note, Segments, Select, Stepper, SubHead, 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Dynasty } from '../../core/dynasty/model';
 import {
-  commitNeed, finishRecruiting, weekContext, interestRanking, planProblems, reach, recruitingWeek,
+  commitNeed, finishRecruiting, signingDay, weekContext, interestRanking, planProblems, reach, recruitingWeek,
   scoutCost, scoutLevel, scoutProspect, simRecruiting, PITCHES, type PitchKey, type PitchReaction, type Prospect, type RecruitingState, type ScoutLevel, type TeamPlan, type WeekContext,
 } from '../../core/dynasty/recruiting';
 import { POSITIONS, POS_TARGET, STAR_POINTS, prestigeStars } from '../../core/dynasty/offseason';
@@ -23,6 +23,7 @@ import { Empty, Headshot, TeamMark, heightText, hometownText, href, inkColor, ma
 import { SimOffseason, getTemplates, type OffseasonActions } from './OffseasonPage';
 import { DepthBoard } from './DepthBoard';
 import { CompareWindow } from './CompareWindow';
+import { WeekWindow, signingNews, weekNews, type WeekKind, type WeekNews, type WeekPhase } from './WeekWindow';
 
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 const starText = (n: number) => `${n}★`;
@@ -219,8 +220,8 @@ export function Recruiting({ actions, busy }: { actions: OffseasonActions; busy:
     scout: (id, level) => void actions.run('Scouting…', async () => actions.commit(scoutProspect(d, team, id, level, spent))),
   };
 
-  const runWeek = () => {
-    // Points only for prospects still open; a user plan sends its new offers once.
+  /** This week's plans as sent to the week (points only for prospects still open; new offers once); null if one breaks the rules. */
+  const sendPlans = (): Record<number, TeamPlan> | null => {
     const send = Object.fromEntries(users.map((u) => {
       const p = plans[u] ?? { points: {}, offers: [] };
       const points = Object.fromEntries(Object.entries(p.points).filter(([id]) => byId.get(Number(id))?.committed === null));
@@ -231,18 +232,44 @@ export function Recruiting({ actions, busy }: { actions: OffseasonActions; busy:
     }));
     const ctx = weekContext(d, rs);
     const bad = users.flatMap((u) => planProblems(R, send[u], rs.scoutSpent?.[u] ?? 0, planCost(d, ctx, rs, u, send[u])).map((m) => `${d.teams[u].school}: ${m}`));
-    if (bad.length) return setErr(bad.join(' '));
-    dropDraft();
-    void actions.run(`Recruiting week ${rs.week + 1}…`, async () => {
-      await actions.commit(recruitingWeek(d, send));
-      setPlans((all) => Object.fromEntries(Object.entries(all).map(([u, p]) => [u, { ...p, offers: [], nil: {} }])));
-    });
+    if (bad.length) { setErr(bad.join(' ')); return null; }
+    return send;
   };
-  /** The computer recruits for the user teams for `weeks` weeks (the board isn't used). */
-  const sim = (weeks: number) => (dropDraft(), void actions.run(weeks === 1 ? `Simming week ${rs.week + 1}…` : 'Simming recruiting…', async () => {
-    await actions.commit(simRecruiting(d, weeks));
-    setPlans((all) => Object.fromEntries(Object.entries(all).map(([u, p]) => [u, { ...p, offers: [] }])));
-  }));
+  // Advancing a week, simming and signing day go through a window (user, 2026-11-29: "make progressing weeks of
+  // recruiting a bigger deal"): it asks first, shows the work, then the news (WeekWindow.tsx).
+  const [ww, setWw] = useState<{ phase: WeekPhase; kind: WeekKind; nextWeek: number; news: WeekNews | null; send?: Record<number, TeamPlan>; pending?: Dynasty } | null>(null);
+  const boards = () => Object.fromEntries(users.map((u) => [u, new Set(Object.keys(plans[u]?.points ?? {}).map(Number))]));
+  const ask = (kind: WeekKind) => {
+    setErr(null);
+    const send = kind === 'week' ? sendPlans() : undefined;
+    if (send === null) return;
+    setWw({ phase: 'confirm', kind, nextWeek: rs.week + 2, news: null, send });
+  };
+  const advance = async () => {
+    if (!ww) return;
+    const { kind, send } = ww;
+    setWw({ ...ww, phase: 'working' });
+    await new Promise((r) => window.setTimeout(r, 450)); // the window shows the work, however quick it is
+    try {
+      if (kind === 'signing') {
+        // Signing day ends recruiting (the page goes on to cuts), so the result is saved when the window closes.
+        const { went } = signingDay(d, rs, d.offseason!.year + 1);
+        const pending = finishRecruiting(d, await getTemplates(d));
+        setWw({ ...ww, phase: 'done', news: signingNews(rs, went, users, boards()), pending });
+        return;
+      }
+      const next = kind === 'week' ? recruitingWeek(d, send!) : simRecruiting(d, kind === 'sim' ? 1 : R.weeks);
+      dropDraft();
+      const news = weekNews(rs, next.offseason!.recruiting!, users, boards());
+      await actions.commit(next);
+      setPlans((all) => Object.fromEntries(Object.entries(all).map(([u, p]) => [u, { ...p, offers: [], nil: {} }])));
+      setWw({ ...ww, phase: 'done', news });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+      setWw(null);
+    }
+  };
+  const closeWw = () => { const p = ww?.pending; setWw(null); if (p) void actions.commit(p); };
 
   const color = mainColor(d, team);
   return (
@@ -260,8 +287,8 @@ export function Recruiting({ actions, busy }: { actions: OffseasonActions; busy:
           {open && <div><dt>Offers out</dt><dd className={offers > cap ? 'dy-hub-over' : undefined}>{offers}<small> of {cap}</small></dd></div>}
         </dl>
         {open
-          ? <Button disabled={!!busy} onClick={runWeek}>{rs.week + 1 >= R.weeks ? 'Advance to signing day' : `Advance to week ${rs.week + 2}`}</Button>
-          : <Button disabled={!!busy} onClick={() => actions.run('Signing day…', async () => actions.commit(finishRecruiting(d, await getTemplates(d))))}>Signing day</Button>}
+          ? <Button disabled={!!busy || !!ww} onClick={() => ask('week')}>{rs.week + 1 >= R.weeks ? 'Advance to signing day' : `Advance to week ${rs.week + 2}`}</Button>
+          : <Button disabled={!!busy || !!ww} onClick={() => ask('signing')}>Signing day</Button>}
       </div>
       {users.length > 1 && (
         <div className="dy-row dy-hub-teams">
@@ -271,12 +298,13 @@ export function Recruiting({ actions, busy }: { actions: OffseasonActions; busy:
       {/* Sims right under the band, beside the week's button (user, 2026-11-29: sim single weeks or the rest). */}
       {open && (
         <div className="dy-row dy-hub-sim">
-          <Button variant="quiet" disabled={!!busy} onClick={() => sim(1)}>Sim week {rs.week + 1}</Button>
-          {rs.week + 1 < R.weeks && <Button variant="quiet" disabled={!!busy} onClick={() => sim(R.weeks)}>Sim the rest of recruiting</Button>}
+          <Button variant="quiet" disabled={!!busy || !!ww} onClick={() => ask('sim')}>Sim week {rs.week + 1}</Button>
+          {rs.week + 1 < R.weeks && <Button variant="quiet" disabled={!!busy || !!ww} onClick={() => ask('simRest')}>Sim the rest of recruiting</Button>}
           <span className="dy-small dy-dim">The computer recruits for {users.length > 1 ? 'your teams' : d.teams[team].school} as for every other team (your board isn't used).</span>
         </div>
       )}
       {err && <Note kind="error">{err}</Note>}
+      {ww && <WeekWindow phase={ww.phase} kind={ww.kind} nextWeek={ww.nextWeek} unspent={Math.max(0, left)} news={ww.news} onConfirm={() => void advance()} onClose={ww.phase === 'working' ? () => {} : closeWw} />}
       <Tabs label="Recruiting sections" value={tab} onChange={setTab} tabs={[
         { value: 'board', label: 'Board', count: open ? board.length : undefined }, { value: 'prospects', label: 'Prospects' },
         { value: 'school', label: 'My school' }, { value: 'classes', label: 'Top classes' },
