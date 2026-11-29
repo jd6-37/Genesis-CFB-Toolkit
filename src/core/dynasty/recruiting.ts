@@ -590,8 +590,10 @@ export const newOffers = (rs: RecruitingState, team: number, plan: TeamPlan) => 
 };
 
 /** How far a team sees a prospect: portal players fully, high-school recruits as far as it scouted. */
+/** How far a team has scouted a prospect: transfers and its own commitments are known in full (user, 2026-11-29:
+    "Reveal all real ratings after signing"). */
 export const scoutLevel = (rs: RecruitingState, team: number, p: Prospect): ScoutLevel =>
-  isTransfer(p) ? 2 : rs.scouted?.[team]?.[p.id] ?? 0;
+  isTransfer(p) || p.committed === team ? 2 : rs.scouted?.[team]?.[p.id] ?? 0;
 
 /** Points to scout a prospect from where the team stands up to a level. */
 export function scoutCost(R: OffseasonRules, rs: RecruitingState, team: number, p: Prospect, level: ScoutLevel): number {
