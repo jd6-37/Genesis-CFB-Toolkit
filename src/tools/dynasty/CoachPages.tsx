@@ -426,7 +426,7 @@ export function XpSpender({ c, onPicks }: { c: DCoach; /** The points picked and
     <>
       <div className="dy-xp-left">
         <span className="dy-xp-left-n">{left.toLocaleString('en-US')}</span>
-        <span className="dy-xp-left-t">XP to spend{spent ? <small>{spent.toLocaleString('en-US')} picked, OVR {coachOvr(c.ratings)} → {after}. Save to keep it.</small> : null}</span>
+        <span className="dy-xp-left-t">XP to spend{spent ? <small>{spent.toLocaleString('en-US')} XP in unsaved points, OVR {coachOvr(c.ratings)} → {after}. Save to keep them.</small> : null}</span>
         <Button variant="quiet" disabled={xp < Math.min(...COACH_RATINGS.map((k) => (c.ratings[k] >= 99 ? Infinity : xpCost(c.ratings[k]))))} onClick={() => setAdd(evenSpend(c.ratings, xp))}>Distribute all points evenly</Button>
       </div>
       <Table>

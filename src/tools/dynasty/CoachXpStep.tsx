@@ -14,7 +14,7 @@ import { TeamMark, useDyn } from './ui';
 
 export function CoachXpStep({ onContinue, busy }: { onContinue: (d: Dynasty) => void; busy: boolean }) {
   const { d } = useDyn();
-  // Points picked and not saved: Continue saves them first.
+  // Unsaved points (the + buttons, not saved yet): Continue saves them first.
   const [picks, setPicks] = useState<Record<number, Partial<Record<CoachRating, number>>>>({});
   const si = d.seasons.length - 1;
   const v = seasonView(d, d.seasons[si]);
@@ -48,7 +48,7 @@ export function CoachXpStep({ onContinue, busy }: { onContinue: (d: Dynasty) => 
       <div className="dy-row dy-next">
         <Button disabled={busy} onClick={() => onContinue(Object.entries(picks).reduce((x, [id, a]) => (Object.values(a).some(Boolean) ? spendXp(x, Number(id), a) : x), d))}>Continue to the coaching carousel</Button>
       </div>
-      <p className="dy-small dy-dim">Points you picked are saved when you continue. XP you don't spend stays for later.</p>
+      <p className="dy-small dy-dim">Unsaved points are saved when you continue. XP you don't spend stays for later.</p>
     </>
   );
 }
