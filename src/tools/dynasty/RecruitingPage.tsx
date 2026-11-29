@@ -408,7 +408,7 @@ function NilOffer({ p, hub }: { p: Prospect; hub: Hub }) {
           <>
             <Stepper
               label={`NIL offer to ${playerName(p.player)}`} value={`${money(set)} a year`}
-              onDown={() => hub.setNil(p.id, set - step)} onUp={() => hub.setNil(p.id, set + step)}
+              onDown={() => hub.setNil(p.id, Math.round(set / step) * step - step)} onUp={() => hub.setNil(p.id, Math.round(set / step) * step + step)}
               downLabel={`${money(step)} less`} upLabel={`${money(step)} more`} atMin={set <= 0} atMax={left < step}
             />
             <p className="dy-small dy-dim">{vs} Room left after your offers: {money(Math.max(0, left))}.</p>
