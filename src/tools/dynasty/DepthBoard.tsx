@@ -32,10 +32,10 @@ const TAG: Record<DepthTag, string> = { returning: 'Returning starter', up: 'Up 
 // 90+ red (user, 2026-11-29), 80s green, 70s yellow, under 70 orange.
 const tier = (ovr: number) => (ovr >= 90 ? 's' : ovr >= 80 ? 'a' : ovr >= 70 ? 'b' : 'c');
 
-export function DepthBoard({ team }: { team: number }) {
+export function DepthBoard({ team, showCommits = false }: { team: number; /** Start with Show commits on (stories). */ showCommits?: boolean }) {
   const { d } = useDyn();
   const [unit, setUnit] = useState<Unit>('off');
-  const [commits, setCommits] = useState(false);
+  const [commits, setCommits] = useState(showCommits);
   const spots = useMemo(() => depthBoard(d, team, commits), [d, team, commits]);
   const byLabel = new Map(spots.map((s) => [s.label, s]));
   const count = (t: DepthTag) => spots.filter((s) => s.starter && s.tag === t).length;

@@ -1342,3 +1342,30 @@ a.cfp-row:focus-visible { outline: var(--focus-w) solid var(--focus); outline-of
 .dy-ovr-a { color: var(--ovr-a); }
 .dy-ovr-b { color: var(--ovr-b); }
 .dy-ovr-c { color: var(--ovr-c); }
+/* Recruiting → Compare (CompareWindow.tsx): the prospect, the chart, your player; the ratings with bars out from the
+   middle, green on the higher side. Phone first: the two players side by side, the chart under them. */
+.dy-cmp-top { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: 'l r' 'c c'; gap: var(--sp-3); align-items: start; }
+.dy-cmp-top > .dy-cmp-who { grid-area: l; }
+.dy-cmp-right { grid-area: r; display: grid; gap: var(--sp-2); justify-items: center; }
+.dy-cmp-chart { grid-area: c; margin: 0; }
+@media (min-width: 720px) { .dy-cmp-top { grid-template-columns: 1fr minmax(240px, 1.4fr) 1fr; grid-template-areas: 'l c r'; } }
+.dy-cmp-who { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.dy-cmp-who b { font: 700 var(--fs-4)/1.15 var(--font-display); }
+.dy-cmp-cycle { display: flex; gap: var(--sp-2); }
+.dy-cmp-cycle .ui-button { min-width: 44px; min-height: 44px; }
+.dy-cmp-chart svg { width: 100%; max-width: 300px; display: block; margin: 0 auto; }
+.dy-cmp-chart text { font-size: var(--fs-1); fill: var(--text-muted); }
+.dy-cmp-them { fill: var(--text-muted); fill-opacity: 0.25; stroke: var(--text); stroke-width: 2; stroke-dasharray: 4 3; }
+.dy-cmp-key-them { background: var(--text-muted); }
+.dy-cmp-rows { display: grid; gap: var(--sp-1); margin-top: var(--sp-3); }
+.dy-cmp-row { display: grid; grid-template-columns: 2.5em 1fr minmax(5.5em, auto) 1fr 2.5em; align-items: center; gap: var(--sp-2); min-height: 32px; }
+.dy-cmp-n { font: 700 var(--fs-3)/1 var(--font-display); text-align: center; }
+.dy-cmp-row.dy-cmp-size { grid-template-columns: 4.5em 1fr minmax(5.5em, auto) 1fr 4.5em; }
+.dy-cmp-size .dy-cmp-n { white-space: nowrap; }
+.dy-cmp-label { text-align: center; font-size: var(--fs-2); color: var(--text-muted); }
+.dy-cmp-bar { height: 12px; background: var(--surface-sunken); display: flex; }
+.dy-cmp-left { justify-content: flex-end; }
+.dy-cmp-bar i { display: block; height: 100%; background: var(--text-muted); }
+.dy-cmp-bar i.dy-cmp-win { background: var(--cmp-win); }
+/* The Portal and the Nova (short screens): a smaller chart and closer rows, so the ratings start on the first screen. */
+@media (max-height: 600px) { .dy-cmp-chart svg { max-width: 210px; } .dy-cmp-row { min-height: 26px; } .dy-cmp-who .dy-headshot { width: 64px !important; height: 64px !important; } }

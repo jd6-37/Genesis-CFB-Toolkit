@@ -22,6 +22,7 @@ import { GROUP_OF_ROLE, roleOfPos, shownAt } from '../../core/dynasty/ratings';
 import { Empty, Headshot, heightText, hometownText, href, inkColor, mainColor, onColor, useDyn } from './ui';
 import { SimOffseason, getTemplates, type OffseasonActions } from './OffseasonPage';
 import { DepthBoard } from './DepthBoard';
+import { CompareWindow } from './CompareWindow';
 
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 const starText = (n: number) => `${n}★`;
@@ -421,6 +422,7 @@ function NilOffer({ p, hub }: { p: Prospect; hub: Hub }) {
 
 /** A prospect's card: who he is, his top schools, this week's points and pitch, what's known, scouting. */
 function ProspectCard({ p, hub }: { p: Prospect; hub: Hub }) {
+  const [compare, setCompare] = useState(false);
   const { d, dark } = useDyn();
   const rs = d.offseason!.recruiting!;
   const R = rulesOf(d);
@@ -512,6 +514,8 @@ function ProspectCard({ p, hub }: { p: Prospect; hub: Hub }) {
         <h5>Scouting</h5>
         {lv >= 2 ? <RatingsLine p={p} /> : <p>{isTransfer(p) ? '' : lv === 1 ? 'His overall is known. His ratings are hidden.' : 'Nothing known yet.'}</p>}
         {hub.open && lv < 2 && <div className="dy-row"><ScoutButtons p={p} team={team} lv={lv} left={hub.left} onScout={hub.scout} /></div>}
+        <div className="dy-row"><Button variant="quiet" onClick={() => setCompare(true)}>Compare</Button></div>
+        {compare && <CompareWindow p={p} team={team} onClose={() => setCompare(false)} />}
       </div>
 
       {p.committed === null && (hub.open || offered) && (

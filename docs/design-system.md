@@ -42,7 +42,7 @@ Many users run the Dynasty app on Android handhelds: mainly the **Odin 2 Portal*
 
 Run `npm run storybook` to browse the components (port 6006). The toolbar switches brand and theme; the viewport menu has the Odin 2 Portal (960×540), Retroid Pocket Nova (640×480), phone (390×844) and desktop (1280×900) sizes.
 
-**Storybook first and last** (owner, 2026-11-22): look here for a component before building UI, and give every new or changed component a story afterwards (all three looks, the handheld sizes too); `npm run build-storybook` must pass.
+**Storybook first and last** (owner, 2026-11-22): look here for a component before building UI, and give every new or changed component a story afterwards (all three looks, the handheld sizes too); `npm run build-storybook` must pass. **Dynasty app parts too** (owner, 2026-11-29: "use storybook for the dynasty app … testing all of this with a sample dynasty"): their stories (`src/tools/dynasty/stories/`) run on the site's sample dynasty through `DynastyStory` (`sampleDynasty.tsx`): stage `season` (Tulane 2026 after week 4) or `recruiting` (that dynasty's offseason run by the computer to recruiting week 4, five prospects committed to the user team for the story).
 
 ## Rules
 
