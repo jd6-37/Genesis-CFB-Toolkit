@@ -176,6 +176,8 @@
   --win-tag: #ffdb49;
   --on-win-tag: #000000;
   /* OVR tiers on the depth chart (90+ red, 80s, 70s, under 70), Ultimate Team style; with the number, never color alone. */
+  /* Recruiting → Compare: the higher rating's bar (with the numbers beside it). */
+  --cmp-win: #1d7a2c;
   --ovr-s: #c0262d;
   --ovr-a: #1d7a2c;
   --ovr-b: #8a6d00;
@@ -201,6 +203,7 @@
 
 /* Dynasty, dark: the same booklet as a negative. */
 [data-brand='dynasty'][data-theme='dark'] {
+  --cmp-win: #5fcf6b;
   --ovr-s: #ff5c5c;
   --ovr-a: #6fdc7a;
   --ovr-b: #e6c34a;

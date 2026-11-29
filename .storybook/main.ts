@@ -7,6 +7,6 @@ const config: StorybookConfig = {
   addons: ['@storybook/addon-viewport'],
   core: { disableTelemetry: true },
   // The site's screenshots and clips, for the Screen stories.
-  staticDirs: [{ from: '../public/media', to: '/media' }],
+  staticDirs: [{ from: '../public/media', to: '/media' }, { from: '../public/data', to: '/data' }],
 };
 export default config;

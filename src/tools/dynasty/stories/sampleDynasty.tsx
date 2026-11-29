@@ -1,0 +1,61 @@
+// Storybook for the Dynasty app (owner, 2026-11-29: "use storybook for the dynasty app … testing all of this with a
+// sample dynasty"): the site's sample dynasty (public/data/sample-dynasty.snap, Tulane 2026 after week 4), as the
+// season or taken on into the offseason's recruiting, with the app's context around a story. Recruiting: the
+// offseason started from the sample, coaches carousel and projected depth chart as the computer would do them,
+// four weeks of recruiting simmed, and five prospects committed to the user team (picked by their interest in it:
+// a story's data, not a real result).
+
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { readSnapshot, type Snapshot } from '../../../core/dynasty/snapshot';
+import { seasonView } from '../../../core/dynasty/derive';
+import { setRatingScale } from '../../../core/dynasty/ratings';
+import { confirmDepth, recruitTemplates, startOffseason } from '../../../core/dynasty/offseason';
+import { finishCarousel } from '../../../core/dynasty/carousel';
+import { openRecruiting, simRecruiting } from '../../../core/dynasty/recruiting';
+import type { Dynasty } from '../../../core/dynasty/model';
+import { Ctx, type DynCtx } from '../ui';
+import '../dynasty.css';
+
+export type Stage = 'season' | 'recruiting';
+
+let snap: Promise<Snapshot> | null = null;
+const loads: Partial<Record<Stage, Promise<Snapshot>>> = {};
+
+function recruiting(s: Snapshot): Snapshot {
+  let x = startOffseason(s.dynasty, { seed: 7, force: true });
+  if (x.offseason!.step === 'carousel') x = finishCarousel(x);
+  x = confirmDepth(x);
+  x = openRecruiting(x, recruitTemplates(x));
+  x = simRecruiting(x, 4);
+  const team = x.userTeams[0];
+  const rs = x.offseason!.recruiting!;
+  const pick = new Set(rs.prospects.filter((p) => p.committed === null).sort((a, b) => (b.interest[team] ?? 0) - (a.interest[team] ?? 0)).slice(0, 5).map((p) => p.id));
+  const d: Dynasty = {
+    ...x,
+    offseason: { ...x.offseason!, recruiting: { ...rs, prospects: rs.prospects.map((p) => (pick.has(p.id) ? { ...p, committed: team, offers: [...p.offers, team] } : p)) } },
+  };
+  return { ...s, dynasty: d };
+}
+
+export function loadSample(stage: Stage): Promise<Snapshot> {
+  snap ??= fetch('/data/sample-dynasty.snap').then(async (r) => readSnapshot(new Uint8Array(await r.arrayBuffer())));
+  return (loads[stage] ??= snap.then((s) => (stage === 'recruiting' ? recruiting(s) : s)));
+}
+
+/** The app's root and context around a story, on the sample dynasty. */
+export function DynastyStory({ stage, dark, children }: { stage: Stage; dark: boolean; children: (d: Dynasty) => ReactNode }) {
+  const [s, setS] = useState<Snapshot | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { loadSample(stage).then(setS, (e) => setErr(String(e))); }, [stage]);
+  const d = s?.dynasty ?? null;
+  if (d) setRatingScale(d.ratingsV === 8);
+  const ctx: DynCtx | null = useMemo(() => (s && d ? {
+    d, v: seasonView(d, d.seasons[d.seasons.length - 1]), art: s.art, dark, focus: s.team,
+    go: () => {}, commit: async () => {}, downloadRom: () => {},
+  } : null), [s, d, dark]);
+  return (
+    <div className="dy" data-brand="dynasty" data-theme={dark ? 'dark' : 'light'} style={{ padding: 16 }}>
+      {err ? <p>{err}</p> : ctx ? <Ctx.Provider value={ctx}>{children(ctx.d)}</Ctx.Provider> : <p>Loading the sample dynasty{stage === 'recruiting' ? ' and running its offseason to recruiting' : ''}…</p>}
+    </div>
+  );
+}
