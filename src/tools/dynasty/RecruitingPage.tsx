@@ -356,7 +356,7 @@ function BoardTab({ hub, board, commits, toProspects }: { hub: Hub; board: Prosp
                       const offered = p.offers.includes(team) || plan.offers.includes(p.id);
                       return (
                         <tr key={p.id} className={cur?.id === p.id ? 'ui-row-mine' : undefined}>
-                          <td className="ui-left"><Button variant="link" strong onClick={() => pick(p.id)}>{playerName(p.player)}</Button>{offered && <span className="dy-chip">Offered</span>}{isTransfer(p) && <span className="dy-chip">Transfer</span>}</td>
+                          <td className="ui-left"><Button variant="link" strong onClick={() => pick(p.id)}>{playerName(p.player)}</Button>{offered && <span className="dy-chip">Offered</span>}{isTransfer(p) && <span className="dy-chip">{p.player.cls} Transfer</span>}</td>
                           <td className="ui-left">{p.player.pos}</td>
                           <td className="dy-wide">{p.stars}</td>
                           <td className="ui-left dy-wide">{stateCode(p.player.state) || '-'}</td>
@@ -381,7 +381,7 @@ function BoardTab({ hub, board, commits, toProspects }: { hub: Hub; board: Prosp
           <SubHead>Committed to you</SubHead>
           <ul className="dy-commit-list">
             {commits.slice().sort((a, b) => b.stars - a.stars).map((p) => (
-              <li key={p.id}><Headshot p={p.player} size={40} plain /><span><span className="dy-strong">{playerName(p.player)}</span><br /><span className="dy-small dy-dim">{starText(p.stars)} {p.player.pos}{fromText(d, p) ? `, transfer from ${fromText(d, p)}` : `, ${hometownText(p.player)}`}</span></span><span className="dy-ovr">{ovrText(p, scoutLevel(rs, team, p))}</span></li>
+              <li key={p.id}><Headshot p={p.player} size={40} plain /><span><span className="dy-strong">{playerName(p.player)}</span><br /><span className="dy-small dy-dim">{starText(p.stars)} {p.player.pos}{fromText(d, p) ? `, ${p.player.cls} transfer from ${fromText(d, p)}` : `, ${hometownText(p.player)}`}</span></span><span className="dy-ovr">{ovrText(p, scoutLevel(rs, team, p))}</span></li>
             ))}
           </ul>
         </>
@@ -448,7 +448,7 @@ function ProspectCard({ p, hub }: { p: Prospect; hub: Hub }) {
         <div className="dy-card-who">
           <h4>{playerName(p.player)}</h4>
           <p>{p.player.pos}, {p.stars} {p.stars === 1 ? 'star' : 'stars'}. {heightText(p.player.heightIn)}, {p.player.weight} lb</p>
-          <p className="dy-dim">{p.from === team ? 'Left your team for the transfer portal' : `${fromText(d, p) ? `Transfer from ${fromText(d, p)}. ` : ''}${hometownText(p.player)}`}</p>
+          <p className="dy-dim">{p.from === team ? `${p.player.cls}. Left your team for the transfer portal` : `${fromText(d, p) ? `${p.player.cls} transfer from ${fromText(d, p)}. ` : ''}${hometownText(p.player)}`}</p>
         </div>
         <div className="dy-card-ovr"><span>OVR</span><b title={lv >= 1 ? undefined : 'Not scouted'}>{lv >= 1 ? p.player.ovr : '?'}</b></div>
       </div>
@@ -625,7 +625,7 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
                   const tag = discountTag(d, hub.pipes, p, team);
                   return (
                     <tr key={p.id} className={cur?.id === p.id ? 'ui-row-mine' : undefined}>
-                      <td className="ui-left"><Button variant="link" strong onClick={() => { setSel(p.id); setShown(true); }}>{playerName(p.player)}</Button>{!portal && isTransfer(p) && <span className="dy-chip">Transfer</span>}</td>
+                      <td className="ui-left"><Button variant="link" strong onClick={() => { setSel(p.id); setShown(true); }}>{playerName(p.player)}</Button>{!portal && isTransfer(p) && <span className="dy-chip">{p.player.cls} Transfer</span>}</td>
                       <td className="ui-left">{p.player.pos}</td>
                       <td>{p.stars}</td>
                       <td className="ui-left dy-wide">{isTransfer(p) && fromText(d, p)
@@ -845,7 +845,7 @@ function ClassesTab({ team }: { team: number }) {
           {commits.length === 0 ? <p className="dy-card-pad dy-dim">No commitments yet.</p> : (
             <ul className="dy-commit-list dy-card-pad">
               {commits.map((p) => (
-                <li key={p.id}><Headshot p={p.player} size={40} plain /><span><span className="dy-strong">{playerName(p.player)}</span><br /><span className="dy-small dy-dim">{starText(p.stars)} {p.player.pos}{fromText(d, p) ? `, transfer from ${fromText(d, p)}` : `, ${hometownText(p.player)}`}</span></span><span className="dy-ovr">{ovrText(p, scoutLevel(rs, team, p))}</span></li>
+                <li key={p.id}><Headshot p={p.player} size={40} plain /><span><span className="dy-strong">{playerName(p.player)}</span><br /><span className="dy-small dy-dim">{starText(p.stars)} {p.player.pos}{fromText(d, p) ? `, ${p.player.cls} transfer from ${fromText(d, p)}` : `, ${hometownText(p.player)}`}</span></span><span className="dy-ovr">{ovrText(p, scoutLevel(rs, team, p))}</span></li>
               ))}
             </ul>
           )}

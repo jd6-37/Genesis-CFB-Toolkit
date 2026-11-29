@@ -491,7 +491,7 @@ function SigningAndCuts({ actions, busy }: { actions: OffseasonActions; busy: st
   const r = ranks.find((x) => x.team === team);
   const cls = [
     ...signed.filter((s) => s.team === team).map((s) => ({ p: pl(s.player), stars: s.stars, from: 'High school' })),
-    ...moved.filter((e) => e.to === team).map((e) => ({ p: pl(e.player), stars: 0, from: `Transfer from ${d.teams[e.from].school}` })),
+    ...moved.filter((e) => e.to === team).map((e) => ({ p: pl(e.player), stars: 0, from: `${pl(e.player).cls} transfer from ${d.teams[e.from].school}` })),
   ].sort((a, b) => b.p.ovr - a.p.ovr);
   const { order: roster, active } = rosters[team];
   const mine = cuts[team] ?? [];
@@ -729,7 +729,7 @@ function EditPlayersStep({ team, onPick }: { team: number | undefined; onPick: (
   const roster = d.players.filter((p) => p.status === 'active' && p.team === team)
     .sort((a, b) => POSITIONS.indexOf(a.pos) - POSITIONS.indexOf(b.pos) || b.ovr - a.ovr || a.id - b.id);
   const isNew = (p: DPlayer) => p.recruit?.year === season.year ? (p.recruit.stars ? 'Signed' : 'Walk-on')
-    : p.transfers?.some((x) => x.year === season.year - 1 && x.to === team) ? 'Transfer' : null;
+    : p.transfers?.some((x) => x.year === season.year - 1 && x.to === team) ? `${p.cls} transfer` : null;
   // A number may be worn once on offense and once on defense.
   const worn = new Map<string, DPlayer[]>();
   for (const p of roster) if (p.jersey >= 0) worn.set(`${sideOf(p.pos)}${p.jersey}`, [...(worn.get(`${sideOf(p.pos)}${p.jersey}`) ?? []), p]);

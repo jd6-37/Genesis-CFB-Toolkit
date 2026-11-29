@@ -131,7 +131,13 @@ function wants(R: OffseasonRules, r: Rand, rc: Rand, stars = 3, pt?: number, rn?
 /** A portal player: from an FBS team in the dynasty (his player ID) or up from an FCS school. */
 export const isTransfer = (p: Pick<Prospect, 'id' | 'fcs'>) => p.id > 0 || !!p.fcs;
 
-const portalStars = (ovr: number) => (ovr >= 85 ? 5 : ovr >= 80 ? 4 : ovr >= 74 ? 3 : ovr >= 68 ? 2 : 1);
+// A transfer's stars come from his OVR less points for fewer seasons left (user, 2026-11-29: a 75 OVR
+// high-school recruit is worth more than a 75 OVR junior transfer): SO 0, JR 2, SR 4, SR+ 6.
+const CLASS_OFF: Record<string, number> = { JR: 2, SR: 4, 'SR+': 6 };
+const portalStars = (p: { ovr: number; cls: string }) => {
+  const ovr = p.ovr - (CLASS_OFF[p.cls] ?? 0);
+  return ovr >= 85 ? 5 : ovr >= 80 ? 4 : ovr >= 74 ? 3 : ovr >= 68 ? 2 : 1;
+};
 
 const roster = (d: Dynasty, team: number) => d.players.filter((p) => p.status === 'active' && p.team === team);
 
@@ -189,10 +195,10 @@ export function startRecruiting(d: Dynasty, tpl: RecruitTemplates, portal: DPlay
     let player = makeRecruit(d, tpl, rf, tempId, -1, pos, stars, year - years);
     for (let j = 0; j < years; j++) player = develop(player, Math.max(0, ((player.pot ?? player.ovr) - player.ovr) * 0.3), rf);
     player = { ...player, team: null, cls: (['FR', 'SO', 'JR', 'SR'] as const)[years], recruit: undefined, fcs: { school: school.name, seasons: fcsSeasons(player, years, year - 1, rf) } };
-    prospects.push({ id: tempId--, player, stars: portalStars(player.ovr), from: null, fcs: school.name, wants: wants(R, rf, rc, portalStars(player.ovr), R.portalPlayingTime + 0.5 * rf(), rn), interest: {}, offers: [], committed: null });
+    prospects.push({ id: tempId--, player, stars: portalStars(player), from: null, fcs: school.name, wants: wants(R, rf, rc, portalStars(player), R.portalPlayingTime + 0.5 * rf(), rn), interest: {}, offers: [], committed: null });
   }
   for (const p of portal) {
-    prospects.push({ id: p.id, player: p, stars: portalStars(p.ovr), from: p.team, wants: wants(R, r, rc, portalStars(p.ovr), R.portalPlayingTime + 0.5 * r(), rn), interest: {}, offers: [], committed: null });
+    prospects.push({ id: p.id, player: p, stars: portalStars(p), from: p.team, wants: wants(R, r, rc, portalStars(p), R.portalPlayingTime + 0.5 * r(), rn), interest: {}, offers: [], committed: null });
   }
   topSchools(d, prospects, r);
   // A user team's own players in the portal start on its board (user: "i should have a good chance at
@@ -904,7 +910,7 @@ export function signingDay(d: Dynasty, rs: RecruitingState, year: number): { pla
   for (const e of events) {
     if ((e.kind !== 'fcs' && e.kind !== 'transfer') || e.to === null) continue;
     const c = tpts.get(e.to) ?? { points: 0, signed: 0 };
-    tpts.set(e.to, { points: c.points + STAR_POINTS[portalStars(e.ovr)], signed: c.signed + 1 });
+    tpts.set(e.to, { points: c.points + STAR_POINTS[portalStars({ ovr: e.ovr, cls: players[e.player - 1]?.cls ?? 'SO' })], signed: c.signed + 1 });
   }
   [...tpts.entries()].sort((a, b) => b[1].points - a[1].points || a[0] - b[0])
     .forEach(([team, c], i) => events.push({ kind: 'transferClass', team, rank: i + 1, signed: c.signed, points: c.points }));
