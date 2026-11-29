@@ -5,12 +5,13 @@ import { useMemo, useState } from 'react';
 import type { Dynasty, OffseasonEvent } from '../../core/dynasty/model';
 import { coachOvr } from '../../core/dynasty/coaches';
 import { finishCarousel, fireCoach, goalsFor, openings, placeCoach } from '../../core/dynasty/carousel';
+import { CarouselResults } from './CarouselResults';
 import { academicGrade } from '../../core/dynasty/academics';
 import { prestigeStars } from '../../core/dynasty/offseason';
 import { seasonView, playerName } from '../../core/dynasty/derive';
 import { MAX_PRESTIGE } from '../../core/dynasty/prestige';
 import { Button, Check, Modal, Select, SubHead, Table } from '../../ui';
-import { CoachLink, CoachStars } from './CoachPages';
+import { CoachLink } from './CoachPages';
 import { TeamLink, TeamMark, href, useDyn } from './ui';
 import type { OffseasonActions } from './OffseasonPage';
 
@@ -188,28 +189,26 @@ export function CarouselStep({ actions, busy }: { actions: OffseasonActions; bus
   );
 }
 
-/** The carousel's results, on the steps after it: who moved where. */
+/**
+ * The carousel's results on the steps after it: a button that opens the results window (CarouselResults.tsx), which
+ * also opens by itself once right after the hiring.
+ */
 export function CarouselSummary() {
-  const { d } = useDyn();
+  const { d, commit, readOnly } = useDyn();
   const st = d.offseason?.carousel;
+  const [open, setOpen] = useState(false);
   if (!st?.done) return null;
-  const c = (id: number) => d.coaches![id];
-  const hires = st.moves;
+  const auto = !st.summarySeen && !readOnly;
+  const close = () => {
+    setOpen(false);
+    if (auto) void commit({ ...d, offseason: { ...d.offseason!, carousel: { ...st, summarySeen: true } } });
+  };
   return (
-    <details className="dy-carousel-sum">
-      <summary>Coaching carousel: {st.retired.length} retired, {st.fired.length} fired, {hires.length} hired</summary>
-      <Table>
-        <thead><tr><th className="ui-left">School</th><th className="ui-left">New coach</th><th className="ui-left">From</th></tr></thead>
-        <tbody>
-          {hires.map((m, i) => (
-            <tr key={i}>
-              <td className="ui-left"><TeamLink team={m.to} rank={false} /></td>
-              <td className="ui-left"><CoachLink coach={c(m.coach)} /> <CoachStars stars={c(m.coach).prestige} /></td>
-              <td className="ui-left">{m.from !== null ? `Head coach, ${d.teams[m.from].school}` : 'The pool'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
-    </details>
+    <>
+      <div className="dy-row dy-carousel-sum">
+        <Button variant="quiet" onClick={() => setOpen(true)}>Coaching carousel: {st.retired.filter((r) => r.team !== null).length} retired, {st.fired.length} fired, {st.moves.length} hired</Button>
+      </div>
+      {(open || auto) && <CarouselResults onClose={close} />}
+    </>
   );
 }

@@ -2,7 +2,7 @@
 // sample dynasty"): the site's sample dynasty (public/data/sample-dynasty.snap, Tulane 2026 after week 4), as the
 // season or taken on into the offseason's recruiting, with the app's context around a story. Recruiting: the
 // offseason started from the sample, coaches carousel and projected depth chart as the computer would do them,
-// four weeks of recruiting simmed, and five prospects committed to the user team (picked by their interest in it:
+// four weeks of recruiting simmed; carousel: the offseason's coaching carousel done, and five prospects committed to the user team (picked by their interest in it:
 // a story's data, not a real result).
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -16,10 +16,16 @@ import type { Dynasty } from '../../../core/dynasty/model';
 import { Ctx, type DynCtx } from '../ui';
 import '../dynasty.css';
 
-export type Stage = 'season' | 'recruiting';
+export type Stage = 'season' | 'carousel' | 'recruiting';
 
 let snap: Promise<Snapshot> | null = null;
 const loads: Partial<Record<Stage, Promise<Snapshot>>> = {};
+
+/** The sample's offseason with the coaching carousel done (every opening filled by the computer). */
+function carousel(s: Snapshot): Snapshot {
+  const x = startOffseason(s.dynasty, { seed: 7, force: true });
+  return { ...s, dynasty: x.offseason!.step === 'carousel' ? finishCarousel(x) : x };
+}
 
 function recruiting(s: Snapshot): Snapshot {
   let x = startOffseason(s.dynasty, { seed: 7, force: true });
@@ -39,7 +45,7 @@ function recruiting(s: Snapshot): Snapshot {
 
 export function loadSample(stage: Stage): Promise<Snapshot> {
   snap ??= fetch('/data/sample-dynasty.snap').then(async (r) => readSnapshot(new Uint8Array(await r.arrayBuffer())));
-  return (loads[stage] ??= snap.then((s) => (stage === 'recruiting' ? recruiting(s) : s)));
+  return (loads[stage] ??= snap.then((s) => (stage === 'recruiting' ? recruiting(s) : stage === 'carousel' ? carousel(s) : s)));
 }
 
 /** The app's root and context around a story, on the sample dynasty. */

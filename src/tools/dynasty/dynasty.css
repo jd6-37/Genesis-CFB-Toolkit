@@ -1380,3 +1380,21 @@ a.cfp-row:focus-visible { outline: var(--focus-w) solid var(--focus); outline-of
 .dy-security-note { grid-column: 1 / -1; }
 .dy-security input { width: 100%; min-height: 44px; }
 .dy-security-ends { grid-column: 1; display: flex; justify-content: space-between; }
+
+/* The coaching carousel's results window (CarouselResults.tsx): the most prestigious schools' hires big, the rest
+   in thin rows. */
+.dy-cr-top, .dy-cr-rest { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.dy-cr-top li { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); padding: var(--sp-2); background: var(--surface-sunken); border: 1px solid var(--rule); }
+.dy-cr-who { display: grid; gap: 2px; min-width: 0; }
+.dy-cr-school { display: inline-flex; align-items: center; gap: var(--sp-1); font: 700 var(--fs-4)/1.2 var(--font-display); }
+.dy-cr-coach { font-size: var(--fs-3); font-weight: 600; }
+.dy-cr-ovr { display: grid; text-align: center; font: 700 var(--fs-5)/1 var(--font-display); }
+.dy-cr-ovr small { font-size: var(--fs-1); color: var(--text-muted); }
+.dy-cr-rest { margin-top: var(--sp-3); gap: 0; }
+.dy-cr-rest li { display: grid; grid-template-columns: 20px minmax(0, 9em) minmax(0, 1fr) 2.5em; align-items: center; gap: var(--sp-2); min-height: 44px; padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--rule); }
+.dy-cr-school2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dy-cr-coach2 { min-width: 0; }
+.dy-cr-ovr2 { text-align: right; font: 700 var(--fs-3)/1 var(--font-display); }
+@media (max-width: 480px) { .dy-cr-rest li { grid-template-columns: 20px minmax(0, 1fr) 2.5em; } .dy-cr-coach2 { grid-column: 2 / 3; } .dy-cr-school2 { grid-column: 2 / 4; } }
+/* A coach hired this offseason (Coaches page, carousel results). */
+.dy-new { display: inline-block; padding: 1px var(--sp-1); font: 700 var(--fs-1)/1.3 var(--font-display); letter-spacing: 0.05em; background: var(--cmp-win); color: var(--surface); vertical-align: 0.1em; }
