@@ -21,6 +21,7 @@ import { SCHOOL_STATE, stateCode } from '../../core/dynasty/schoolStates';
 import { GROUP_OF_ROLE, roleOfPos, shownAt } from '../../core/dynasty/ratings';
 import { Empty, Headshot, heightText, hometownText, href, inkColor, mainColor, onColor, useDyn } from './ui';
 import { SimOffseason, getTemplates, type OffseasonActions } from './OffseasonPage';
+import { DepthBoard } from './DepthBoard';
 
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 const starText = (n: number) => `${n}★`;
@@ -691,6 +692,9 @@ function SchoolTab({ team, board }: { team: number; board: Prospect[] }) {
     return { k, ...c };
   });
   return (
+    <>
+    <SubHead>Depth chart</SubHead>
+    <DepthBoard team={team} />
     <div className="dy-school">
       <div>
         <SubHead>What you can pitch</SubHead>
@@ -753,6 +757,7 @@ function SchoolTab({ team, board }: { team: number; board: Prospect[] }) {
         </section>
       </aside>
     </div>
+    </>
   );
 }
 

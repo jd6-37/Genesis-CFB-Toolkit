@@ -1281,3 +1281,64 @@ a.cfp-row:focus-visible { outline: var(--focus-w) solid var(--focus); outline-of
 .dy-heisman-replay { margin-top: var(--sp-2); }
 .hz .ui-button-quiet { color: var(--hz-text); border-color: var(--hz-bronze); background: transparent; }
 .dy-watch-win .ui-tag-accent { background: var(--win-tag); color: var(--on-win-tag); }
+
+/* My school → Depth chart (DepthBoard.tsx), Ultimate Team style: a column per spot (card, name, backups).
+   Phone first: each row scrolls sideways; from 900 px six columns fit across. */
+.dy-dc { display: grid; gap: var(--sp-3); margin-bottom: var(--sp-5); min-width: 0; }
+.dy-dc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.dy-dc-sum { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin: 0; }
+.dy-dc-sum dt { font-size: var(--fs-1); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.dy-dc-sum dd { margin: 0; font: 700 var(--fs-5)/1.1 var(--font-display); }
+.dy-dc-gap { color: var(--star); }
+/* Below 900 px (phones, the Nova): lists by position, like mut.gg's mobile depth chart; the columns from 900 px. */
+.dy-dc-row { display: none; }
+.dy-dc-list { display: grid; gap: var(--sp-4); }
+.dy-dc-list section { display: grid; gap: var(--sp-2); }
+.dy-dc-gh { margin: 0; font: 700 var(--fs-4)/1.2 var(--font-display); }
+.dy-dc-item { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); min-height: 72px; padding-right: var(--sp-3); background: var(--surface-raised); border: 1px solid var(--rule); box-shadow: inset -5px 0 0 var(--dc-team); }
+.dy-dc-item.dy-dc-up, .dy-dc-item.dy-dc-new { box-shadow: inset -5px 0 0 var(--rule-strong); }
+.dy-dc-item.dy-dc-commit { box-shadow: inset -5px 0 0 var(--star); }
+.dy-dc-item.dy-dc-bench { box-shadow: none; background: var(--surface); }
+.dy-dc-item.dy-dc-open { border-style: dashed; border-color: var(--rule-strong); background: transparent; box-shadow: none; }
+.dy-dc-tile { position: relative; width: 72px; height: 72px; overflow: hidden; background: var(--surface-sunken); }
+.dy-dc-tile .dy-headshot { width: 72px; height: 72px; opacity: 0.25; }
+.dy-dc-tile-ovr { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font: 700 var(--fs-6)/1 var(--font-display); }
+.dy-dc-tile-ovr small { font-size: var(--fs-1); letter-spacing: 0.04em; }
+.dy-dc-who2 { display: grid; min-width: 0; }
+.dy-dc-who2 a { color: inherit; text-decoration: none; display: grid; }
+.dy-dc-who2 b { font: 700 var(--fs-5)/1.1 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dy-dc-who2 .dy-dc-first { font-size: var(--fs-2); }
+.dy-dc-lost2 { font-size: var(--fs-1); color: var(--text-muted); }
+.dy-dc-meta { display: grid; justify-items: end; text-align: right; font-size: var(--fs-1); line-height: 1.35; color: var(--text-muted); }
+.dy-dc-meta b { font: 700 var(--fs-2)/1.3 var(--font-display); color: var(--text); }
+@media (min-width: 900px) { .dy-dc-list { display: none; } .dy-dc-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-3); } }
+.dy-dc-col { display: grid; align-content: start; gap: var(--sp-1); scroll-snap-align: start; min-width: 0; }
+.dy-dc-pos { margin: 0; text-align: center; font: 700 var(--fs-2)/1.4 var(--font-display); letter-spacing: 0.04em; background: var(--bar); color: var(--on-bar); }
+.dy-dc-card { position: relative; display: grid; justify-items: center; align-content: start; padding: var(--sp-2) var(--sp-2) 0; background: var(--surface-sunken); border: 3px solid var(--dc-team); overflow: hidden; }
+.dy-dc-card .dy-headshot { width: 96px; height: 96px; }
+.dy-dc-badge { position: absolute; top: var(--sp-1); right: var(--sp-1); min-width: 30px; padding: 2px var(--sp-1); text-align: center; font: 700 var(--fs-3)/1.1 var(--font-display); background: var(--surface-raised); border: 2px solid currentColor; }
+.dy-dc-ribbon { align-self: end; width: calc(100% + 2 * var(--sp-2)); margin-top: var(--sp-1); padding: 2px var(--sp-1); text-align: center; font: 700 var(--fs-1)/1.4 var(--font-display); letter-spacing: 0.03em; text-transform: uppercase; background: var(--dc-team); color: var(--on-bar); }
+.dy-dc-up .dy-dc-ribbon, .dy-dc-new .dy-dc-ribbon { background: var(--rule-strong); color: var(--surface); }
+.dy-dc-commit { border-color: var(--star); }
+.dy-dc-commit .dy-dc-ribbon { background: var(--star); color: var(--on-win-tag); }
+.dy-dc-open { border-style: dashed; border-color: var(--rule-strong); background: transparent; }
+.dy-dc-open .dy-dc-ribbon { background: transparent; color: var(--star); }
+.dy-dc-empty { display: grid; place-items: center; width: 96px; height: 120px; font: 700 var(--fs-4)/1 var(--font-display); color: var(--star); }
+.dy-dc-cardname { width: 100%; margin-top: var(--sp-1); text-align: center; min-width: 0; line-height: 1.2; }
+.dy-dc-cardname a { color: inherit; text-decoration: none; display: block; }
+.dy-dc-cardname .dy-dc-first { font-size: var(--fs-1); }
+.dy-dc-cardname .dy-dc-last { font: 700 var(--fs-3)/1.2 var(--font-display); }
+.dy-dc-lost { width: calc(100% + 2 * var(--sp-2)); padding: var(--sp-1); font-size: var(--fs-1); line-height: 1.3; color: var(--text-muted); background: var(--surface); border-top: 1px solid var(--rule); }
+.dy-dc-line { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-1); min-height: 44px; padding: var(--sp-1) var(--sp-2); background: var(--surface-raised); border: 1px solid var(--rule); }
+.dy-dc-who { display: grid; min-width: 0; font-size: var(--fs-2); line-height: 1.2; }
+.dy-dc-who a, .dy-dc-who > span:last-child { min-width: 0; }
+.dy-dc-last { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dy-dc-line-main .dy-dc-who { font-weight: 700; }
+.dy-dc-first { display: block; font-weight: 400; font-size: var(--fs-1); color: var(--text-muted); }
+.dy-dc-at { font: 700 var(--fs-1)/1.3 var(--font-display); color: var(--text-muted); letter-spacing: 0.04em; }
+.dy-dc-none { color: var(--star); font-weight: 700; }
+.dy-dc-chip { flex: none; min-width: 30px; padding: 1px var(--sp-1); text-align: center; font: 700 var(--fs-2)/1.3 var(--font-display); border: 2px solid currentColor; }
+.dy-ovr-s { color: var(--ovr-s); }
+.dy-ovr-a { color: var(--ovr-a); }
+.dy-ovr-b { color: var(--ovr-b); }
+.dy-ovr-c { color: var(--ovr-c); }

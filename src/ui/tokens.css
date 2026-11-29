@@ -175,6 +175,11 @@
   /* The Winner tag on award results: yellow in both themes (user, 2026-11-28). */
   --win-tag: #ffdb49;
   --on-win-tag: #000000;
+  /* OVR tiers on the depth chart (90+ red, 80s, 70s, under 70), Ultimate Team style; with the number, never color alone. */
+  --ovr-s: #c0262d;
+  --ovr-a: #1d7a2c;
+  --ovr-b: #8a6d00;
+  --ovr-c: #b4500f;
   --accent: #242424;
   --on-accent: #ffffff;
   --field: #ffffff;
@@ -196,6 +201,10 @@
 
 /* Dynasty, dark: the same booklet as a negative. */
 [data-brand='dynasty'][data-theme='dark'] {
+  --ovr-s: #ff5c5c;
+  --ovr-a: #6fdc7a;
+  --ovr-b: #e6c34a;
+  --ovr-c: #f08a3c;
   --sprite-stage: #242424;
   --surface: #242424;
   --surface-raised: #363636;
