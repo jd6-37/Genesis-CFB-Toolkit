@@ -1469,3 +1469,11 @@ a.cfp-row:focus-visible { outline: var(--focus-w) solid var(--focus); outline-of
 }
 /* The week's window keeps Continue in view while its news scrolls. */
 .ui-modal:has(.dy-ww-commit, .dy-ww-list) .ui-modal-actions { position: sticky; bottom: calc(-1 * var(--sp-5)); background: var(--surface-raised); padding: var(--sp-3) 0 var(--sp-5); margin-bottom: calc(-1 * var(--sp-5)); border-top: 1px solid var(--rule); }
+
+/* Recruiting: ratings as seen (scouting.ts): scouted numbers bold, estimates in italics with a ~; gems and busts. */
+.dy-r-known { font-weight: 700; }
+.dy-r-est { color: var(--text-muted); opacity: 0.75; }
+.dy-surprise { display: inline-block; margin-left: var(--sp-1); padding: 0 var(--sp-1); border: 1px solid; font: 700 var(--fs-1)/1.5 var(--font-body); white-space: nowrap; }
+.dy-gem { color: var(--good); background: var(--good-wash); border-color: var(--good); }
+.dy-bust { color: var(--bad); background: var(--bad-wash); border-color: var(--bad); }
+.dy-minrating { display: flex; gap: var(--sp-2); align-items: end; }

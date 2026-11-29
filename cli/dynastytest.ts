@@ -43,6 +43,8 @@ import { ownUniforms } from '../src/core/kits';
 import { kitOf, ownOf, setKit, setOwn, setWhiteHome, whiteHomeLock } from '../src/core/dynasty/kit';
 import * as Off from '../src/core/dynasty/offseason';
 import * as Num from '../src/core/dynasty/numbers';
+import * as Sc from '../src/core/dynasty/scouting';
+import { roleOfPos, shownAt } from '../src/core/dynasty/ratings';
 import * as Rec from '../src/core/dynasty/recruiting';
 import { conferencePitch, conferencePrestige } from '../src/core/dynasty/confPrestige';
 import * as Sim from '../src/core/dynasty/sim';
@@ -644,6 +646,36 @@ ok(`offseason: ${o1.offseason!.events.filter((e) => e.kind !== 'returns').length
 const f1 = Rec.openRecruiting(o1p, tpl);
 const rs0 = f1.offseason!.recruiting!;
 
+// Scouting and archetypes (2026-11-29): every prospect shows estimates (at least one rating off for each high-school
+// prospect), about one in ten is a gem or a bust whose estimates add up to an OVR 4+ off, transfers are exact, and
+// every archetype has its minimum share of each position's high-school prospects.
+{
+  const hs = rs0.prospects.filter((p) => !Rec.isTransfer(p));
+  let surprises = 0, off = 0;
+  for (const p of hs) {
+    const attrs = Sc.attrsOfPos(p.player.pos);
+    const est = Sc.estimatedRatings(p, attrs);
+    const role = roleOfPos(p.player.pos);
+    if (Sc.shownAttrs(attrs).some((a) => shownAt(est[a] ?? 0, a, role) !== shownAt(p.player.ratings[a] ?? 0, a, role))) off++;
+    const s = Sc.surpriseOf(p);
+    if (s.kind) { surprises++; const d0 = p.player.ovr - Sc.estOvrOf(p); assert.ok(s.kind === 'gem' ? d0 >= 3 : d0 <= -3, `${s.kind} ${p.player.first} ${p.player.last} off by ${d0}`); }
+  }
+  assert.ok(off >= hs.length * 0.97, `estimates off for ${off} of ${hs.length}`);
+  assert.ok(surprises > hs.length * 0.06 && surprises < hs.length * 0.14, `${surprises} gems and busts of ${hs.length}`);
+  const tr = rs0.prospects.find((p) => Rec.isTransfer(p));
+  if (tr) assert.deepEqual(Sc.estimatedRatings(tr, Sc.attrsOfPos(tr.player.pos)), tr.player.ratings, 'transfers are exact');
+  for (const pos of ['HB', 'WR', 'CB', 'LT']) {
+    const mine = hs.filter((p) => p.player.pos === pos && !p.fcs);
+    const g = Sc.ARCH_GROUP[pos];
+    for (const a of Sc.ARCHETYPES[g]) {
+      const n = mine.filter((p) => p.player.arch === a.name).length;
+      assert.ok(n >= Math.floor(Rec.ARCH_MIN * mine.length) - 1, `${pos} ${a.name}: ${n} of ${mine.length}`);
+      assert.ok(new Set(mine.filter((p) => p.player.arch === a.name).map((p) => p.stars)).size >= 2, `${pos} ${a.name} at one star level only`);
+    }
+  }
+  ok(`scouting: ${off}/${hs.length} prospects' estimates off, ${surprises} gems and busts; archetype minimums met`);
+}
+
 // Conference prestige (2026-11-21): the average stars of a conference's schools against the best conference;
 // independents pitch their own; every new prospect cares about it a little or a lot; old prospects without it count 0.
 {
@@ -914,7 +946,8 @@ if (user !== undefined) {
 
 // Recruiting commitment stories: the latest week's 4-5★ commitments and the user teams' moves.
 {
-  const c1 = Rec.simRecruiting(f1, 2);
+  // Week 3: the first week 4-star high-school prospects may commit (rules.firstWeek), so the week has big names.
+  const c1 = Rec.simRecruiting(f1, 3);
   const cs = offseasonStories(c1, c1.offseason!.events, c1.offseason!.year).filter((x) => x.kind === 'commit');
   assert.ok(cs.length > 0 && cs.length <= 6, `commitment stories (${cs.length})`);
   ok(`commitment stories: ${cs.slice(0, 2).map((x) => `"${x.headline}"`).join(', ')}`);

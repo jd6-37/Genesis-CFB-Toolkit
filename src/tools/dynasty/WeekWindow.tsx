@@ -19,6 +19,7 @@ import { playerName } from '../../core/dynasty/derive';
 import { GROUP_COLUMNS } from '../../core/rosterLayouts';
 import { GROUP_OF_ROLE, roleOfPos, shownAt } from '../../core/dynasty/ratings';
 import { heightText, hometownText, mainColor, TeamMark, useDyn } from './ui';
+import { estOvrOf, surpriseOf } from '../../core/dynasty/scouting';
 
 /** What recruiting weeks (or signing day) did for your teams. */
 export interface WeekNews {
@@ -54,6 +55,14 @@ export function signingNews(rs: RecruitingState, went: Map<number, number | null
   const elsewhere = open.flatMap((p) => teams.filter((t) => boards[t]?.has(p.id) && went.get(p.id) !== t && (went.get(p.id) ?? null) !== null).map((t) => ({ p, to: went.get(p.id)!, from: t, flipped: false })))
     .sort((a, b) => byStars(a.p, b.p));
   return { commits, elsewhere };
+}
+
+/** Gem or bust (scouting.ts): a green or red tag with how far his true OVR is from his estimates. */
+export function SurpriseTag({ s }: { s: { kind: 'gem' | 'bust'; by: number } | null }) {
+  if (!s) return null;
+  return s.kind === 'gem'
+    ? <span className="dy-surprise dy-gem" title={`His true OVR is ${s.by} higher than his estimates showed`}>▲ Gem +{s.by}</span>
+    : <span className="dy-surprise dy-bust" title={`His true OVR is ${s.by} lower than his estimates showed`}>▼ Bust −{s.by}</span>;
 }
 
 /** His next two schools by interest, after the one he chose. */
@@ -125,6 +134,7 @@ function WeekResults({ news, title, none, onClose }: { news: WeekNews; title: st
             <h3>{playerName(p.player)}</h3>
             <p className="dy-ww-line"><span className="dy-ww-stars" aria-label={`${p.stars} stars`}>{'★'.repeat(p.stars)}</span> {p.player.pos}{isTransfer(p) ? `, ${p.player.cls} transfer` : ''}</p>
             <p className="dy-ww-ovr"><span>OVR</span>{p.player.ovr}</p>
+            {(() => { const s = surpriseOf(p); return s.kind ? <p><SurpriseTag s={{ kind: s.kind, by: Math.abs(p.player.ovr - estOvrOf(p)) }} /></p> : null; })()}
             <p className="dy-dim">{isTransfer(p) && fromLine(d, p) ? `From ${fromLine(d, p)}. ` : ''}{hometownText(p.player)}. {heightText(p.player.heightIn)}, {p.player.weight} lb</p>
             <Chose p={p} team={team} />
             <Button variant="quiet" onClick={() => setRatings((v) => !v)}>{ratings ? 'Hide his ratings' : 'See all his ratings'}</Button>
