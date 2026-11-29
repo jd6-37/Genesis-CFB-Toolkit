@@ -149,7 +149,30 @@ export function Recruiting({ actions, busy }: { actions: OffseasonActions; busy:
   const [team, setTeam] = useState(users[0]);
   const [tab, setTab] = useState<Tab>('board');
   const [plans, setPlans] = useState<Record<number, TeamPlan>>(() =>
-    Object.fromEntries(users.map((u) => [u, rs.plans[u] ? { points: { ...rs.plans[u].points }, offers: [], pitches: { ...rs.plans[u].pitches }, nil: {} } : { points: {}, offers: [], nil: {} }])));
+    rs.drafts?.week === rs.week ? structuredClone(rs.drafts.plans)
+      : Object.fromEntries(users.map((u) => [u, rs.plans[u] ? { points: { ...rs.plans[u].points }, offers: [], pitches: { ...rs.plans[u].pitches }, nil: {} } : { points: {}, offers: [], nil: {} }])));
+  // The board is kept in the dynasty as it changes (a moment after the last change, and when the page closes),
+  // so going to another page and back keeps it (user, 2026-11-29).
+  const dRef = useRef(d);
+  dRef.current = d;
+  const draft = useRef<Record<number, TeamPlan> | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const saveDraft = useRef(() => {});
+  saveDraft.current = () => {
+    window.clearTimeout(timer.current);
+    const plans1 = draft.current;
+    draft.current = null;
+    const cur = dRef.current.offseason?.recruiting;
+    if (!plans1 || !cur) return;
+    void actions.commit({ ...dRef.current, offseason: { ...dRef.current.offseason!, recruiting: { ...cur, drafts: { week: cur.week, plans: plans1 } } } });
+  };
+  const keep = (next: Record<number, TeamPlan>) => {
+    draft.current = next;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => saveDraft.current(), 600);
+  };
+  const dropDraft = () => { window.clearTimeout(timer.current); draft.current = null; };
+  useEffect(() => () => saveDraft.current(), []);
   const [err, setErr] = useState<string | null>(null);
   const byId = useMemo(() => new Map(rs.prospects.map((p) => [p.id, p])), [rs]);
   const plan = plans[team] ?? { points: {}, offers: [] };
@@ -172,7 +195,7 @@ export function Recruiting({ actions, busy }: { actions: OffseasonActions; busy:
 
   const setPlan = (f: (p: TeamPlan) => TeamPlan) => {
     setErr(null);
-    setPlans((all) => ({ ...all, [team]: f(all[team] ?? { points: {}, offers: [] }) }));
+    setPlans((all) => { const next = { ...all, [team]: f(all[team] ?? { points: {}, offers: [] }) }; keep(next); return next; });
   };
   const hub: Hub = {
     team, plan, pipes, left, open, busy: !!busy, capped: offers >= cap, cap, full: Object.keys(plan.points).length >= R.boardSize,
@@ -207,16 +230,17 @@ export function Recruiting({ actions, busy }: { actions: OffseasonActions; busy:
     const ctx = weekContext(d, rs);
     const bad = users.flatMap((u) => planProblems(R, send[u], rs.scoutSpent?.[u] ?? 0, planCost(d, ctx, rs, u, send[u])).map((m) => `${d.teams[u].school}: ${m}`));
     if (bad.length) return setErr(bad.join(' '));
+    dropDraft();
     void actions.run(`Recruiting week ${rs.week + 1}…`, async () => {
       await actions.commit(recruitingWeek(d, send));
       setPlans((all) => Object.fromEntries(Object.entries(all).map(([u, p]) => [u, { ...p, offers: [], nil: {} }])));
     });
   };
   /** The computer recruits for the user teams for `weeks` weeks (the board isn't used). */
-  const sim = (weeks: number) => void actions.run(weeks === 1 ? `Simming week ${rs.week + 1}…` : 'Simming recruiting…', async () => {
+  const sim = (weeks: number) => (dropDraft(), void actions.run(weeks === 1 ? `Simming week ${rs.week + 1}…` : 'Simming recruiting…', async () => {
     await actions.commit(simRecruiting(d, weeks));
     setPlans((all) => Object.fromEntries(Object.entries(all).map(([u, p]) => [u, { ...p, offers: [] }])));
-  });
+  }));
 
   const color = mainColor(d, team);
   return (
@@ -249,7 +273,7 @@ export function Recruiting({ actions, busy }: { actions: OffseasonActions; busy:
       ]} />
       {tab === 'board' && <BoardTab hub={hub} board={board} commits={commits} toProspects={() => setTab('prospects')} />}
       {(tab === 'prospects' || tab === 'portal') && <ProspectsTab key={tab} hub={hub} portal={tab === 'portal'} />}
-      {tab === 'school' && <SchoolTab team={team} />}
+      {tab === 'school' && <SchoolTab team={team} board={board} />}
       {tab === 'classes' && <ClassesTab team={team} />}
       <div className="dy-row dy-hub-sim">
         {open && <Button variant="quiet" disabled={!!busy} onClick={() => sim(1)}>Sim week {rs.week + 1}</Button>}
@@ -512,7 +536,9 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
   const [kind, setKind] = useState('all');
   const [state, setState] = useState('');
   const [sort, setSort] = useState('stars');
+  const [asc, setAsc] = useState(false);
   const [hide, setHide] = useState(true);
+  const [keen, setKeen] = useState(false);
   const [count, setCount] = useState(30);
   const [sel, setSel] = useState<number | null>(null);
   const [shown, setShown] = useState(false);
@@ -522,20 +548,39 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
   const needs = useMemo(() => needsOf(d, rs, team), [d, rs, team]);
   const onBoard = (p: Prospect) => p.id in plan.points;
   // Sorting by OVR or a rating only uses what's known (scouted; portal players fully): the rest go last.
-  const key = (p: Prospect): number => {
+  // Text columns sort A-Z first, numbers high first; a header clicked again turns it around (user, 2026-11-29).
+  const fromOf = (p: Prospect) => (portal && fromText(d, p) ? fromText(d, p)! : hometownText(p.player));
+  const leaderOf = (p: Prospect) => { const l = interestRanking(p)[0]; return l ? (l.team === team ? 'You' : d.teams[l.team].school) : '~'; };
+  const TEXT_SORTS = ['name', 'pos', 'from', 'leader'];
+  const key = (p: Prospect): number | string => {
     const lv = scoutLevel(rs, team, p);
+    if (sort === 'name') return `${p.player.last} ${p.player.first}`;
+    if (sort === 'pos') return String(POSITIONS.indexOf(p.player.pos as never)).padStart(2, '0');
+    if (sort === 'from') return fromOf(p);
+    if (sort === 'leader') return leaderOf(p);
     if (sort === 'stars') return p.stars * 1000 + (lv >= 1 ? p.player.ovr : -1);
     if (sort === 'ovr') return knownOvr(rs, team, p);
     if (sort === 'interest') return share(R, p, team);
     return lv >= 2 ? shownAt(p.player.ratings[sort as Attr] ?? 0, sort as Attr, roleOfPos(p.player.pos)) : -1;
   };
+  const cmp = (a: Prospect, b: Prospect) => {
+    const x = key(a), y = key(b);
+    const c = typeof x === 'string' ? x.localeCompare(y as string) : (x as number) - (y as number);
+    return asc ? c : -c;
+  };
+  const sortBy = (k: string) => { if (sort === k) setAsc(!asc); else { setSort(k); setAsc(TEXT_SORTS.includes(k)); } setCount(30); };
+  const head = (k: string, label: string, className?: string) => (
+    <th className={className} aria-sort={sort === k ? (asc ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className="dy-sort" onClick={() => sortBy(k)}>{label}{sort === k ? (asc ? ' ▲' : ' ▼') : ''}</button>
+    </th>
+  );
   const text = q.trim().toLowerCase();
   const list = rs.prospects
-    .filter((p) => p.committed === null && (portal ? isTransfer(p) : true) && (!hide || !onBoard(p)) && (!pos || p.player.pos === pos) && p.stars >= Number(minStars) &&
+    .filter((p) => p.committed === null && (portal ? isTransfer(p) : true) && (!hide || !onBoard(p)) && (!keen || (p.interest[team] ?? 0) > 0) && (!pos || p.player.pos === pos) && p.stars >= Number(minStars) &&
       (portal || kind === 'all' || (kind === 'hs' && !isTransfer(p)) || (kind === 'portal' && isTransfer(p)) || (kind === 'near' && closeness(p.player.state, school) >= 0.6)) &&
       (!state || (state === 'pipeline' ? pipeSet.has(stateCode(p.player.state)) : state === 'home' ? pointCost(d, hub.pipes, p, team) < 1 : stateCode(p.player.state) === state)) &&
       (!text || `${playerName(p.player)} ${hometownText(p.player)}`.toLowerCase().includes(text)))
-    .sort((a, b) => key(b) - key(a) || b.stars - a.stars || a.player.last.localeCompare(b.player.last));
+    .sort((a, b) => cmp(a, b) || b.stars - a.stars || a.player.last.localeCompare(b.player.last));
   const cur = list.find((p) => p.id === sel) ?? rs.prospects.find((p) => p.id === sel) ?? list[0];
   const reset = <T,>(f: (v: T) => void) => (v: T) => { f(v); setCount(30); };
   return (
@@ -558,12 +603,13 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
               <Select label="Stars" value={minStars} onChange={reset(setMinStars)} options={[{ value: '0', label: 'Any' }, ...[5, 4, 3, 2].map((x) => ({ value: String(x), label: `${x} and up` }))]} />
               {!portal && <Select label="From" value={kind} onChange={reset(setKind)} options={[{ value: 'all', label: 'High school and portal' }, { value: 'hs', label: 'High school' }, { value: 'portal', label: 'Transfer portal' }, { value: 'near', label: `Close to ${school}` }]} />}
               <Select label="State" value={state} onChange={reset(setState)} options={[{ value: '', label: 'All states' }, { value: 'home', label: 'In state and pipelines' }, { value: 'pipeline', label: 'Your pipeline states' }, ...states.map((x) => ({ value: x, label: `${x}${pipeSet.has(x) ? ' (pipeline)' : ''}` }))]} />
-              <Select label="Sort" value={sort} onChange={reset(setSort)} options={[{ value: 'stars', label: 'Stars' }, { value: 'interest', label: 'Interest in you' }, { value: 'ovr', label: 'OVR (known)' }, ...SORT_RATINGS.map((a) => ({ value: a, label: `${a} (scouted)` }))]} />
+              <Select label="Sort" value={sort} onChange={(k) => { setSort(k); setAsc(TEXT_SORTS.includes(k)); setCount(30); }} options={[{ value: 'stars', label: 'Stars' }, { value: 'interest', label: 'Interest in you' }, { value: 'ovr', label: 'OVR (known)' }, { value: 'name', label: 'Name' }, { value: 'pos', label: 'Position' }, { value: 'from', label: portal ? 'Left' : 'Hometown' }, { value: 'leader', label: 'Leader' }, ...SORT_RATINGS.map((a) => ({ value: a, label: `${a} (scouted)` }))]} />
+              <Check checked={keen} onChange={reset(setKeen)}>Only those interested in {school}</Check>
               <Check checked={hide} onChange={setHide}>Hide prospects on my board</Check>
             </div>
             <p className="dy-small dy-dim">{list.length.toLocaleString('en-US')} uncommitted {portal ? 'portal players' : 'prospects'}.{hub.full ? ` Your board is full (${R.boardSize}).` : ''}</p>
             <Table className="dy-prospect-table">
-              <thead><tr><th className="ui-left">Prospect</th><th className="ui-left">Pos</th><th>Stars</th><th className="ui-left dy-wide">{portal ? 'Left' : 'Hometown'}</th><th>OVR</th><th className="ui-left dy-wide">Leader</th><th /></tr></thead>
+              <thead><tr>{head('name', 'Prospect', 'ui-left')}{head('pos', 'Pos', 'ui-left')}{head('stars', 'Stars')}{head('from', portal ? 'Left' : 'Hometown', 'ui-left dy-wide')}{head('ovr', 'OVR')}{head('interest', 'Interest in you', 'ui-left dy-col-meter')}{head('leader', 'Leader', 'ui-left dy-wide')}<th /></tr></thead>
               <tbody>
                 {list.slice(0, count).map((p) => {
                   const lead = interestRanking(p)[0];
@@ -575,6 +621,7 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
                       <td>{p.stars}</td>
                       <td className="ui-left dy-wide">{portal && fromText(d, p) ? fromText(d, p) : hometownText(p.player)}{tag && <span className="dy-small dy-dim"> {tag.split(',')[0]}</span>}</td>
                       <td className="ui-num">{ovrText(p, scoutLevel(rs, team, p)) || '?'}</td>
+                      <td className="ui-left dy-col-meter"><span className="dy-meter-cell"><Meter value={share(R, p, team)} label={`${playerName(p.player)}'s interest in you`} /><span>{pct(share(R, p, team))}</span></span></td>
                       <td className="ui-left dy-wide">{lead ? (lead.team === team ? <b>You</b> : d.teams[lead.team].school) : <span className="dy-dim">Open</span>}</td>
                       <td>{onBoard(p) ? <span className="dy-small dy-dim">On board</span> : hub.open && <Button variant="quiet" disabled={hub.full} onClick={() => hub.add(p.id)} label={`Add ${playerName(p.player)} to your board`}>Add</Button>}</td>
                     </tr>
@@ -611,7 +658,8 @@ const knownOvr = (rs: RecruitingState, team: number, p: Prospect) => (scoutLevel
  * What the user's school can pitch and how it stands (user, 2026-11-12: "User needs to see what his
  * pipeline states are when recruiting"; "a breakdown of our needs by position"), and the week's rules.
  */
-function SchoolTab({ team }: { team: number }) {
+function SchoolTab({ team, board }: { team: number; board: Prospect[] }) {
+  const boardAt = (pos: string) => board.filter((p) => p.player.pos === pos).length;
   const { d } = useDyn();
   const rs = d.offseason!.recruiting!;
   const R = rulesOf(d);
@@ -666,9 +714,10 @@ function SchoolTab({ team }: { team: number }) {
 
         <SubHead>Needs by position</SubHead>
         <Table figures className="dy-needs-table">
-          <thead><tr><th className="ui-left">Pos</th><th title="Players returning">Back</th><th title="Players in the transfer portal">Portal</th><th title="Commitments">Commits</th><th title="Two for each Active Roster spot">Target</th><th>Need</th></tr></thead>
-          <tbody>{needs.map((r) => <tr key={r.pos}><td className="ui-left">{r.pos}</td><td>{r.back}</td><td>{r.gone || ''}</td><td>{r.signed || ''}</td><td>{r.target}</td><td>{r.need || ''}</td></tr>)}</tbody>
+          <thead><tr><th className="ui-left">Pos</th><th title="Players returning">Back</th><th title="Your players in the transfer portal now">In portal</th><th title="Commitments">Commits</th><th title="Prospects on your board this week">On board</th><th title="Open spots: two players for each Active Roster spot, less Back and Commits">Need</th></tr></thead>
+          <tbody>{needs.map((r) => <tr key={r.pos}><td className="ui-left">{r.pos}</td><td>{r.back}</td><td>{r.gone || ''}</td><td>{r.signed || ''}</td><td>{boardAt(r.pos) || ''}</td><td>{r.need || ''}</td></tr>)}</tbody>
         </Table>
+        <p className="dy-small dy-dim">In portal: your players in the transfer portal now, not counted in Back; they leave unless they come back to you. On board: prospects on your board this week. Need: two players for each Active Roster spot, less Back and Commits.</p>
       </div>
       <aside>
         <section className="dy-card dy-card-pad">
