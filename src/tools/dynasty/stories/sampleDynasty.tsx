@@ -12,6 +12,7 @@ import { setRatingScale } from '../../../core/dynasty/ratings';
 import { confirmDepth, finishCoachXp, recruitTemplates, startOffseason } from '../../../core/dynasty/offseason';
 import { finishCarousel } from '../../../core/dynasty/carousel';
 import { openRecruiting, simRecruiting } from '../../../core/dynasty/recruiting';
+import { surpriseOf } from '../../../core/dynasty/scouting';
 import type { Dynasty } from '../../../core/dynasty/model';
 import { Ctx, type DynCtx } from '../ui';
 import '../dynasty.css';
@@ -44,9 +45,15 @@ function recruiting(s: Snapshot): Snapshot {
   const team = x.userTeams[0];
   const rs = x.offseason!.recruiting!;
   const pick = new Set(rs.prospects.filter((p) => p.committed === null).sort((a, b) => (b.interest[team] ?? 0) - (a.interest[team] ?? 0)).slice(0, 5).map((p) => p.id));
+  // Scouting (story data): a gem and a bust scouted in full, and a few prospects scouted halfway.
+  const open = rs.prospects.filter((p) => p.committed === null && p.id < 0 && !p.fcs && !pick.has(p.id)).sort((a, b) => b.stars - a.stars);
+  const gem = open.find((p) => surpriseOf(p).kind === 'gem'), bust = open.find((p) => surpriseOf(p).kind === 'bust');
+  const scouted: Record<number, 0 | 1 | 2> = { ...(rs.scouted[team] ?? {}) };
+  for (const p of [gem, bust]) if (p) scouted[p.id] = 2;
+  for (const p of open.slice(0, 4)) scouted[p.id] = 1;
   const d: Dynasty = {
     ...x,
-    offseason: { ...x.offseason!, recruiting: { ...rs, prospects: rs.prospects.map((p) => (pick.has(p.id) ? { ...p, committed: team, offers: [...p.offers, team] } : p)) } },
+    offseason: { ...x.offseason!, recruiting: { ...rs, scouted: { ...rs.scouted, [team]: scouted }, prospects: rs.prospects.map((p) => (pick.has(p.id) ? { ...p, committed: team, offers: [...p.offers, team] } : p)) } },
   };
   return { ...s, dynasty: d };
 }

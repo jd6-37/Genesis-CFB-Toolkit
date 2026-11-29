@@ -35,6 +35,7 @@ import { NO_NUMBER, assignNumbers } from './numbers';
 import { fixChecksums, jerseyByte, openRosterRom, readPlayer, setRating, teamLayout } from '../rosterRom';
 import { GROUP_ATTRS, type Attr } from '../rosterLayouts';
 import { MAX_PRESTIGE, nextPrestige, seasonPrestige } from './prestige';
+import { archStats, archetypeOf } from './scouting';
 import { OVR_FORMULAS, OVR_FORMULAS_V8 } from './ovr';
 import { readRating } from '../teamRatings';
 import { DYNASTY_EDITION, dynastyAreaProblem, dynastyRomId, writeDynastyArea, type DynastyName } from './dynastyArea';
@@ -566,7 +567,7 @@ export function runPortal(d: Dynasty): Dynasty {
 
 export interface RecruitTemplates {
   /** The league's players of each position (their ratings), lowest OVR first. */
-  byPos: Record<string, { ratings: Ratings; ovr: number; heightIn: number; weight: number; gained: number }[]>;
+  byPos: Record<string, { ratings: Ratings; ovr: number; heightIn: number; weight: number; gained: number; arch: string }[]>;
   /** Names of the starting (CFB 27) players, short enough for the game, weighted by how often and for whom they occur. */
   firstNames: NamePool;
   lastNames: NamePool;
@@ -592,7 +593,8 @@ export function recruitTemplates(d: Dynasty): RecruitTemplates {
     }
     if (p.hometown && p.state && p.state !== 'Non-US') towns.push({ hometown: p.hometown, state: p.state });
   }
-  for (const p of active(d)) (byPos[p.pos] ??= []).push({ ratings: p.ratings, ovr: p.ovr, heightIn: p.heightIn, weight: p.weight, gained: p.weight - (p.weight0 ?? p.weight) });
+  const stats = archStats(d);
+  for (const p of active(d)) (byPos[p.pos] ??= []).push({ ratings: p.ratings, ovr: p.ovr, heightIn: p.heightIn, weight: p.weight, gained: p.weight - (p.weight0 ?? p.weight), arch: archetypeOf(p, stats) });
   for (const list of Object.values(byPos)) list.sort((a, b) => a.ovr - b.ovr);
   return { byPos, firstNames: namePool(first, firstOdds, MAX_FIRST), lastNames: namePool(last, lastOdds, MAX_LAST), realNames: real, towns };
 }
@@ -639,10 +641,20 @@ export function drawStars(r: Rand, pres: number): number {
  * One new player: modeled on a league player of the position at the star rating's place, younger (the
  * freshman gap, less for Speed), every rating a little different; a new name and hometown.
  */
-export function makeRecruit(d: Dynasty, tpl: RecruitTemplates, r: Rand, id: number, team: number, pos: string, stars: number, year: number): DPlayer {
-  const pool = (tpl.byPos[pos]?.length ?? 0) >= 5 ? tpl.byPos[pos] : tpl.byPos[pos === 'FB' ? 'TE' : 'WR'];
+export function makeRecruit(d: Dynasty, tpl: RecruitTemplates, r: Rand, id: number, team: number, pos: string, stars: number, year: number, want?: string): DPlayer {
+  const own = (tpl.byPos[pos]?.length ?? 0) >= 5;
+  const pool = own ? tpl.byPos[pos] : tpl.byPos[pos === 'FB' ? 'TE' : 'WR'];
   const [lo, hi] = STAR_BAND[stars];
-  const t = pool[Math.min(pool.length - 1, Math.floor(between(r, lo, hi) * pool.length))];
+  let t = pool[Math.min(pool.length - 1, Math.floor(between(r, lo, hi) * pool.length))];
+  // An archetype asked for (a class's minimums, scouting.ts): the model is a player of that archetype in the star
+  // band, or the one nearest to it.
+  if (want && own) {
+    const mid = ((lo + hi) / 2) * pool.length;
+    const of = pool.map((x, i) => ({ x, i })).filter((e) => e.x.arch === want);
+    const inBand = of.filter((e) => e.i >= lo * pool.length && e.i < Math.max(hi * pool.length, lo * pool.length + 1));
+    const pickFrom = inBand.length ? inBand : of.sort((a, b) => Math.abs(a.i - mid) - Math.abs(b.i - mid)).slice(0, 3);
+    if (pickFrom.length) t = pickFrom[Math.floor(r() * pickFrom.length)].x;
+  }
   const role = roleOfPos(pos);
   const f = (ratingScaleIsV8() ? OVR_FORMULAS_V8 : OVR_FORMULAS)[role];
   const R = rulesOf(d);
@@ -674,7 +686,7 @@ export function makeRecruit(d: Dynasty, tpl: RecruitTemplates, r: Rand, id: numb
     id, first, last, pos, team, cls: 'FR', jersey: NO_NUMBER,
     heightIn: clamp(Math.round(t.heightIn + gauss(r)), 64, 82), weight: w0, weight0: w0,
     hometown: town.hometown, state: town.state, ovr, ratings, skin: skinFor(black, r), status: 'active', lookV: 2,
-    pot: clamp(Math.round(between(r, plo, phi)), ovr + 3, 99), recruit: { stars, year },
+    pot: clamp(Math.round(between(r, plo, phi)), ovr + 3, 99), recruit: { stars, year }, ...(own && t.arch ? { arch: t.arch } : {}),
   };
 }
 

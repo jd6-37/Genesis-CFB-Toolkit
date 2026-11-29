@@ -74,6 +74,8 @@ export interface DPlayer {
   status: 'active' | 'graduated' | 'pro' | 'transferred' | 'cut';
   /** The CFB 27 player ID for the starting players. */
   srcId?: number;
+  /** His archetype (scouting.ts), from the player he was modeled on; older players have none (worked out when shown). */
+  arch?: string;
   /** Hidden ceiling of his OVR, set at the first offseason or when he signs. */
   pot?: number;
   /** Signed in a dynasty signing class (stars 1-5; 0 = walk-on), and the year he signed. */

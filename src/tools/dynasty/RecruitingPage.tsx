@@ -1,6 +1,6 @@
 // Full recruiting: five weeks of points and offers for the user teams' boards, then signing day.
 import { Button, Check, Field, Meter, Note, Segments, Select, Stepper, SubHead, Table, Tabs } from '../../ui';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Dynasty } from '../../core/dynasty/model';
 import {
   commitNeed, finishRecruiting, signingDay, weekContext, interestRanking, planProblems, reach, recruitingWeek,
@@ -22,8 +22,9 @@ import { GROUP_OF_ROLE, roleOfPos, shownAt } from '../../core/dynasty/ratings';
 import { Empty, Headshot, TeamMark, heightText, hometownText, href, inkColor, mainColor, onColor, useDyn } from './ui';
 import { SimOffseason, getTemplates, type OffseasonActions } from './OffseasonPage';
 import { DepthBoard } from './DepthBoard';
+import { ARCHETYPES, ARCH_GROUP, archStatsOf, archetypeOf, estimatedOvr, estimatedRatings, seenRating, surpriseOf } from '../../core/dynasty/scouting';
 import { CompareWindow } from './CompareWindow';
-import { WeekWindow, signingNews, weekNews, type WeekKind, type WeekNews, type WeekPhase } from './WeekWindow';
+import { SurpriseTag, WeekWindow, signingNews, weekNews, type WeekKind, type WeekNews, type WeekPhase } from './WeekWindow';
 
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 const starText = (n: number) => `${n}★`;
@@ -38,23 +39,57 @@ const REACT: Record<PitchReaction, { mark: string; text: string; cls: string }> 
 };
 
 /** The ratings his position uses in the game, as it shows them (no Weight: his size is shown). */
-function RatingsLine({ p }: { p: Prospect }) {
-  const group = GROUP_OF_ROLE[roleOfPos(p.player.pos)];
-  if (!group) return null;
-  const cols = GROUP_COLUMNS[group].filter((a) => a !== 'Weight');
+/** A position's ratings as the game lists them (Weight aside). */
+const attrsOf = (pos: string): Attr[] => GROUP_COLUMNS[GROUP_OF_ROLE[roleOfPos(pos)] ?? 'QB'];
+const ratingLabel = (pos: string, a: Attr) => (GROUP_OF_ROLE[roleOfPos(pos)] === 'KP' && a === 'Quickness' ? 'Kick distance' : a);
+
+/**
+ * What a team sees of prospects (scouting.ts; user, 2026-11-29): every rating as an estimate until scouted (the first
+ * scouting reveals half of them, the second the rest and his OVR), and each prospect's archetype from the start,
+ * measured against the pool he's in (recruits are younger than the league).
+ */
+function useSight(rs: RecruitingState, team: number) {
+  const stats = useMemo(() => archStatsOf(rs.prospects.filter((p) => !isTransfer(p)).map((p) => p.player)), [rs.prospects]);
+  const cache = useMemo(() => new Map<number, Prospect['player']['ratings']>(), [rs.prospects]);
+  const est = (p: Prospect) => { let r = cache.get(p.id); if (!r) { r = estimatedRatings(p, attrsOf(p.player.pos)); cache.set(p.id, r); } return r; };
+  const lv = (p: Prospect) => scoutLevel(rs, team, p);
+  return {
+    lv,
+    arch: (p: Prospect) => p.player.arch ?? archetypeOf(p.player, stats),
+    /** His rating as seen, or null if his position has no such rating. */
+    seen: (p: Prospect, a: Attr) => (attrsOf(p.player.pos).includes(a) ? seenRating(p, a, attrsOf(p.player.pos), lv(p), est(p)) : null),
+    /** OVR once scouted in full (or a transfer, or your commitment), else null. */
+    ovr: (p: Prospect) => (lv(p) >= 2 ? p.player.ovr : null),
+    /** Gem or bust, once his OVR is known: true OVR against what his estimates add up to. */
+    surprise: (p: Prospect) => { if (lv(p) < 2 || isTransfer(p)) return null; const s = surpriseOf(p); return s.kind ? { kind: s.kind, by: Math.abs(p.player.ovr - estimatedOvr(p, attrsOf(p.player.pos))) } : null; },
+  };
+}
+type Sight = ReturnType<typeof useSight>;
+
+/** A rating as seen: the true number (marked) once scouted, else the estimate (in italics, with a ~). */
+function Seen({ v }: { v: { value: number; known: boolean } | null }) {
+  if (!v) return <span className="dy-dim">–</span>;
+  return v.known ? <span className="dy-r-known" title="Scouted">{v.value}</span> : <span className="dy-r-est" title="Estimate: scout him for the true number">{v.value}</span>;
+}
+
+/** All his ratings on the card, true or estimated. */
+function SeenRatings({ p, sight }: { p: Prospect; sight: Sight }) {
   return (
     <div className="dy-scout-ratings dy-small">
-      {cols.map((a) => (
-        <span key={a}><span className="dy-dim">{group === 'KP' && a === 'Quickness' ? 'Kick distance' : a}</span> {shownAt(p.player.ratings[a] ?? 0, a, roleOfPos(p.player.pos))}</span>
+      {attrsOf(p.player.pos).filter((a) => a !== 'Weight').map((a) => (
+        <span key={a}><span className="dy-dim">{ratingLabel(p.player.pos, a)}</span> <Seen v={sight.seen(p, a)} /></span>
       ))}
     </div>
   );
 }
 
+/** Column heads for ratings (short). */
+const abbr = (pos: string, a: Attr) => ({ Speed: 'SPD', Quickness: GROUP_OF_ROLE[roleOfPos(pos || 'QB')] === 'KP' ? 'KDIS' : 'QCK', Awareness: 'AWR', Hands: 'HND', Power: 'PWR', Range: 'RNG', Accuracy: 'ACC', Blocking: 'BLK', Tackling: 'TAK', Weight: 'WT' } as Record<string, string>)[a] ?? a;
+
 /** OVR if scouted, else a mark; the ratings once fully scouted. */
 const SORT_RATINGS: Attr[] = ['Speed', 'Quickness', 'Power', 'Awareness', 'Hands', 'Range', 'Accuracy', 'Blocking', 'Tackling'];
 
-const ovrText = (p: Prospect, lv: ScoutLevel) => (lv >= 1 ? `${p.player.ovr}` : '');
+const ovrText = (p: Prospect, lv: ScoutLevel) => (lv >= 2 ? `${p.player.ovr}` : '');
 
 /** Scout buttons: OVR (10), all ratings (20 more), or both at once. */
 function ScoutButtons({ p, team, lv, left, onScout }: { p: Prospect; team: number; lv: ScoutLevel; left: number; onScout: (id: number, level: ScoutLevel) => void }) {
@@ -62,8 +97,8 @@ function ScoutButtons({ p, team, lv, left, onScout }: { p: Prospect; team: numbe
   const rs = d.offseason!.recruiting!;
   if (lv >= 2) return null;
   const opts: { level: ScoutLevel; label: string }[] = lv === 0
-    ? [{ level: 1, label: 'Scout OVR' }, { level: 2, label: 'Scout all' }]
-    : [{ level: 2, label: 'Scout ratings' }];
+    ? [{ level: 1, label: 'Scout half his ratings' }, { level: 2, label: 'Scout everything' }]
+    : [{ level: 2, label: 'Scout the rest and his OVR' }];
   return (
     <>
       {opts.map((o) => {
@@ -456,6 +491,7 @@ function ProspectCard({ p, hub }: { p: Prospect; hub: Hub }) {
   const [compare, setCompare] = useState(false);
   const { d, dark } = useDyn();
   const rs = d.offseason!.recruiting!;
+  const sight = useSight(rs, hub.team);
   const R = rulesOf(d);
   const { team, plan } = hub;
   const lv = scoutLevel(rs, team, p);
@@ -475,12 +511,13 @@ function ProspectCard({ p, hub }: { p: Prospect; hub: Hub }) {
         <Headshot p={p.player} size={84} plain />
         <div className="dy-card-who">
           <h4>{playerName(p.player)}</h4>
-          <p>{p.player.pos}, {p.stars} {p.stars === 1 ? 'star' : 'stars'}. {heightText(p.player.heightIn)}, {p.player.weight} lb</p>
+          <p><b>{sight.arch(p)}</b> {p.player.pos}, {p.stars} {p.stars === 1 ? 'star' : 'stars'}. {heightText(p.player.heightIn)}, {p.player.weight} lb</p>
           <p className="dy-dim">{p.from === team ? `${p.player.cls}. Left your team for the transfer portal` : `${fromText(d, p) ? `${p.player.cls} transfer from ${fromText(d, p)}. ` : ''}${hometownText(p.player)}`}</p>
         </div>
-        <div className="dy-card-ovr"><span>OVR</span><b title={lv >= 1 ? undefined : 'Not scouted'}>{lv >= 1 ? p.player.ovr : '?'}</b></div>
+        <div className="dy-card-ovr"><span>OVR</span><b title={lv >= 2 ? undefined : 'Scout him in full to learn his OVR'}>{lv >= 2 ? p.player.ovr : '?'}</b></div>
       </div>
       <p className="dy-chips">
+        <SurpriseTag s={sight.surprise(p)} />
         {tag && <span className="dy-chip">{tag}</span>}
         {need > 0 && <span className="dy-chip">Need at {p.player.pos}</span>}
         {longShot && <span className="dy-chip">A long shot for a {prestigeStars(d, team)}-star program</span>}
@@ -543,7 +580,8 @@ function ProspectCard({ p, hub }: { p: Prospect; hub: Hub }) {
 
       <div className="dy-card-part">
         <h5>Scouting</h5>
-        {lv >= 2 ? <RatingsLine p={p} /> : <p>{isTransfer(p) ? '' : lv === 1 ? 'His overall is known. His ratings are hidden.' : 'Nothing known yet.'}</p>}
+        <p className="dy-small">{isTransfer(p) ? 'A transfer: his college film shows everything.' : lv >= 2 ? 'Scouted in full: these are his true ratings.' : lv === 1 ? 'Half his ratings are scouted (black); the rest are estimates (gray).' : 'Estimates only (gray): scout him for the true numbers and his OVR.'}</p>
+        <SeenRatings p={p} sight={sight} />
         {hub.open && lv < 2 && <div className="dy-row"><ScoutButtons p={p} team={team} lv={lv} left={hub.left} onScout={hub.scout} /></div>}
         <div className="dy-row"><Button variant="quiet" onClick={() => setCompare(true)}>Compare</Button></div>
         {compare && <CompareWindow p={p} team={team} onClose={() => setCompare(false)} />}
@@ -565,6 +603,10 @@ function ProspectCard({ p, hub }: { p: Prospect; hub: Hub }) {
 function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
   const { d } = useDyn();
   const rs = d.offseason!.recruiting!;
+  const sight = useSight(rs, hub.team);
+  const [minAttr, setMinAttr] = useState<Attr | ''>('');
+  const [minVal, setMinVal] = useState('');
+  const [arch, setArch] = useState('');
   const R = rulesOf(d);
   const { team, plan } = hub;
   const [q, setQ] = useState('');
@@ -588,17 +630,18 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
   // Text columns sort A-Z first, numbers high first; a header clicked again turns it around (user, 2026-11-29).
   const fromOf = (p: Prospect) => (portal && fromText(d, p) ? fromText(d, p)! : hometownText(p.player));
   const leaderOf = (p: Prospect) => { const l = interestRanking(p)[0]; return l ? (l.team === team ? 'You' : d.teams[l.team].school) : '~'; };
-  const TEXT_SORTS = ['name', 'pos', 'from', 'leader'];
+  const TEXT_SORTS = ['name', 'pos', 'from', 'leader', 'arch'];
   const key = (p: Prospect): number | string => {
     const lv = scoutLevel(rs, team, p);
     if (sort === 'name') return `${p.player.last} ${p.player.first}`;
     if (sort === 'pos') return String(POSITIONS.indexOf(p.player.pos as never)).padStart(2, '0');
     if (sort === 'from') return fromOf(p);
     if (sort === 'leader') return leaderOf(p);
-    if (sort === 'stars') return p.stars * 1000 + (lv >= 1 ? p.player.ovr : -1);
+    if (sort === 'stars') return p.stars * 1000 + (lv >= 2 ? p.player.ovr : -1);
     if (sort === 'ovr') return knownOvr(rs, team, p);
     if (sort === 'interest') return share(R, p, team);
-    return lv >= 2 ? shownAt(p.player.ratings[sort as Attr] ?? 0, sort as Attr, roleOfPos(p.player.pos)) : -1;
+    if (sort === 'arch') return sight.arch(p);
+    return sight.seen(p, sort as Attr)?.value ?? -1;
   };
   const cmp = (a: Prospect, b: Prospect) => {
     const x = key(a), y = key(b);
@@ -616,10 +659,14 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
     .filter((p) => p.committed === null && (portal ? isTransfer(p) : true) && (!hide || !onBoard(p)) && (!keen || (p.interest[team] ?? 0) > 0) && (!pos || p.player.pos === pos) && p.stars >= Number(minStars) &&
       (portal || kind === 'all' || (kind === 'hs' && !isTransfer(p)) || (kind === 'portal' && isTransfer(p)) || (kind === 'near' && closeness(p.player.state, school) >= 0.6)) &&
       (!state || (state === 'pipeline' ? pipeSet.has(stateCode(p.player.state)) : state === 'home' ? pointCost(d, hub.pipes, p, team) < 1 : stateCode(p.player.state) === state)) &&
-      (!text || `${playerName(p.player)} ${hometownText(p.player)}`.toLowerCase().includes(text)))
+      (!text || `${playerName(p.player)} ${hometownText(p.player)}`.toLowerCase().includes(text)) &&
+      (!arch || sight.arch(p) === arch) &&
+      (!minAttr || !minVal || (sight.seen(p, minAttr)?.value ?? -1) >= Number(minVal)))
     .sort((a, b) => cmp(a, b) || b.stars - a.stars || a.player.last.localeCompare(b.player.last));
   const cur = list.find((p) => p.id === sel) ?? rs.prospects.find((p) => p.id === sel) ?? list[0];
   const reset = <T,>(f: (v: T) => void) => (v: T) => { f(v); setCount(30); };
+  // Rating columns: the position's when one is picked, else the ones (nearly) every position has.
+  const cols: Attr[] = pos ? attrsOf(pos).filter((a) => a !== 'Weight') : ['Speed', 'Quickness', 'Awareness', 'Hands'];
   return (
     <>
       <Split shown={shown} onBack={() => setShown(false)}
@@ -640,26 +687,32 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
               <Select label="Stars" value={minStars} onChange={reset(setMinStars)} options={[{ value: '0', label: 'Any' }, ...[5, 4, 3, 2].map((x) => ({ value: String(x), label: `${x} and up` }))]} />
               {!portal && <Select label="From" value={kind} onChange={reset(setKind)} options={hasTransfers(d) ? [{ value: 'all', label: 'High school and portal' }, { value: 'hs', label: 'High school' }, { value: 'portal', label: 'Transfer portal' }, { value: 'near', label: `Close to ${school}` }] : [{ value: 'all', label: 'High school' }, { value: 'near', label: `Close to ${school}` }]} />}
               <Select label="State" value={state} onChange={reset(setState)} options={[{ value: '', label: 'All states' }, { value: 'home', label: 'In state and pipelines' }, { value: 'pipeline', label: 'Your pipeline states' }, ...states.map((x) => ({ value: x, label: `${x}${pipeSet.has(x) ? ' (pipeline)' : ''}` }))]} />
-              <Select label="Sort" value={sort} onChange={(k) => { setSort(k); setAsc(TEXT_SORTS.includes(k)); setCount(30); }} options={[{ value: 'stars', label: 'Stars' }, { value: 'interest', label: 'Interest in you' }, { value: 'ovr', label: 'OVR (known)' }, { value: 'name', label: 'Name' }, { value: 'pos', label: 'Position' }, { value: 'from', label: portal ? 'Left' : 'Hometown' }, { value: 'leader', label: 'Leader' }, ...SORT_RATINGS.map((a) => ({ value: a, label: `${a} (scouted)` }))]} />
+              <Select label="Sort" value={sort} onChange={(k) => { setSort(k); setAsc(TEXT_SORTS.includes(k)); setCount(30); }} options={[{ value: 'stars', label: 'Stars' }, { value: 'interest', label: 'Interest in you' }, { value: 'ovr', label: 'OVR (known)' }, { value: 'name', label: 'Name' }, { value: 'pos', label: 'Position' }, { value: 'from', label: portal ? 'Left' : 'Hometown' }, { value: 'leader', label: 'Leader' }, { value: 'arch', label: 'Type' }, ...SORT_RATINGS.map((a) => ({ value: a, label: a }))]} />
+              {pos && <Select label="Type" value={arch} onChange={reset(setArch)} options={[{ value: '', label: 'Every type' }, ...ARCHETYPES[ARCH_GROUP[pos]].map((a) => ({ value: a.name, label: a.name }))]} />}
+              <div className="dy-minrating">
+                <Select label="Min rating" value={minAttr} onChange={(v) => reset(setMinAttr)(v as Attr | '')} options={[{ value: '', label: 'None' }, ...(pos ? attrsOf(pos).filter((a) => a !== 'Weight') : SORT_RATINGS).map((a) => ({ value: a, label: ratingLabel(pos || 'QB', a) }))]} />
+                {minAttr && <Field label="At least" type="number" value={minVal} placeholder="80" onChange={reset(setMinVal)} />}
+              </div>
               <Check checked={keen} onChange={reset(setKeen)}>Only those interested in {school}</Check>
               <Check checked={hide} onChange={setHide}>Hide prospects on my board</Check>
             </div>
-            <p className="dy-small dy-dim">{list.length.toLocaleString('en-US')} uncommitted {portal ? 'portal players' : 'prospects'}.{hub.full ? ` Your board is full (${R.boardSize}).` : ''}</p>
+            <p className="dy-small dy-dim"><span className="dy-r-est">Gray ratings</span> are estimates; <span className="dy-r-known">black</span> ones are scouted. {list.length.toLocaleString('en-US')} uncommitted {portal ? 'portal players' : 'prospects'}.{hub.full ? ` Your board is full (${R.boardSize}).` : ''}</p>
             <Table className="dy-prospect-table">
-              <thead><tr>{head('name', 'Prospect', 'ui-left')}{head('pos', 'Pos', 'ui-left')}{head('stars', 'Stars')}{head('from', 'Hometown or school', 'ui-left dy-wide')}{head('ovr', 'OVR')}{head('interest', 'Interest in you', 'ui-left dy-col-meter')}{head('leader', 'Leader', 'ui-left dy-wide')}<th /></tr></thead>
+              <thead><tr>{head('name', 'Prospect', 'ui-left')}{head('pos', 'Pos', 'ui-left')}{head('stars', 'Stars')}{head('from', 'Hometown or school', 'ui-left dy-wide')}{head('ovr', 'OVR')}{cols.map((a) => <Fragment key={a}>{head(a, abbr(pos, a))}</Fragment>)}{head('interest', 'Interest in you', 'ui-left dy-col-meter')}{head('leader', 'Leader', 'ui-left dy-wide')}<th /></tr></thead>
               <tbody>
                 {list.slice(0, count).map((p) => {
                   const lead = interestRanking(p)[0];
                   const tag = discountTag(d, hub.pipes, p, team);
                   return (
                     <tr key={p.id} className={cur?.id === p.id ? 'ui-row-mine' : undefined}>
-                      <td className="ui-left"><Button variant="link" strong onClick={() => { setSel(p.id); setShown(true); }}>{playerName(p.player)}</Button>{!portal && isTransfer(p) && <span className="dy-chip">{p.player.cls} Transfer</span>}</td>
+                      <td className="ui-left"><Button variant="link" strong onClick={() => { setSel(p.id); setShown(true); }}>{playerName(p.player)}</Button>{!portal && isTransfer(p) && <span className="dy-chip">{p.player.cls} Transfer</span>}<br /><span className="dy-small dy-dim">{sight.arch(p)}</span></td>
                       <td className="ui-left">{p.player.pos}</td>
                       <td>{p.stars}</td>
                       <td className="ui-left dy-wide">{isTransfer(p) && fromText(d, p)
                         ? <span className="dy-from">{p.from !== null && !p.fcs && <TeamMark team={p.from} size={18} />}<span><b>{fromText(d, p)}</b> ({p.player.cls})</span></span>
                         : hometownText(p.player)}{tag && <span className="dy-small dy-dim"> {tag.split(',')[0]}</span>}</td>
-                      <td className="ui-num">{ovrText(p, scoutLevel(rs, team, p)) || '?'}</td>
+                      <td className="ui-num">{ovrText(p, scoutLevel(rs, team, p)) || '?'}<SurpriseTag s={sight.surprise(p)} /></td>
+                      {cols.map((a) => <td key={a} className="ui-num"><Seen v={sight.seen(p, a)} /></td>)}
                       <td className="ui-left dy-col-meter"><span className="dy-meter-cell"><Meter value={share(R, p, team)} label={`${playerName(p.player)}'s interest in you`} /><span>{pct(share(R, p, team))}</span></span></td>
                       <td className="ui-left dy-wide">{lead ? (lead.team === team ? <b>You</b> : d.teams[lead.team].school) : <span className="dy-dim">Open</span>}</td>
                       <td>{onBoard(p) ? <span className="dy-small dy-dim">On board</span> : hub.open && <Button variant="quiet" disabled={hub.full} onClick={() => hub.add(p.id)} label={`Add ${playerName(p.player)} to your board`}>Add</Button>}</td>
@@ -691,7 +744,7 @@ function Stars({ value }: { value: number }) {
 }
 
 /** OVR for sorting: only what the team knows (unscouted last). */
-const knownOvr = (rs: RecruitingState, team: number, p: Prospect) => (scoutLevel(rs, team, p) >= 1 ? p.player.ovr : -1);
+const knownOvr = (rs: RecruitingState, team: number, p: Prospect) => (scoutLevel(rs, team, p) >= 2 ? p.player.ovr : -1);
 
 /**
  * What the user's school can pitch and how it stands (user, 2026-11-12: "User needs to see what his

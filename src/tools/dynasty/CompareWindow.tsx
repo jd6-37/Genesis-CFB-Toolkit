@@ -35,9 +35,9 @@ export function CompareWindow({ p, team, onClose }: { p: Prospect; team: number;
   const other = pick?.pl ?? null;
   // A commitment's ratings and OVR as far as he's been scouted.
   const otherKnown = !pick?.commit || !rs || scoutLevel(rs, team, pick.commit) >= 2;
-  const otherOvrKnown = !pick?.commit || !rs || scoutLevel(rs, team, pick.commit) >= 1;
+  const otherOvrKnown = !pick?.commit || !rs || scoutLevel(rs, team, pick.commit) >= 2;
   const known = !rs || scoutLevel(rs, team, p) >= 2;
-  const ovrKnown = !rs || scoutLevel(rs, team, p) >= 1;
+  const ovrKnown = !rs || scoutLevel(rs, team, p) >= 2;
   const val = (x: DPlayer, a: Attr) => shownAt(x.ratings[a] ?? 0, a, role);
   const color = inkColor(d, team, dark);
   const rows = [

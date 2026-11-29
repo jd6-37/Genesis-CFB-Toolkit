@@ -20,6 +20,7 @@
 import { rng, type DPlayer, type Dynasty, type OffseasonEvent } from './model';
 import { rulesOf, type OffseasonRules } from './rules';
 import { conferencePitch } from './confPrestige';
+import { ARCHETYPES, ARCH_GROUP, estOvrOf, shiftOvr, surpriseOf } from './scouting';
 import { FCS_STARS, fcsSeasons, fcsSchools, pickFcs } from './fcs';
 import { hasNil, type Market, marketValue, money, offerRates, moneyFactor, nilPitch, payRates, payroll, prospectValue, NIL } from './nil';
 import { academicsOf } from './academics';
@@ -152,6 +153,9 @@ export function portalEntries(d: Dynasty, seed: number): DPlayer[] {
 // ---- 2. the pool
 
 /** The high-school pool and the portal players, as prospects with priorities. */
+/** Each archetype's least share of a position's high-school prospects in a new pool. */
+export const ARCH_MIN = 0.15;
+
 export function startRecruiting(d: Dynasty, tpl: RecruitTemplates, portal: DPlayer[], seed: number, year: number): RecruitingState {
   const R = rulesOf(d);
   const r = seeded(seed, 22);
@@ -173,12 +177,32 @@ export function startRecruiting(d: Dynasty, tpl: RecruitTemplates, portal: DPlay
   const size = Math.round(totalSpots * R.poolPerSpot) - portal.length - fcsCount;
   const prospects: Prospect[] = [];
   let tempId = -1;
+  // Positions and stars first, then each position's archetypes: every archetype at least ARCH_MIN of the position's
+  // prospects, spread over the star levels (user, 2026-11-29: "a minimum amount of each in each recruiting class
+  // pool, and not all the same star rating"); the rest as their models are. Then the gems and busts (scouting.ts):
+  // modeled at their stars, a gem's true ratings shifted up, a bust's down, so his estimates look like his stars.
+  const slots: { pos: string; stars: number; want?: string }[] = [];
   for (let k = 0; k < size; k++) {
     let x = r() * totalNeed, pos = POSITIONS[0];
     for (const p of POSITIONS) if ((x -= need[p]) <= 0) { pos = p; break; }
-    const stars = drawPoolStars(r);
-    const player = makeRecruit(d, tpl, r, tempId, -1, pos, stars, year);
-    prospects.push({ id: tempId--, player: { ...player, team: null }, stars, from: null, wants: wants(R, r, rc, stars, undefined, rn), interest: {}, offers: [], committed: null });
+    slots.push({ pos, stars: drawPoolStars(r) });
+  }
+  for (const pos of POSITIONS) {
+    const g = ARCH_GROUP[pos], archs = g ? ARCHETYPES[g].map((a) => a.name) : [];
+    const mine = slots.filter((x) => x.pos === pos).sort((a, b) => b.stars - a.stars);
+    const per = Math.min(Math.ceil(ARCH_MIN * mine.length), Math.floor(mine.length / Math.max(1, archs.length)));
+    // Every archetype gets slots spread through the list by stars: archetype j takes j, j + A, j + 2A …
+    for (let j = 0; j < archs.length; j++) for (let n = 0; n < per; n++) { const s = mine[j + n * archs.length]; if (s) s.want = archs[j]; }
+  }
+  for (const sl of slots) {
+    let player = makeRecruit(d, tpl, r, tempId, -1, sl.pos, sl.stars, year, sl.want);
+    const sp = surpriseOf({ id: tempId });
+    if (sp.kind) {
+      const before = player.ovr;
+      player = shiftOvr(player, sp.kind === 'gem' ? sp.ovr : -sp.ovr);
+      player = { ...player, pot: clamp((player.pot ?? player.ovr) + (player.ovr - before), player.ovr + 3, 99) };
+    }
+    prospects.push({ id: tempId--, player: { ...player, team: null }, stars: sl.stars, from: null, wants: wants(R, r, rc, sl.stars, undefined, rn), interest: {}, offers: [], committed: null });
   }
   const rf = seeded(seed, 25);
   const fcsList = fcsSchools(d.teams.map((t) => t.school));
@@ -417,6 +441,23 @@ function portalLoss(R: OffseasonRules, prs: Prospect[], team: number): number {
   return Math.round(n);
 }
 
+/**
+ * How a computer school values a high-school prospect against his stars (scouting.ts; user, 2026-11-29: schools
+ * recruit "off the shown ratings. But can we let them scout?"): it scouts the prospects it has offered, so for those it
+ * knows his true OVR, and a gem is worth more to it, a bust less; the others it takes at their estimates.
+ */
+export function seenBy(p: Prospect, team: number): number {
+  if (!p.offers.includes(team) || isTransfer(p)) return 1;
+  // Half the schools that offer him get a good read (study, 2026-11-29: with every offering school seeing the truth,
+  // gems were signed three times as often as busts and the league's talent grew); and what they find moves him a little.
+  if (rng((Math.imul(p.id, 0x9e3779b1) ^ Math.imul(team + 1, 0x85ebca6b)) >>> 0)() < 0.5) return 1;
+  return clamp(1 + (p.player.ovr - estOvrOf(p)) / 30, 0.75, 1.3);
+}
+
+/** A high-school prospect as a school that hasn't scouted him sees him: his OVR what his estimates add up to (so
+    whether he'd start for it, in the playing-time pitch, isn't read off his true ratings). */
+const asSeen = (p: Prospect): Prospect => ({ ...p, player: { ...p.player, ovr: estOvrOf(p) } });
+
 /** How well a team fits what a prospect wants, 0-1. */
 /** How good a school is at each pitch for this prospect, 0-1. */
 export function pitchScores(d: Dynasty, ctx: WeekContext, pr: Prospect, team: number): Record<PitchKey, number> {
@@ -515,7 +556,7 @@ export function cpuPlan(d: Dynasty, rs: RecruitingState, ctx: WeekContext, team:
       (isTransfer(p) && p.from !== team
         ? takesTransfers && (replaces(p) || (startsHere(p) && needAt(p) > -2) || (p.stars <= maxStar && p.stars >= minStar && needAt(p) > 0))
         : p.stars <= maxStar && p.stars >= minStar && needAt(p) > 0))
-    .map((p) => ({ p, score: (isTransfer(p) ? R.portalPrefer * (replaces(p) ? 2 : startsHere(p) ? 1.4 : 1) : 1) * (p.stars + 1) * (0.3 + fit(d, ctx, p, team)) * Math.max(needAt(p), isTransfer(p) ? 1 : 0) * (0.7 + 0.6 * r()) + (p.interest[team] ?? 0) / 400 }))
+    .map((p) => ({ p, score: (isTransfer(p) ? R.portalPrefer * (replaces(p) ? 2 : startsHere(p) ? 1.4 : 1) : seenBy(p, team)) * (p.stars + 1) * (0.3 + fit(d, ctx, isTransfer(p) || seenBy(p, team) !== 1 ? p : asSeen(p), team)) * Math.max(needAt(p), isTransfer(p) ? 1 : 0) * (0.7 + 0.6 * r()) + (p.interest[team] ?? 0) / 400 }))
     .sort((a, b) => b.score - a.score)
     .slice(0, Math.min(R.boardSize, open + 6));
   // Points go mostly to the best targets (score squared), up to the most one prospect can take.
