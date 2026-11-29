@@ -5,10 +5,10 @@ import { Button, Field, Note, PageHead, Select, StepNav, Steps, SubHead, Table, 
 import { useMemo, useState } from 'react';
 import type { DPlayer, Dynasty, OffseasonEvent } from '../../core/dynasty/model';
 import {
-  applyCuts, cancelOffseason, classRankings, cutOrder, cutProblems, finishOffseason, recruitTemplates, runPortal, runSigningDay,
+  applyCuts, cancelOffseason, classRankings, cutOrder, cutProblems, finishOffseason, recruitTemplates, runSigningDay,
   seasonDone, startOffseason, suggestCuts, groupMins, ROSTER_LIMIT, type RecruitTemplates,
 } from '../../core/dynasty/offseason';
-import { openRecruiting } from '../../core/dynasty/recruiting';
+import { finishRecruiting, openRecruiting, simRecruiting } from '../../core/dynasty/recruiting';
 import { hasTransfers } from '../../core/dynasty/edition';
 import { rulesOf } from '../../core/dynasty/rules';
 import { EVEN_TRAINING, TRAINING_AREAS, TRAINING_POINTS, trainingProblems, type Training } from '../../core/dynasty/training';
@@ -83,12 +83,14 @@ const stars = (n: number) => (n ? `${n}★` : 'Walk-on');
  * Sims the rest of the offseason for every team, yours included (it can't be undone once the next season is
  * set up, so it asks first).
  */
-export function SimOffseason({ actions, busy }: { actions: OffseasonActions; busy: string | null }) {
+export function SimOffseason({ actions, busy, link = false }: { actions: OffseasonActions; busy: string | null; /** A small text link (user, 2026-11-29: below the step's buttons). */ link?: boolean }) {
   const { d } = useDyn();
   const [ask, setAsk] = useState(false);
   const year = (d.offseason?.year ?? d.seasons[d.seasons.length - 1].year) + 1;
   const mine = d.userTeams.length === 1 ? d.teams[d.userTeams[0]].school : 'your teams';
-  if (!ask) return <Button variant="quiet" disabled={!!busy} onClick={() => setAsk(true)}>Sim the offseason</Button>;
+  if (!ask) return link
+    ? <p className="dy-small dy-sim-link"><Button variant="link" disabled={!!busy} onClick={() => setAsk(true)}>Sim the whole offseason</Button></p>
+    : <Button variant="quiet" disabled={!!busy} onClick={() => setAsk(true)}>Sim the offseason</Button>;
   return (
     <div className="dy-sim-ask">
       <p>The computer plays the rest of the offseason for {mine} as for every other team: it recruits, makes the cuts and sets the depth charts. The {year} season is then ready to download, and this can't be undone.</p>
@@ -349,7 +351,7 @@ function Leaving({ actions, busy }: { actions: OffseasonActions; busy: string | 
           {portal && <div><dt>Into the portal</dt><dd>{n('Entering')}</dd></div>}
           <div><dt>Starters lost</dt><dd>{holes.length}</dd></div>
         </dl>
-        <Button disabled={!!busy} onClick={() => actions.run('Opening recruiting…', async () => actions.commit(openRecruiting(d, await getTemplates(d))))}>Recruit for {R.weeks} weeks</Button>
+        <Button disabled={!!busy} onClick={() => actions.run('Opening recruiting…', async () => actions.commit(openRecruiting(d, await getTemplates(d))))}>Start recruiting</Button>
       </div>
       <TeamSwitch team={team} onPick={setTeam} />
       <div className="dy-school">
@@ -403,24 +405,32 @@ function Leaving({ actions, busy }: { actions: OffseasonActions; busy: string | 
           </section>
         </aside>
       </div>
-      <LeavingNext actions={actions} busy={busy} second />
+      <LeavingNext actions={actions} busy={busy} />
     </>
   );
 }
 
-/** The ways on from Players leaving: recruiting (the band has it too), random classes, or the sim. */
-function LeavingNext({ actions, busy, second }: { actions: OffseasonActions; busy: string | null; second?: boolean }) {
+/**
+ * The ways on from Players leaving (user, 2026-11-29): Start recruiting (yourself, week by week, with sims there), Sim
+ * all recruiting (the computer recruits for your teams too, to signing day), and a link to sim the whole offseason.
+ * The random classes made during development are gone from here (simOffseason never used them).
+ */
+export function LeavingNext({ actions, busy }: { actions: OffseasonActions; busy: string | null }) {
   const { d } = useDyn();
   const weeks = rulesOf(d).weeks;
+  const mine = d.userTeams.length === 1 ? d.teams[d.userTeams[0]].school : 'your teams';
   return (
     <>
       <SubHead>Next</SubHead>
-      <p>Recruit yourself for {weeks} weeks ({hasTransfers(d) ? 'high-school players and the transfer portal' : 'high-school players'}), or let every team sign a quick random class.</p>
+      <p>Recruit for {mine} yourself over {weeks} weeks ({hasTransfers(d) ? 'high-school players and the transfer portal' : 'high-school players'}); you can sim any week or the rest of it from there. Or let the computer recruit for {mine} as it does for every other team, straight to signing day.</p>
       <div className="dy-row dy-next">
-        <Button variant={second ? 'quiet' : 'primary'} disabled={!!busy} onClick={() => actions.run('Opening recruiting…', async () => actions.commit(openRecruiting(d, await getTemplates(d))))}>Recruit for {weeks} weeks</Button>
-        <Button variant="quiet" disabled={!!busy} onClick={() => actions.run(hasTransfers(d) ? 'Running the transfer portal…' : 'Moving on…', () => actions.commit(runPortal(d)))}>Random classes</Button>
-        <SimOffseason actions={actions} busy={busy} />
+        <Button disabled={!!busy} onClick={() => actions.run('Opening recruiting…', async () => actions.commit(openRecruiting(d, await getTemplates(d))))}>Start recruiting</Button>
+        <Button variant="quiet" disabled={!!busy} onClick={() => actions.run('Simming recruiting…', async () => {
+          const tpl = await getTemplates(d);
+          await actions.commit(finishRecruiting(simRecruiting(openRecruiting(d, tpl)), tpl), 'Recruiting is done. Next: signing day.');
+        })}>Sim all recruiting</Button>
       </div>
+      <SimOffseason actions={actions} busy={busy} link />
     </>
   );
 }

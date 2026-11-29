@@ -16,7 +16,7 @@ import type { Dynasty } from '../../../core/dynasty/model';
 import { Ctx, type DynCtx } from '../ui';
 import '../dynasty.css';
 
-export type Stage = 'season' | 'carousel' | 'recruiting';
+export type Stage = 'season' | 'carousel' | 'leaving' | 'recruiting';
 
 let snap: Promise<Snapshot> | null = null;
 const loads: Partial<Record<Stage, Promise<Snapshot>>> = {};
@@ -25,6 +25,12 @@ const loads: Partial<Record<Stage, Promise<Snapshot>>> = {};
 function carousel(s: Snapshot): Snapshot {
   const x = startOffseason(s.dynasty, { seed: 7, force: true });
   return { ...s, dynasty: x.offseason!.step === 'carousel' ? finishCarousel(x) : x };
+}
+
+/** On to Players leaving (the carousel and the projected depth chart done). */
+function leaving(s: Snapshot): Snapshot {
+  const c = carousel(s);
+  return { ...c, dynasty: confirmDepth(c.dynasty) };
 }
 
 function recruiting(s: Snapshot): Snapshot {
@@ -45,7 +51,7 @@ function recruiting(s: Snapshot): Snapshot {
 
 export function loadSample(stage: Stage): Promise<Snapshot> {
   snap ??= fetch('/data/sample-dynasty.snap').then(async (r) => readSnapshot(new Uint8Array(await r.arrayBuffer())));
-  return (loads[stage] ??= snap.then((s) => (stage === 'recruiting' ? recruiting(s) : stage === 'carousel' ? carousel(s) : s)));
+  return (loads[stage] ??= snap.then((s) => (stage === 'recruiting' ? recruiting(s) : stage === 'carousel' ? carousel(s) : stage === 'leaving' ? leaving(s) : s)));
 }
 
 /** The app's root and context around a story, on the sample dynasty. */
