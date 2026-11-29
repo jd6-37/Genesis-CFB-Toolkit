@@ -394,7 +394,8 @@ function NilOffer({ p, hub }: { p: Prospect; hub: Hub }) {
   const rs = d.offseason!.recruiting!;
   const ask = Math.round(valueOf(p, rs.nil!.market) / 1e4) * 1e4;
   const set = hub.plan.nil?.[p.id] ?? rs.nil!.offers[hub.team]?.[p.id] ?? nilSuggest(rs, hub.team, p);
-  const step = set >= 1e6 ? 1e5 : 25e3;
+  // $10,000 either way (user, 2026-11-29: a $25,000 step was rounded to the $10,000 grid, so + gave $30,000 and − $20,000).
+  const step = 1e4;
   const left = hub.nilLeft ?? 0;
   const vs = set >= ask * 1.05 ? 'Over his ask: his interest grows faster.' : set >= ask * 0.95 ? 'About his ask.' : 'Under his ask: his interest grows slower.';
   return (
