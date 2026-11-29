@@ -90,6 +90,9 @@ export interface RecruitingState {
   log: { week: number; prospect: number; team: number; flipFrom?: number }[];
   /** The user teams' plans as they were last used (the page starts from them). */
   plans: Record<number, TeamPlan>;
+  /** The board as the user is setting it this week, kept as it changes so leaving the page doesn't lose it
+      (user, 2026-11-29); only used while `week` matches. */
+  drafts?: { week: number; plans: Record<number, TeamPlan> };
   /** Per user team, how far it has scouted each prospect (1 OVR, 2 all ratings). */
   scouted: Record<number, Record<number, ScoutLevel>>;
   /** Per user team, points spent on scouting this week. */
