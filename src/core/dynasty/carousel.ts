@@ -554,11 +554,14 @@ export function finishCarousel(d: Dynasty, picks: Record<number, number> = {}, t
     if (!open.length) break;
     const t = open[0];
     const bar = schoolBar(stars[t]);
-    // A school never hires back a coach it fired or replaced (user, 2026-11-29: USC fired Lincoln Riley and hired him
-    // again in the same carousel).
+    // A school doesn't hire back a coach it fired or replaced until four seasons later (user, 2026-11-29: USC fired
+    // Lincoln Riley and hired him again in the same carousel; "allow re-hiring after four seasons").
     const school = d.teams[t].school;
-    const pushedOut = (c: DCoach) => st.fired.some((f) => f.coach === c.id && f.team === t)
-      || (c.poolNote !== undefined && (c.poolNote.startsWith(`Fired by ${school} (`) || c.poolNote.startsWith(`Replaced at ${school} (`)));
+    const pushedOut = (c: DCoach) => {
+      if (st.fired.some((f) => f.coach === c.id && f.team === t)) return true;
+      const m = c.poolNote?.match(new RegExp(`^(?:Fired by|Replaced at) ${school.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\((\\d{4})\\)`));
+      return !!m && d.offseason!.year - Number(m[1]) < 4;
+    };
     const cands = coaches.filter((c) => c.status !== 'retired' && !(c.team !== null && protectedCoach(c)) && !c.manageXp && !pushedOut(c)
       && (c.team === null || (stars[c.team] < stars[t] && quality(c) >= bar)));
     if (!cands.length) break;
