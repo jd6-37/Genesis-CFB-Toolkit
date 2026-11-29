@@ -1357,6 +1357,8 @@ a.cfp-row:focus-visible { outline: var(--focus-w) solid var(--focus); outline-of
 .dy-cmp-chart text { font-size: var(--fs-1); fill: var(--text-muted); }
 .dy-cmp-them { fill: var(--text-muted); fill-opacity: 0.25; stroke: var(--text); stroke-width: 2; stroke-dasharray: 4 3; }
 .dy-cmp-key-them { background: var(--text-muted); }
+.dy-cmp-chart .dy-cmp-ring { font-size: var(--fs-1); fill: var(--text-muted); opacity: 0.8; }
+.dy-cmp-dot-them { fill: var(--text); }
 .dy-cmp-rows { display: grid; gap: var(--sp-1); margin-top: var(--sp-3); }
 .dy-cmp-row { display: grid; grid-template-columns: 2.5em 1fr minmax(5.5em, auto) 1fr 2.5em; align-items: center; gap: var(--sp-2); min-height: 32px; }
 .dy-cmp-n { font: 700 var(--fs-3)/1 var(--font-display); text-align: center; }

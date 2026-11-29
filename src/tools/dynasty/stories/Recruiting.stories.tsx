@@ -39,3 +39,16 @@ export const CompareUnscouted: S = {
     </DynastyStory>
   ),
 };
+
+/** One of your own players in the portal: he isn't on the right side; your commitments at his position are. */
+export const CompareOwnPortalPlayer: S = {
+  render: (_, c) => (
+    <DynastyStory stage="recruiting" dark={dark(c.globals)}>
+      {(d) => {
+        const t = d.userTeams[0];
+        const p = rs(d).prospects.filter((x) => x.id > 0 && x.from === t).sort((a, b) => b.player.ovr - a.player.ovr)[0];
+        return <CompareWindow p={p} team={t} onClose={() => {}} />;
+      }}
+    </DynastyStory>
+  ),
+};
