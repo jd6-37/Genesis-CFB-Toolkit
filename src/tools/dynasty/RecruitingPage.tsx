@@ -19,7 +19,7 @@ import { money } from '../../core/dynasty/nil';
 import { fcsLabel } from '../../core/dynasty/fcs';
 import { SCHOOL_STATE, stateCode } from '../../core/dynasty/schoolStates';
 import { GROUP_OF_ROLE, roleOfPos, shownAt } from '../../core/dynasty/ratings';
-import { Empty, Headshot, heightText, hometownText, href, inkColor, mainColor, onColor, useDyn } from './ui';
+import { Empty, Headshot, TeamMark, heightText, hometownText, href, inkColor, mainColor, onColor, useDyn } from './ui';
 import { SimOffseason, getTemplates, type OffseasonActions } from './OffseasonPage';
 import { DepthBoard } from './DepthBoard';
 import { CompareWindow } from './CompareWindow';
@@ -270,11 +270,11 @@ export function Recruiting({ actions, busy }: { actions: OffseasonActions; busy:
       )}
       {err && <Note kind="error">{err}</Note>}
       <Tabs label="Recruiting sections" value={tab} onChange={setTab} tabs={[
-        { value: 'board', label: 'Board', count: open ? board.length : undefined }, { value: 'prospects', label: 'Prospects' }, ...(hasTransfers(d) ? [{ value: 'portal' as const, label: 'Transfer portal' }] : []),
+        { value: 'board', label: 'Board', count: open ? board.length : undefined }, { value: 'prospects', label: 'Prospects' },
         { value: 'school', label: 'My school' }, { value: 'classes', label: 'Top classes' },
       ]} />
       {tab === 'board' && <BoardTab hub={hub} board={board} commits={commits} toProspects={() => setTab('prospects')} />}
-      {(tab === 'prospects' || tab === 'portal') && <ProspectsTab key={tab} hub={hub} portal={tab === 'portal'} />}
+      {tab === 'prospects' && <ProspectsTab hub={hub} portal={false} />}
       {tab === 'school' && <SchoolTab team={team} board={board} />}
       {tab === 'classes' && <ClassesTab team={team} />}
       <div className="dy-row dy-hub-sim">
@@ -607,7 +607,7 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
               <Field label="Search" type="search" value={q} placeholder="Name or hometown" onChange={reset(setQ)} />
               <Select label="Position" value={pos} onChange={reset(setPos)} options={[{ value: '', label: 'All positions' }, ...POSITIONS.map((x) => ({ value: x, label: x }))]} />
               <Select label="Stars" value={minStars} onChange={reset(setMinStars)} options={[{ value: '0', label: 'Any' }, ...[5, 4, 3, 2].map((x) => ({ value: String(x), label: `${x} and up` }))]} />
-              {!portal && <Select label="From" value={kind} onChange={reset(setKind)} options={[{ value: 'all', label: 'High school and portal' }, { value: 'hs', label: 'High school' }, { value: 'portal', label: 'Transfer portal' }, { value: 'near', label: `Close to ${school}` }]} />}
+              {!portal && <Select label="From" value={kind} onChange={reset(setKind)} options={hasTransfers(d) ? [{ value: 'all', label: 'High school and portal' }, { value: 'hs', label: 'High school' }, { value: 'portal', label: 'Transfer portal' }, { value: 'near', label: `Close to ${school}` }] : [{ value: 'all', label: 'High school' }, { value: 'near', label: `Close to ${school}` }]} />}
               <Select label="State" value={state} onChange={reset(setState)} options={[{ value: '', label: 'All states' }, { value: 'home', label: 'In state and pipelines' }, { value: 'pipeline', label: 'Your pipeline states' }, ...states.map((x) => ({ value: x, label: `${x}${pipeSet.has(x) ? ' (pipeline)' : ''}` }))]} />
               <Select label="Sort" value={sort} onChange={(k) => { setSort(k); setAsc(TEXT_SORTS.includes(k)); setCount(30); }} options={[{ value: 'stars', label: 'Stars' }, { value: 'interest', label: 'Interest in you' }, { value: 'ovr', label: 'OVR (known)' }, { value: 'name', label: 'Name' }, { value: 'pos', label: 'Position' }, { value: 'from', label: portal ? 'Left' : 'Hometown' }, { value: 'leader', label: 'Leader' }, ...SORT_RATINGS.map((a) => ({ value: a, label: `${a} (scouted)` }))]} />
               <Check checked={keen} onChange={reset(setKeen)}>Only those interested in {school}</Check>
@@ -615,7 +615,7 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
             </div>
             <p className="dy-small dy-dim">{list.length.toLocaleString('en-US')} uncommitted {portal ? 'portal players' : 'prospects'}.{hub.full ? ` Your board is full (${R.boardSize}).` : ''}</p>
             <Table className="dy-prospect-table">
-              <thead><tr>{head('name', 'Prospect', 'ui-left')}{head('pos', 'Pos', 'ui-left')}{head('stars', 'Stars')}{head('from', portal ? 'Left' : 'Hometown', 'ui-left dy-wide')}{head('ovr', 'OVR')}{head('interest', 'Interest in you', 'ui-left dy-col-meter')}{head('leader', 'Leader', 'ui-left dy-wide')}<th /></tr></thead>
+              <thead><tr>{head('name', 'Prospect', 'ui-left')}{head('pos', 'Pos', 'ui-left')}{head('stars', 'Stars')}{head('from', 'Hometown or school', 'ui-left dy-wide')}{head('ovr', 'OVR')}{head('interest', 'Interest in you', 'ui-left dy-col-meter')}{head('leader', 'Leader', 'ui-left dy-wide')}<th /></tr></thead>
               <tbody>
                 {list.slice(0, count).map((p) => {
                   const lead = interestRanking(p)[0];
@@ -625,7 +625,9 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
                       <td className="ui-left"><Button variant="link" strong onClick={() => { setSel(p.id); setShown(true); }}>{playerName(p.player)}</Button>{!portal && isTransfer(p) && <span className="dy-chip">Transfer</span>}</td>
                       <td className="ui-left">{p.player.pos}</td>
                       <td>{p.stars}</td>
-                      <td className="ui-left dy-wide">{portal && fromText(d, p) ? fromText(d, p) : hometownText(p.player)}{tag && <span className="dy-small dy-dim"> {tag.split(',')[0]}</span>}</td>
+                      <td className="ui-left dy-wide">{isTransfer(p) && fromText(d, p)
+                        ? <span className="dy-from">{p.from !== null && !p.fcs && <TeamMark team={p.from} size={18} />}<span><b>{fromText(d, p)}</b> ({p.player.cls})</span></span>
+                        : hometownText(p.player)}{tag && <span className="dy-small dy-dim"> {tag.split(',')[0]}</span>}</td>
                       <td className="ui-num">{ovrText(p, scoutLevel(rs, team, p)) || '?'}</td>
                       <td className="ui-left dy-col-meter"><span className="dy-meter-cell"><Meter value={share(R, p, team)} label={`${playerName(p.player)}'s interest in you`} /><span>{pct(share(R, p, team))}</span></span></td>
                       <td className="ui-left dy-wide">{lead ? (lead.team === team ? <b>You</b> : d.teams[lead.team].school) : <span className="dy-dim">Open</span>}</td>

@@ -1369,3 +1369,7 @@ a.cfp-row:focus-visible { outline: var(--focus-w) solid var(--focus); outline-of
 .dy-cmp-bar i.dy-cmp-win { background: var(--cmp-win); }
 /* The Portal and the Nova (short screens): a smaller chart and closer rows, so the ratings start on the first screen. */
 @media (max-height: 600px) { .dy-cmp-chart svg { max-width: 210px; } .dy-cmp-row { min-height: 26px; } .dy-cmp-who .dy-headshot { width: 64px !important; height: 64px !important; } }
+
+/* Prospects: a transfer's old school (logo and bold, user 2026-11-29) and his class next season, where a recruit's
+   hometown is. */
+.dy-from { display: inline-flex; align-items: center; gap: var(--sp-1); }
