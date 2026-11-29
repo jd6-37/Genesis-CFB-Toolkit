@@ -141,6 +141,14 @@ function carouselChecks(c: Dynasty, ok: (name: string) => void) {
   assert.equal(new Set(heads.map((y) => y.team)).size, n, 'one coach per team');
   assert.ok(done.coaches!.every((y) => y.status !== 'retired' || y.team === null));
   assert.equal(done.coaches![pool.id].team, target, 'the user\'s pick stays');
+  // A school never hires back the coach it fired (user, 2026-11-29), over many seeds.
+  for (let seed = 1; seed <= 12; seed++) {
+    let y = startOffseason({ ...c, yourCoachFired: false, coachSecurity: 0 }, { seed, force: true });
+    if (y.offseason!.step === 'xp') y = finishCoachXp(y);
+    const fired = y.offseason!.carousel!.fired;
+    const f = finishCarousel(y).offseason!.carousel!;
+    assert.ok(!f.moves.some((m) => fired.some((x) => x.coach === m.coach && x.team === m.to)), `seed ${seed}: a school hired back the coach it fired`);
+  }
   const back = cancelOffseason(done);
   assert.deepEqual(back.coaches, oc.offseason!.carousel!.before, 'starting the offseason over restores the coaches as the carousel found them');
   const st = oc.offseason!.carousel!;

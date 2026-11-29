@@ -554,7 +554,12 @@ export function finishCarousel(d: Dynasty, picks: Record<number, number> = {}, t
     if (!open.length) break;
     const t = open[0];
     const bar = schoolBar(stars[t]);
-    const cands = coaches.filter((c) => c.status !== 'retired' && !(c.team !== null && protectedCoach(c)) && !c.manageXp
+    // A school never hires back a coach it fired or replaced (user, 2026-11-29: USC fired Lincoln Riley and hired him
+    // again in the same carousel).
+    const school = d.teams[t].school;
+    const pushedOut = (c: DCoach) => st.fired.some((f) => f.coach === c.id && f.team === t)
+      || (c.poolNote !== undefined && (c.poolNote.startsWith(`Fired by ${school} (`) || c.poolNote.startsWith(`Replaced at ${school} (`)));
+    const cands = coaches.filter((c) => c.status !== 'retired' && !(c.team !== null && protectedCoach(c)) && !c.manageXp && !pushedOut(c)
       && (c.team === null || (stars[c.team] < stars[t] && quality(c) >= bar)));
     if (!cands.length) break;
     const score = (c: DCoach) => quality(c) + r() * 6 + (c.alma && d.teams[t].school.startsWith(c.alma) ? 3 : 0) - (c.team === null ? 0 : 2);
