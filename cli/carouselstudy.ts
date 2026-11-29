@@ -10,7 +10,7 @@ import { CFB27_LATEST } from '../src/core/cfb27Latest';
 import { createDynasty, importSave } from '../src/core/dynasty/model';
 import { withCoaches, coachOvr } from '../src/core/dynasty/coaches';
 import { setManageXp, hotSeat, finishCarousel, tenure } from '../src/core/dynasty/carousel';
-import { startOffseason } from '../src/core/dynasty/offseason';
+import { finishCoachXp, startOffseason } from '../src/core/dynasty/offseason';
 import type { CoachData } from '../src/core/dynasty/coachData';
 
 const [romPath, savePath, n = '20', ed = '1994'] = process.argv.slice(2);
@@ -22,12 +22,13 @@ const d1 = withCoaches(importSave(d0, new Uint8Array(readFileSync(savePath))).dy
 const heats = d1.coaches!.filter((c) => c.team !== null).map((c) => hotSeat(d1, c)!).sort((a, b) => a - b);
 console.log('hot seat after the season: min', heats[0], 'median', heats[heats.length >> 1], 'p90', heats[Math.floor(heats.length * 0.9)], 'max', heats.at(-1), '≥60:', heats.filter((h) => h >= 60).length);
 const managed = setManageXp(d1, d1.coaches!.find((c) => c.team === 0)!.id, true);
-let fired = 0, retired = 0, hired = 0, offers = 0, former = 0, queued = 0;
+let rehired = 0, fired = 0, retired = 0, hired = 0, offers = 0, former = 0, queued = 0;
 const names: Record<string, number> = {};
 const byYears: Record<string, number> = {};
 const si = managed.seasons.length - 1;
 for (let s = 1; s <= +n; s++) {
-  const o = startOffseason(managed, { seed: s, force: true });
+  let o = startOffseason(managed, { seed: s, force: true });
+  if (o.offseason!.step === 'xp') o = finishCoachXp(o);
   const st = o.offseason!.carousel!;
   fired += st.fired.length; retired += st.retired.filter((x) => x.team !== null).length;
   offers += Object.values(st.offers).flat().length;
@@ -37,9 +38,12 @@ for (let s = 1; s <= +n; s++) {
     const y = Math.min(4, tenure(managed, managed.coaches!.find((c) => c.id === f.coach)!, si));
     byYears[y === 4 ? '4+' : String(y)] = (byYears[y === 4 ? '4+' : String(y)] ?? 0) + 1;
   }
-  hired += finishCarousel(o).offseason!.carousel!.moves.length;
+  const fin = finishCarousel(o).offseason!.carousel!;
+  hired += fin.moves.length;
+  rehired += fin.moves.filter((m) => st.fired.some((x) => x.coach === m.coach && x.team === m.to)).length;
 }
 console.log(`per offseason: fired ${(fired / +n).toFixed(1)}, head coaches retired ${(retired / +n).toFixed(1)}, hires ${(hired / +n).toFixed(1)}, offers to the first team's coach ${(offers / +n).toFixed(1)}, former players into the pool ${(former / +n).toFixed(1)} now and ${(queued / +n).toFixed(1)} after a pro career`);
+console.log('hired back by the school that fired him (must be 0):', rehired);
 console.log('fired by years at the school (all seeds):', JSON.stringify(byYears));
 console.log('fired most often:', Object.entries(names).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} ${v}`).join(', '));
 console.log('first team coach OVR', coachOvr(d1.coaches!.find((c) => c.team === 0)!.ratings));
