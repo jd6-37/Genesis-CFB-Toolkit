@@ -1373,3 +1373,10 @@ a.cfp-row:focus-visible { outline: var(--focus-w) solid var(--focus); outline-of
 /* Prospects: a transfer's old school (logo and bold, user 2026-11-29) and his class next season, where a recruit's
    hometown is. */
 .dy-from { display: inline-flex; align-items: center; gap: var(--sp-1); }
+
+/* Offseason rules → Coaches: the coach job security slider (0-10). */
+.dy-security { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--sp-1) var(--sp-3); max-width: 520px; margin-top: var(--sp-3); }
+.dy-security > span:first-child { grid-column: 1 / -1; font-weight: 600; }
+.dy-security-note { grid-column: 1 / -1; }
+.dy-security input { width: 100%; min-height: 44px; }
+.dy-security-ends { grid-column: 1; display: flex; justify-content: space-between; }

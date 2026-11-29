@@ -274,6 +274,9 @@ export interface Dynasty {
   coachQueue?: { player: number; year: number }[];
   /** The user's teams' coaches can be fired too (spec: a setting; absent = yes). */
   yourCoachFired?: boolean;
+  /** Coach job security, 0-10 (Offseason rules; absent = 5, about real life): how easily coaches are fired. 0 fires
+      about 6× as often, 10 fires nobody (user, 2026-11-29). */
+  coachSecurity?: number;
   /** Head coaches nudge their team's OFF and DEF in the season ROM, ±2 at most (coachEffects.ts `simNudge`). Absent = off. */
   coachSim?: boolean;
   /** NIL (nil.ts; 2026 dynasties made with it): budgets, pay, money in recruiting. */

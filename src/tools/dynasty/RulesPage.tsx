@@ -8,6 +8,7 @@ import {
 } from '../../core/dynasty/rules';
 import { href, useDyn } from './ui';
 import { hasTransfers } from '../../core/dynasty/edition';
+import { securityOf } from '../../core/dynasty/carousel';
 import type { OffseasonActions } from './OffseasonPage';
 import { simOf, setSim, statsOf, setStats } from '../../core/dynasty/seasonSim';
 import { SIM_DEFAULTS } from '../../core/simSettings';
@@ -32,6 +33,8 @@ const toShown = (f: RuleField, v: number) => (f.kind === 'pct' ? Math.round(v * 
 const fromShown = (f: RuleField, v: number) => (f.kind === 'pct' ? v / 100 : f.kind === 'int' ? Math.round(v) : v);
 const showDefault = (f: RuleField, v: number | number[]) =>
   (Array.isArray(v) ? v : [v]).map((x) => (f.kind === 'pct' ? `${toShown(f, x)}%` : `${x}`)).join(', ');
+
+const securityText = (n: number) => (n === 5 ? '5, real life' : n === 10 ? '10, nobody is fired' : n === 0 ? '0, hot seats everywhere' : String(n));
 
 export function Rules({ actions, busy }: { actions: OffseasonActions; busy: string | null }) {
   const { d } = useDyn();
@@ -129,7 +132,17 @@ export function Rules({ actions, busy }: { actions: OffseasonActions; busy: stri
           <Check checked={d.yourCoachFired !== false} onChange={(on) => void actions.run('Saving…', async () => { await actions.commit({ ...d, yourCoachFired: on ? undefined : false }); })}>
             Your teams' coaches can be fired
           </Check>
-          <p className="dy-small dy-dim">Off: in the coaching carousel only the other schools fire their coaches. Coaches are never fired in their first two seasons, and in the third only after a disaster.</p>
+          <p className="dy-small dy-dim">Off: in the coaching carousel only the other schools fire their coaches. Your teams' coaches are never fired in their first two seasons. The other schools very rarely fire a coach after one season and a little more often after two; from the third, a hot seat can cost him the job.</p>
+          <label className="dy-security">
+            <span>Coach job security</span>
+            <span className="dy-small dy-dim dy-security-note">For every coach: the computer's teams and yours.</span>
+            <input type="range" min={0} max={10} step={1} value={securityOf(d)} disabled={!!busy}
+              aria-valuetext={securityText(securityOf(d))}
+              onChange={(e) => void actions.run('Saving…', async () => { const n = Number(e.target.value); await actions.commit({ ...d, coachSecurity: n === 5 ? undefined : n }); })} />
+            <b>{securityText(securityOf(d))}</b>
+            <span className="dy-small dy-dim dy-security-ends"><span>Hot seats</span><span>Nobody fired</span></span>
+          </label>
+          <p className="dy-small dy-dim">How easily coaches lose their jobs. At 5 (the default) about 13 coaches are fired after a season in a 2026 dynasty (about 9 in a 1994 one), close to real life; at 0 about three times as many, at 8 about a third, at 10 nobody. It works within the rules above.</p>
           <Check checked={!!d.coachSim} onChange={(on) => void actions.run('Saving…', async () => { await actions.commit({ ...d, coachSim: on ? true : undefined }); })}>
             Coaches affect the sim
           </Check>
