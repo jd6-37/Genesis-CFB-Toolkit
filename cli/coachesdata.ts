@@ -27,10 +27,14 @@ function rows(file: string) {
   return s.rows.map((r) => Object.fromEntries(s.headers.map((h, i) => [h, (r[i] ?? '').trim()])));
 }
 
+const LEFT_OUT = new Set(['shawn-clark-2026', 'dana-dimel-2026']);
+
 for (const year of [1994, 2026] as const) {
   const school = (s: string) => (year === 1994 ? SCHOOL_1994[s] ?? s : s);
-  const coaches = rows(`coaches_${year}.csv`);
-  const seasons = rows(`coach_seasons_${year}.csv`);
+  // Coaches left out of the data: reported deceased, so never in the hiring pool (user, 2026-11-30: "just remove them
+  // from the pool to be safe").
+  const coaches = rows(`coaches_${year}.csv`).filter((c) => !LEFT_OUT.has(c.id));
+  const seasons = rows(`coach_seasons_${year}.csv`).filter((s) => !LEFT_OUT.has(s.coach_id));
   const ix = new Map(coaches.map((c, i) => [c.id, i]));
   const last = year - 1;
   const data: CoachData = {
