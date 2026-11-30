@@ -2,6 +2,7 @@
 // player at his position on the right (◀ ▶ through all of them), a spider chart of both between them, and a row per
 // rating with the bars growing out from the middle, green on the side that's higher.
 
+import { recruitPos } from '../../core/dynasty/offseason';
 import { createPortal } from 'react-dom';
 import { useMemo, useState } from 'react';
 import { Button, Modal } from '../../ui';
@@ -18,16 +19,16 @@ const attrName = (group: string, a: Attr) => (group === 'KP' && a === 'Quickness
 export function CompareWindow({ p, team, onClose }: { p: Prospect; team: number; onClose: () => void }) {
   const { d, dark } = useDyn();
   const rs = d.offseason?.recruiting;
-  const pos = p.player.pos;
-  const role = roleOfPos(pos);
+  const pos = recruitPos(p.player.pos); // both sides together (DE, T, G, OLB)
+  const role = roleOfPos(p.player.pos);
   const group = GROUP_OF_ROLE[role] ?? 'QB';
   const attrs = GROUP_COLUMNS[group].filter((a) => a !== 'Weight');
   // Your players at his position, best first; players in the transfer portal are still yours until they leave.
   // Your players at his position, best first, then your commitments there (user, 2026-11-29); never the prospect
   // himself (a portal player of yours is still on your roster).
   const mine = useMemo(() => [
-    ...d.players.filter((x) => x.status === 'active' && x.team === team && x.pos === pos && x.id !== p.id).sort((a, b) => b.ovr - a.ovr).map((x) => ({ pl: x, commit: undefined as Prospect | undefined })),
-    ...(rs?.prospects ?? []).filter((x) => x.committed === team && x.id !== p.id && x.player.pos === pos && !d.players.some((y) => y.id === x.id && y.team === team && y.status === 'active'))
+    ...d.players.filter((x) => x.status === 'active' && x.team === team && recruitPos(x.pos) === pos && x.id !== p.id).sort((a, b) => b.ovr - a.ovr).map((x) => ({ pl: x, commit: undefined as Prospect | undefined })),
+    ...(rs?.prospects ?? []).filter((x) => x.committed === team && x.id !== p.id && recruitPos(x.player.pos) === pos && !d.players.some((y) => y.id === x.id && y.team === team && y.status === 'active'))
       .sort((a, b) => b.stars - a.stars).map((x) => ({ pl: x.player, commit: x as Prospect | undefined })),
   ], [d, rs, team, pos, p.id]);
   const [at, setAt] = useState(0);

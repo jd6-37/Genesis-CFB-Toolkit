@@ -28,7 +28,7 @@ import { academicsOf } from './academics';
 import { seasonView } from './derive';
 import { transferFactor } from './coachEffects';
 import { headCoach, recruitingDiscount } from './coachEffects';
-import { POSITIONS, POS_TARGET, ROSTER_LIMIT, STAR_POINTS, chooseTransfers, develop, drawPoolStars, fillMinimums, makeRecruit, prestige, prestigeStars, suggestCuts, type RecruitTemplates } from './offseason';
+import { GROUP_SIDES, POSITIONS, POS_TARGET, RECRUIT_TARGET, ROSTER_LIMIT, recruitPos, recruitStarters, STAR_POINTS, chooseTransfers, develop, drawPoolStars, fillMinimums, makeRecruit, prestige, prestigeStars, suggestCuts, type RecruitTemplates } from './offseason';
 import { SCHOOL_STATE, closeness, stateCode } from './schoolStates';
 import { hasTransfers } from './edition';
 
@@ -306,11 +306,11 @@ function topSchools(d: Dynasty, prospects: Prospect[], r: Rand) {
   const R = rulesOf(d);
   const stars = new Map(d.teams.map((t) => [t.index, prestigeStars(d, t.index)]));
   const counts = new Map(d.teams.map((t) => [t.index, new Map<string, number>()]));
-  for (const p of d.players) if (p.status === 'active' && p.team !== null) counts.get(p.team)!.set(p.pos, (counts.get(p.team)!.get(p.pos) ?? 0) + 1);
+  for (const p of d.players) if (p.status === 'active' && p.team !== null) counts.get(p.team)!.set(recruitPos(p.pos), (counts.get(p.team)!.get(recruitPos(p.pos)) ?? 0) + 1);
   for (const pr of prospects) {
     const need = commitNeed(R, pr);
     const scored = d.teams.filter((t) => t.index !== pr.from).map((t) => {
-      const short = (POS_TARGET[pr.player.pos] ?? 0) - (counts.get(t.index)!.get(pr.player.pos) ?? 0) > 0;
+      const short = (RECRUIT_TARGET[recruitPos(pr.player.pos)] ?? 0) - (counts.get(t.index)!.get(recruitPos(pr.player.pos)) ?? 0) > 0;
       return { t: t.index, w: reach(pr.stars, stars.get(t.index)!) * (0.4 + closeness(pr.player.state, t.school)) * (short ? 1.3 : 1) * (0.5 + r()) };
     }).sort((a, b) => b.w - a.w);
     const top = scored.slice(0, 5).map((x) => x.t);
@@ -416,8 +416,9 @@ export function weekContext(d: Dynasty, rs: RecruitingState): WeekContext {
     const m = depth.get(team)!;
     m.set(pos, [...(m.get(pos) ?? []), ovr]);
   };
-  for (const p of d.players) if (p.status === 'active' && p.team !== null && !portalIds.has(p.id)) add(p.team, p.pos, p.ovr);
-  for (const q of rs.prospects) if (q.committed !== null) add(q.committed, q.player.pos, q.player.ovr);
+  // By recruiting position (both sides together).
+  for (const p of d.players) if (p.status === 'active' && p.team !== null && !portalIds.has(p.id)) add(p.team, recruitPos(p.pos), p.ovr);
+  for (const q of rs.prospects) if (q.committed !== null) add(q.committed, recruitPos(q.player.pos), q.player.ovr);
   return { depth, prestige: new Map(d.teams.map((t) => [t.index, prestige(d, t.index)])), stars: new Map(d.teams.map((t) => [t.index, prestigeStars(d, t.index)])), portalIds, conference: conferencePitch(d), portalExtra: portalExtra(d), ...(rs.nil ? { nil: new Map(d.teams.map((t) => [t.index, nilPitch(rs.nil!.budget[t.index], rs.nil!.market)])) } : {}), contender: contenderScores(d, depth), pipelines: new Map(d.teams.map((t) => [t.index, new Set(pipelineStates(d, t.index).map((x) => x.state))])) };
 }
 
@@ -469,8 +470,8 @@ const asSeen = (p: Prospect): Prospect => ({ ...p, player: { ...p.player, ovr: e
 /** How well a team fits what a prospect wants, 0-1. */
 /** How good a school is at each pitch for this prospect, 0-1. */
 export function pitchScores(d: Dynasty, ctx: WeekContext, pr: Prospect, team: number): Record<PitchKey, number> {
-  const ahead = (ctx.depth.get(team)!.get(pr.player.pos) ?? []).filter((o) => o > pr.player.ovr).length;
-  const starters = Math.max(1, Math.round((POS_TARGET[pr.player.pos] ?? 4) / 3));
+  const ahead = (ctx.depth.get(team)!.get(recruitPos(pr.player.pos)) ?? []).filter((o) => o > pr.player.ovr).length;
+  const starters = recruitStarters(recruitPos(pr.player.pos));
   const pt = ahead < starters ? 1 : ahead < starters + 1 ? 0.65 : ahead < starters + 3 ? 0.35 : 0.15;
   return {
     pt, prestige: ctx.prestige.get(team)!, home: closeness(pr.player.state, d.teams[team].school),
@@ -562,15 +563,15 @@ export function cpuPlan(d: Dynasty, rs: RecruitingState, ctx: WeekContext, team:
   // that departures left): a school goes after a portal player who would start for it, whatever its prestige,
   // and favors the positions where it has the fewest players.
   const startsHere = (p: Prospect) => {
-    const ahead = (ctx.depth.get(team)!.get(p.player.pos) ?? []).filter((o) => o >= p.player.ovr).length;
-    return ahead < Math.max(1, Math.round((POS_TARGET[p.player.pos] ?? 4) / 3));
+    const ahead = (ctx.depth.get(team)!.get(recruitPos(p.player.pos)) ?? []).filter((o) => o >= p.player.ovr).length;
+    return ahead < recruitStarters(recruitPos(p.player.pos));
   };
-  const needAt = (p: Prospect) => (POS_TARGET[p.player.pos] ?? 0) - (counts[p.player.pos] ?? 0);
+  const needAt = (p: Prospect) => (RECRUIT_TARGET[recruitPos(p.player.pos)] ?? 0) - (counts[recruitPos(p.player.pos)] ?? 0);
   // The players it lost to the portal, by position: it looks for transfers at least about as good to replace
   // them (user, 2026-11-22: schools sign about as many transfers, as good, as they lose, at those positions).
   const lost = new Map<string, number[]>();
-  for (const q of rs.prospects) if (q.from === team && q.committed !== team) lost.set(q.player.pos, [...(lost.get(q.player.pos) ?? []), q.player.ovr]);
-  const replaces = (p: Prospect) => (lost.get(p.player.pos) ?? []).some((o) => p.player.ovr >= o - 3);
+  for (const q of rs.prospects) if (q.from === team && q.committed !== team) lost.set(recruitPos(q.player.pos), [...(lost.get(recruitPos(q.player.pos)) ?? []), q.player.ovr]);
+  const replaces = (p: Prospect) => (lost.get(recruitPos(p.player.pos)) ?? []).some((o) => p.player.ovr >= o - 3);
   // About as many transfers as it lost (more in the cases portalExtra lists), then high-school players only.
   const lostCount = [...lost.values()].reduce((a, x) => a + x.length, 0);
   const takesTransfers = committed.filter((p) => isTransfer(p) && p.from !== team).length < Math.min(lostCount, portalLoss(R, rs.prospects, team)) + (ctx.portalExtra?.get(team) ?? R.portalExtra);
@@ -863,10 +864,10 @@ export function signingDay(d: Dynasty, rs: RecruitingState, year: number): { pla
   // Who each team has at each position (portal players out), with its commitments.
   const portalIds = new Set(prs.filter((p) => p.id > 0).map((p) => p.id));
   const counts = new Map(d.teams.map((t) => [t.index, new Map<string, number>()]));
-  const bump = (team: number, pos: string) => counts.get(team)!.set(pos, (counts.get(team)!.get(pos) ?? 0) + 1);
+  const bump = (team: number, pos0: string) => { const pos = recruitPos(pos0); counts.get(team)!.set(pos, (counts.get(team)!.get(pos) ?? 0) + 1); };
   for (const p of d.players) if (p.status === 'active' && p.team !== null && !portalIds.has(p.id)) bump(p.team, p.pos);
   for (const p of prs) if (p.committed !== null) bump(p.committed, p.player.pos);
-  const needs = (team: number, pos: string) => (POS_TARGET[pos] ?? 0) - (counts.get(team)!.get(pos) ?? 0) > 0;
+  const needs = (team: number, pos: string) => (RECRUIT_TARGET[recruitPos(pos)] ?? 0) - (counts.get(team)!.get(recruitPos(pos)) ?? 0) > 0;
   // Transfers a school may still take: about as many as it lost (portalExtra), counting the ones it has.
   const extra = portalExtra(d);
   const userSet = new Set(d.userTeams);
@@ -895,7 +896,7 @@ export function signingDay(d: Dynasty, rs: RecruitingState, year: number): { pla
     for (const p of prs) {
       if (!isTransfer(p) || p.committed === null || p.committed === p.from) continue;
       const h = holes.get(p.committed);
-      const k = h?.findIndex((x) => x.pos === p.player.pos) ?? -1;
+      const k = h?.findIndex((x) => recruitPos(x.pos) === recruitPos(p.player.pos)) ?? -1;
       if (h && k >= 0) h.splice(k, 1);
     }
     const order2 = [...holes.entries()].filter(([, h]) => h.length).sort((a, b) => b[1].length - a[1].length || prestige(d, b[0]) - prestige(d, a[0]));
@@ -905,7 +906,7 @@ export function signingDay(d: Dynasty, rs: RecruitingState, year: number): { pla
         if (!h.length || (count.get(t) ?? 0) >= rs.spots[t]) continue;
         h.sort((a, b) => b.ovr - a.ovr);
         const hole = h[0];
-        const pick = portalLeft.filter((p) => p.committed === null && p.from !== t && p.player.pos === hole.pos && p.player.ovr >= hole.ovr - 6).sort((a, b) => b.player.ovr - a.player.ovr)[0];
+        const pick = portalLeft.filter((p) => p.committed === null && p.from !== t && recruitPos(p.player.pos) === recruitPos(hole.pos) && p.player.ovr >= hole.ovr - 6).sort((a, b) => b.player.ovr - a.player.ovr)[0];
         h.shift();
         if (!pick) continue;
         pick.committed = t;
@@ -924,12 +925,12 @@ export function signingDay(d: Dynasty, rs: RecruitingState, year: number): { pla
     for (const t of order) {
       if ((count.get(t) ?? 0) >= rs.spots[t] || !left.length) continue;
       const c = counts.get(t)!;
-      const k = left.findIndex((p) => (POS_TARGET[p.player.pos] ?? 0) - (c.get(p.player.pos) ?? 0) > 0);
+      const k = left.findIndex((p) => (RECRUIT_TARGET[recruitPos(p.player.pos)] ?? 0) - (c.get(recruitPos(p.player.pos)) ?? 0) > 0);
       if (k < 0) continue;
       const p = left.splice(k, 1)[0];
       p.committed = t;
       count.set(t, (count.get(t) ?? 0) + 1);
-      c.set(p.player.pos, (c.get(p.player.pos) ?? 0) + 1);
+      bump(t, p.player.pos);
     }
   }
   const players = d.players.slice();
@@ -1002,8 +1003,33 @@ export function signingDay(d: Dynasty, rs: RecruitingState, year: number): { pla
   }
   [...tpts.entries()].sort((a, b) => b[1].points - a[1].points || a[0] - b[0])
     .forEach(([team, c], i) => events.push({ kind: 'transferClass', team, rank: i + 1, signed: c.signed, points: c.points }));
+  // Sides: a signee recruited at DE, T, G or OLB plays the side his new team needs more (user, 2026-11-30).
+  const joined = events.flatMap((e) => (e.kind === 'signed' ? [{ id: e.player, team: e.team }] : (e.kind === 'fcs' || e.kind === 'transfer') && e.to !== null ? [{ id: e.player, team: e.to }] : []));
+  assignSides(players, joined);
   // Where every prospect ended up (by prospect ID; null = nowhere).
   return { players, events, went: new Map(prs.map((p) => [p.id, p.committed])) };
+}
+
+/**
+ * Puts each newcomer at a sided position (LE/RE, LT/RT, LG/RG, LOLB/ROLB) on the side his team is shorter at
+ * (POS_TARGET less the players already there), best newcomers first; a tie keeps his side. Changes `players`.
+ */
+export function assignSides(players: DPlayer[], joined: { id: number; team: number }[]) {
+  const byId = new Map(players.map((p, i) => [p.id, i]));
+  const newIds = new Set(joined.map((j) => j.id));
+  const teams = [...new Set(joined.map((j) => j.team))];
+  for (const team of teams) {
+    const have = new Map<string, number>();
+    for (const p of players) if (p.team === team && p.status === 'active' && !newIds.has(p.id)) have.set(p.pos, (have.get(p.pos) ?? 0) + 1);
+    const mine = joined.filter((j) => j.team === team).map((j) => players[byId.get(j.id)!]).filter((p) => p && GROUP_SIDES[recruitPos(p.pos)]).sort((a, b) => b.ovr - a.ovr);
+    for (const p of mine) {
+      const sides = GROUP_SIDES[recruitPos(p.pos)];
+      const room = (x: string) => POS_TARGET[x] - (have.get(x) ?? 0);
+      const best = sides.reduce((a, x) => (room(x) > room(a) ? x : a), p.pos);
+      have.set(best, (have.get(best) ?? 0) + 1);
+      if (best !== p.pos) players[byId.get(p.id)!] = { ...p, pos: best };
+    }
+  }
 }
 
 /** A prospect's interest from each team, best first. */

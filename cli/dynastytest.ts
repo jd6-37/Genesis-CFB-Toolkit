@@ -3,6 +3,7 @@
 // The ROM is the 138-team 2026 Season Edition with the dynasty support (Elevated v2.0.1-test9 or later). The
 // save is a Genesis Plus GX (RetroArch) .srm of the 138-team edition with a season started and at least one week
 // played; the test puts its dynasty's mark (the ID block New Season copies) into it.
+import { recruitPos } from '../src/core/dynasty/offseason';
 import { kickoffRanks } from '../src/core/dynasty/kickoffRanks';
 import { hasV8 } from '../src/core/ratingsV8';
 import { fromScale, toScale } from '../src/core/dynasty/ratings';
@@ -1080,6 +1081,21 @@ assert.ok(Object.values(g1.offseason!.recruiting!.prospects).some((p) => p.inter
   assert.ok(gone.every((p) => p.id in r2.plans[user].points), 'next week starts from the board it left');
   assert.ok(Object.keys(r2.plans[user].points).length <= RD.boardSize);
   ok(`sim from the board: set points, pitch and offer kept, ${spent} of ${RD.userPoints} points spent, ${Object.keys(left.points).length} on the board`);
+}
+{
+  // Combined sides (user, 2026-11-30): newcomers at DE, T, G or OLB take the side their team is shorter at.
+  const ps = f1.players.map((p) => ({ ...p }));
+  const mine = ps.filter((p) => p.team === user && p.status === 'active');
+  for (const p of mine) if (p.pos === 'LE' || p.pos === 'RE') p.pos = 'DT';
+  mine[0].pos = 'LE'; mine[1].pos = 'LE'; // LE full (2), RE empty
+  const base = ps.reduce((a, p) => Math.max(a, p.id), 0);
+  const n0 = ps.length;
+  const like = { ...mine[2], team: user, status: 'active' as const };
+  ps.push({ ...like, id: base + 1, ovr: 80, pos: 'LE' }, { ...like, id: base + 2, ovr: 70, pos: 'LE' }, { ...like, id: base + 3, ovr: 60, pos: 'RE' });
+  Rec.assignSides(ps, [{ id: base + 1, team: user }, { id: base + 2, team: user }, { id: base + 3, team: user }]);
+  assert.deepEqual(ps.slice(n0).map((p) => p.pos), ['RE', 'RE', 'RE'], 'newcomers go to the side that needs them');
+  assert.equal(recruitPos('ROLB'), 'OLB');
+  ok('combined sides: DE/T/G/OLB in recruiting, the side picked at signing day by need');
 }
 const g2 = Rec.simRecruiting(g1);
 assert.equal(g2.offseason!.recruiting!.week, RD.weeks);
