@@ -439,3 +439,12 @@ a.ui-button.ui-button-chrome, a.ui-button.ui-button-chrome:hover { color: var(--
 .ui-confirm-keep { margin-top: var(--sp-3); padding: 0 var(--sp-4); color: var(--text-muted); }
 .ui-confirm-note { margin: var(--sp-3) 0 0; font-size: var(--fs-2); color: var(--text-muted); }
 .ui-modal:has(.ui-confirm) .ui-modal-actions { position: sticky; bottom: calc(-1 * var(--sp-5)); margin-bottom: calc(-1 * var(--sp-5)); padding: var(--sp-3) 0 var(--sp-5); background: var(--surface-raised); }
+
+/* A newer build is live (update.tsx): a bar under the header, full width, Reload and hide. */
+.ui-update {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-2) var(--sp-4); background: var(--surface-sunken); border-bottom: var(--rule-w) solid var(--rule);
+  border-left: var(--rule-w-strong) solid var(--rule-strong); font-size: var(--fs-2);
+}
+.ui-update-text { margin: 0; }
+.ui-update-actions { display: flex; align-items: center; gap: var(--sp-2); }
