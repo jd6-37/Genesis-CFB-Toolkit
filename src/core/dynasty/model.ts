@@ -65,6 +65,8 @@ export interface DPlayer {
   skin: number;
   /** Changes the user made to his generated portrait (headshot.ts `LookEdit`; editable any time, not in the ROM). */
   look?: import('./headshot').LookEdit;
+  /** His real look from his 2026 roster headshot (realLooks.ts; starting players of 2026 dynasties): between the generated look and `look`. */
+  real?: import('./headshot').LookEdit;
   /** 2 = made since the headshots' new hair styles (2026-11-18): his generated look can use any style. Absent = the earlier styles, so existing players keep their hair. */
   lookV?: 2;
   /** NIL pay this season, dollars (nil.ts; NIL dynasties only). */
@@ -240,6 +242,8 @@ export interface Dynasty {
   version: number;
   /** The edition it's played in (edition.ts; absent = 2026, the dynasties made before the 1994 edition). */
   edition?: import('./edition').EditionId;
+  /** The version of the real player looks its starting players have (realLooks.ts REAL_LOOKS_V; absent = none yet). */
+  realLooks?: number;
   /** Protected rivalries the user set (schedule.ts setRivalries); absent = the edition's built-in list. */
   rivalries?: import('./rivalries').Rivalry[];
   id: string;

@@ -941,6 +941,31 @@ if (user !== undefined) {
   ok(`development paces: an HB's +${G} OVR year gives AWR +${up('Awareness').toFixed(1)}, POW +${up('Power').toFixed(1)}, QUI +${up('Quickness').toFixed(1)}, SPD +${up('Speed').toFixed(1)}`);
 }
 
+// Real 2026 looks (H-067): starting players get their roster headshot's look; the first time it replaces earlier
+// edits ("for this time, imported look wins"); later edits win; back to the original look = the real look.
+{
+  const R = await import('../src/core/dynasty/realLooks');
+  const data = JSON.parse(readFileSync(new URL('../public/data/looks-2026.json', import.meta.url), 'utf8'));
+  const p0 = d1.players.find((p) => p.srcId != null && p.status === 'active')!;
+  const edited = editLook(d1, p0.id, { look: { hair: 'mohawk' } });
+  const r = R.applyRealLooks(edited, data);
+  const starters = d1.players.filter((p) => p.srcId != null).length;
+  assert.ok(r.bySlot + r.byName > starters * 0.97, `real looks for ${r.bySlot + r.byName} of ${starters}`);
+  assert.ok(r.bySlot > 4300, `by slot ${r.bySlot}`);
+  assert.ok(!R.needsRealLooks(r.dynasty));
+  const q = r.dynasty.players[p0.id - 1];
+  if (q.real) {
+    assert.equal(q.look, undefined, 'the import wins over an earlier edit');
+    assert.equal(lookOf(q).hair, q.real.hair);
+    const e2 = editLook(r.dynasty, p0.id, { look: { hair: 'mohawk' } }).players[p0.id - 1];
+    assert.equal(lookOf(e2).hair, 'mohawk', 'a later edit wins');
+    assert.equal(lookOf(editLook(r.dynasty, p0.id, { look: null }).players[p0.id - 1]).hair, q.real.hair, 'back to his real look');
+  }
+  const reds = r.dynasty.players.filter((p) => p.real?.hairColor === 5).length;
+  assert.ok(reds > 100, `red hair ${reds}`);
+  ok(`real looks: ${r.bySlot} by slot, ${r.byName} by name, ${r.unmatched.length} left generated (of ${starters}); ${reds} red-haired`);
+}
+
 // Appearance: editable any time (not in the ROM); back to the generated look.
 {
   const p0 = d1.players.find((p) => p.status === 'active')!;

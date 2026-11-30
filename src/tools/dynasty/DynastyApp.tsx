@@ -1,5 +1,6 @@
 // The Dynasty section (/dynasty): a news site for the user's dynasty, kept in the browser, with its
 // own pages. Spec: docs/dynasty.md.
+import { applyRealLooks, loadRealLooks, needsRealLooks } from '../../core/dynasty/realLooks';
 import { freezeAwards, HEISMAN } from '../../core/dynasty/awards';
 import { HeismanCeremony } from './HeismanCeremony';
 import { downloadRom } from '../shared/downloadRom';
@@ -255,6 +256,21 @@ export default function DynastyApp({ toolkitHref }: { toolkitHref: string }) {
     const fz = freezeAwards(d);
     if (fz.froze) void commit(fz.dynasty);
   }, [d, commit]);
+
+  // The real 2026 players' looks for the portraits (H-067; user, 2026-11-30: existing dynasties too), once per
+  // version of the data. Read-only snapshots are left as they were shared.
+  const latest = useRef(d);
+  latest.current = d;
+  const looksId = d && needsRealLooks(d) ? d.id : null;
+  useEffect(() => {
+    if (!looksId) return;
+    let gone = false;
+    loadRealLooks().then((data) => {
+      const cur = latest.current; // applied to the dynasty as it is when the data arrives
+      if (!gone && cur && cur.id === looksId && needsRealLooks(cur)) void commit(applyRealLooks(cur, data).dynasty);
+    }).catch(() => {});
+    return () => { gone = true; };
+  }, [looksId, commit]);
 
   const dlRef = useRef<(year: number) => void>(() => {});
   const backupRef = useRef<(dyn: Dynasty) => Promise<void>>(async () => {});
