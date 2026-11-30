@@ -1,7 +1,7 @@
 // The coaches' pages (spec: claude.ai project notes bw95-dynasty-coaches-spec.md; mockups: the "Dynasty coaches
 // mockups" canvas): the Coaches page (every coach, by job) and a page per coach (ratings against the average
 // head coach, his record and career, real seasons marked IRL).
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AGE_LABELS, BEARD_LABELS, BUILD_LABELS, BUILDS, drawHeadshot, HEAD_SIZE, JAWS, MOUTH_LABELS, MOUTHS, NECKS, SIZE_LABELS } from '../../core/dynasty/headshot';
 import { SKIN16 } from '../../core/dynasty/portrait';
 import { SwatchPicker } from '../../ui/swatches';
@@ -50,11 +50,12 @@ export function CoachHeadshot({ c, size = 120 }: { c: DCoach; size?: number }) {
   const hat = t !== null ? coachLookChoices(c, year).hat : 'none';
   if (t === null || hat === 'none') return canvas;
   const cap = hat === 'cap';
+  const logo = Math.max(4, Math.round(size * (cap ? 0.16 : 0.11)));
   return (
     <span className="dy-headshot-wrap">
       {canvas}
-      <span className="dy-hat-logo" aria-hidden style={{ top: `${((cap ? 10 : 13.6) / HEAD_SIZE) * 100}%` }}>
-        <TeamMark team={t} size={Math.max(4, Math.round(size * (cap ? 0.16 : 0.11)))} exact />
+      <span className="dy-hat-logo" aria-hidden style={{ top: `${((cap ? 10 : 13.6) / HEAD_SIZE) * 100}%`, '--hat-logo': `${logo}px` } as CSSProperties}>
+        <TeamMark team={t} size={logo} exact />
       </span>
     </span>
   );
