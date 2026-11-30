@@ -41,6 +41,7 @@ import { withCoaches } from '../../core/dynasty/coaches';
 import { newRomId, romStem, seasonDone, seasonRom, seasonRomName, uniformRom } from '../../core/dynasty/offseason';
 import { canReplaceBench, randomBench } from '../../core/dynasty/bench';
 import { AppBar, Button, Check, Field, FileButton, Masthead, MenuDrawer, Modal, NavBar, Note, Select, Table, Tabs, ThemeToggle } from '../../ui';
+import { UpdateNotice } from '../../ui/update';
 import { navClick } from '../../appNav';
 import { benchSource, GetStarted, Renumbered, SeasonGuide, type StartActions } from './GetStarted';
 import { UpgradeCard, upgradeLine, useUpgrade, VersionRows, type Upgrader } from './Upgrade';
@@ -560,6 +561,8 @@ export default function DynastyApp({ toolkitHref }: { toolkitHref: string }) {
             )))}
         />
       </div>
+      {/* A newer build is live: reload (src/ui/update.tsx). */}
+      <UpdateNotice />
       {menu && (
         <MenuDrawer
           title={d?.name ?? 'Dynasty'} sub={mastSub} items={navItems} onClose={closeMenu}

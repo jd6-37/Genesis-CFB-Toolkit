@@ -1,6 +1,7 @@
 import { isDynastyPath, navClick, NAV_EVENT } from './appNav';
 import { downloadRom } from './tools/shared/downloadRom';
 import { Button, Field, FileButton, Note, PageHead, Select, SubHead } from './ui';
+import { UpdateNotice } from './ui/update';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BwTeam, parseBw95 } from './core/bw95';
 import { CfTeam, parseCf97 } from './core/cf97';
@@ -297,6 +298,7 @@ export default function App() {
           , but roster editing/importing in CFB'96 and '97 is also possible.
         </p>
       </header>
+      <UpdateNotice />
 
       <nav className="tabs" role="tablist" aria-label="Tools">
         {TABS.map((t, i) => (
