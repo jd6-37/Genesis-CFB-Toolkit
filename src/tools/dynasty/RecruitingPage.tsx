@@ -718,7 +718,7 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
               <Check checked={keen} onChange={reset(setKeen)}>Only those interested in {school}</Check>
               <Check checked={hide} onChange={setHide}>Hide prospects on my board</Check>
             </div>
-            <p className="dy-small dy-dim"><span className="dy-r-est">Gray ratings</span> are estimates; <span className="dy-r-known">black</span> ones are scouted. {list.length.toLocaleString('en-US')} uncommitted {portal ? 'portal players' : 'prospects'}.{hub.full ? ` Your board is full (${R.boardSize}).` : ''}</p>
+            <p className="dy-small dy-dim"><span className="dy-r-est">Gray ratings</span> are estimates; <span className="dy-r-known">the rest</span> are scouted. {list.length.toLocaleString('en-US')} uncommitted {portal ? 'portal players' : 'prospects'}.{hub.full ? ` Your board is full (${R.boardSize}).` : ''}</p>
             <Table className="dy-prospect-table">
               <thead><tr>{head('name', 'Prospect', 'ui-left')}{head('pos', 'Pos', 'ui-left')}{head('stars', 'Stars')}{head('from', 'Hometown or school', 'ui-left dy-wide')}{head('ovr', 'OVR')}{cols.map((a) => <Fragment key={a}>{head(a, abbr(ratingPos(pos), a))}</Fragment>)}{head('interest', 'Interest in you', 'ui-left dy-col-meter')}{head('leader', 'Leader', 'ui-left dy-wide')}<th /></tr></thead>
               <tbody>
