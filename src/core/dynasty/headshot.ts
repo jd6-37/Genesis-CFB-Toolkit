@@ -6,6 +6,7 @@
 // part (DPlayer.look). The jersey is the team's main color with the collar in its second color.
 
 import { rng, type DPlayer } from './model';
+import { toneFor } from './appearance';
 import { BEARD_STYLES, drawPortrait, HAIR_STYLES, hexRgb, jawNeckFor, MOUTHS, pickW, PORTRAIT_SIZE, type Age, type Beard, type Build, type HairStyle, type Jaw, type Mouth, type Neck, type PortraitLook } from './portrait';
 
 export { BEARD_STYLES, HAIR_STYLES, MOUTHS };
@@ -30,7 +31,12 @@ export const HAIR_STYLE_LABELS: Record<HairStyle, string> = {
   short: 'Short', buzz: 'Buzz cut', fade: 'Fade', sidepart: 'Side part', flattop: 'Flat-top', hightop: 'High-top', curls: 'Curls', twists: 'Twists', afro: 'Afro',
   locs: 'Locs long', locsShort: 'Locs short', cornrows: 'Cornrows', braids: 'Braids', flow: 'Flow', mullet: 'Mullet', manbun: 'Man bun', mohawk: 'Mohawk', bald: 'Bald',
 };
-export const BEARD_LABELS: Record<Beard, string> = { none: 'None', stubble: 'Stubble', mustache: 'Mustache', goatee: 'Goatee', beard: 'Beard' };
+export const BEARD_LABELS: Record<Beard, string> = { none: 'None', stubble: 'Stubble', mustache: 'Mustache', goatee: 'Goatee', chin: 'Chin goatee', beard: 'Beard' };
+export const BUILDS = ['slim', 'medium', 'wide'] as const;
+export const BUILD_LABELS: Record<Build, string> = { slim: 'Slim', medium: 'Medium', wide: 'Wide' };
+export const HEADWEAR = ['none', 'cap', 'headband'] as const;
+export const HEADWEAR_LABELS: Record<(typeof HEADWEAR)[number], string> = { none: 'None', cap: 'Cap', headband: 'Headband' };
+export const HEADWEAR_COLOR_LABELS = ['Black', 'White', 'Team color', 'Team trim'] as const;
 export const MOUTH_LABELS: Record<Mouth, string> = { neutral: 'Neutral', smile: 'Smile', smirk: 'Smirk', serious: 'Serious', grin: 'Grin' };
 export const AGES = ['young', 'middle', 'older'] as const;
 export const AGE_LABELS: Record<Age, string> = { young: 'Young', middle: 'Middle-aged', older: 'Older' };
@@ -45,7 +51,11 @@ export interface LookEdit {
   hairColor?: number;
   beard?: Beard;
   mouth?: Mouth;
-  eyeBlack?: boolean;
+  /** Skin tone 0-15 on the 16-tone scale (SKIN16); without it, his generated tone (toneOf). */
+  skin16?: number;
+  /** A cap (skullcap / durag) or a headband, and its color: 0 black, 1 white, 2 the team's color, 3 its trim. */
+  headwear?: 'none' | 'cap' | 'headband';
+  headwearColor?: number;
   age?: Age;
   jaw?: Jaw;
   neck?: Neck;
@@ -77,7 +87,7 @@ export function lookChoices(p: Pick<DPlayer, 'id' | 'skin' | 'pos' | 'cls' | 'lo
   let beard: Beard = BEARDS[Math.floor(r() * BEARDS.length)];
   if ((p.cls === 'FR' || p.cls === 'SO') && beard === 'beard' && r() < 0.6) beard = 'stubble';
   const mouth = MOUTHS[Math.floor(r() * MOUTHS.length)];
-  const eyeBlack = r() < 0.05; // user, 2026-11-18: "eye black on 30% is way too much. Make it like 5%"
+  r(); // was eye black (removed, user 2026-11-30); the draw stays so nothing else about a look moves
   // The newer parts, from a draw of their own (always the same number of draws, so each part stays put).
   const r2 = rng((Math.imul(p.id + 7, 0x27d4eb2f) ^ 0x165667b1) >>> 0);
   const d = Array.from({ length: 8 }, () => r2());
@@ -87,11 +97,26 @@ export function lookChoices(p: Pick<DPlayer, 'id' | 'skin' | 'pos' | 'cls' | 'lo
     if (skin === 0 && d[6] < 0.05) hairColor = 5;
     if (beard === 'none' && d[7] < 0.06) beard = 'mustache';
   }
+  // Headwear and the chin-only goatee (user, 2026-11-30), from a draw of their own, at real 2026 rosters' rates
+  // (rosters-2026/appearance: cap about 1% of White and 2% of Black players, headband about 1% and 2%; a chin
+  // goatee about 1% and 0.3%).
+  const r3 = rng((Math.imul(p.id + 13, 0x6c8e9cf5) ^ 0x2545f491) >>> 0);
+  const [h1, h2, h3] = [r3(), r3(), r3()];
+  const dark = skin >= 2;
+  const headwear = h1 < (dark ? 0.023 : 0.011) ? 'cap' : h1 < (dark ? 0.046 : 0.019) ? 'headband' : 'none';
+  // White most often, then the team color, then black (user, 2026-11-30); caps and headbands alike.
+  const headwearColor = h2 < 0.6 ? 1 : h2 < 0.85 ? 2 : 0;
+  if (beard === 'none' && h3 < (dark ? 0.004 : 0.012)) beard = 'chin';
   const gen: Required<LookEdit> = {
-    hair, hairColor, beard, mouth, eyeBlack, age: 'young', jaw, neck,
+    hair, hairColor, beard, mouth, age: 'young', jaw, neck, skin16: toneOf(p), headwear, headwearColor,
     eyeColor: eyeColorFor(skin, d[2]), earring: d[3] < 0.15, chain: d[4] < 0.08,
   };
   return { ...gen, ...(p.look ?? {}) };
+}
+
+/** His generated tone (0-15): from his ID, in his half (White 1-8, Black 7-16) and weighted by position (toneFor). */
+export function toneOf(p: Pick<DPlayer, 'id' | 'skin' | 'pos'>): number {
+  return toneFor(p.skin >= 2, p.pos, rng((Math.imul(p.id + 29, 0x4cf5ad43) ^ 0x3c6ef372) >>> 0)());
 }
 
 /** A player's look for drawHeadshot. */
@@ -100,9 +125,9 @@ export function lookOf(p: Pick<DPlayer, 'id' | 'skin' | 'pos' | 'cls' | 'look' |
   let hairColor = hexRgb(HAIR[c.hairColor] ?? HAIR[0]);
   if (c.age === 'older' && c.hairColor !== 6) hairColor = hairColor.map((v, i) => Math.round(v * 0.4 + hexRgb(HAIR[6])[i] * 0.6));
   return {
-    skin: Math.max(0, Math.min(3, p.skin)), build: buildOf(p.pos), jaw: c.jaw, neck: c.neck, age: c.age,
+    skin: c.skin16, headwear: c.headwear, headwearColor: (['#1c1c20', '#f2f2f2', 'jersey', 'trim'] as const)[c.headwearColor] ?? '#1c1c20', build: buildOf(p.pos), jaw: c.jaw, neck: c.neck, age: c.age,
     hair: c.hair, hairColor, beard: c.beard, mouth: c.mouth, eyeColor: hexRgb(EYES[c.eyeColor] ?? EYES[0]),
-    acc: { eyeBlack: c.eyeBlack, earring: c.earring, chain: c.chain },
+    acc: { earring: c.earring, chain: c.chain },
   };
 }
 

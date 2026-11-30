@@ -945,10 +945,10 @@ if (user !== undefined) {
 {
   const p0 = d1.players.find((p) => p.status === 'active')!;
   const gen = lookChoices(p0);
-  const e1 = editLook(d1, p0.id, { skin: 3, look: { hair: 'afro', beard: 'beard', eyeBlack: true } });
+  const e1 = editLook(d1, p0.id, { skin: 3, look: { hair: 'afro', beard: 'chin', skin16: 14, headwear: 'headband', headwearColor: 2 } });
   const q = e1.players[p0.id - 1];
   assert.equal(q.skin, 3);
-  assert.deepEqual([lookOf(q).hair, lookOf(q).beard, lookOf(q).acc?.eyeBlack], ['afro', 'beard', true]);
+  assert.deepEqual([lookOf(q).hair, lookOf(q).beard, lookOf(q).skin, lookOf(q).headwear, lookOf(q).headwearColor], ['afro', 'chin', 14, 'headband', 'jersey']);
   assert.equal(lookOf(q).mouth, gen.mouth, 'the rest stays generated');
   {
     // Locs come long or short; adding the short style moved no other generated look.
@@ -963,8 +963,10 @@ if (user !== undefined) {
     // thin neck on a lineman.
     const v2 = new Set(d0.players.map((x) => lookOf(x).hair));
     assert.ok(v2.size >= 16 && v2.has('sidepart') && v2.has('cornrows'), `new players' styles: ${v2.size}`);
-    const eb = d0.players.filter((x) => lookOf(x).acc?.eyeBlack).length / d0.players.length;
-    assert.ok(eb > 0.03 && eb < 0.07, `eye black ${(eb * 100).toFixed(1)}%`);
+    // Skin tones on the 16-tone scale: White players 1-8, Black players 7-16; caps and headbands a few percent.
+    for (const x of d0.players) { const t = lookOf(x).skin; assert.ok(x.skin >= 2 ? t >= 6 : t <= 7, `tone ${t + 1} for skin ${x.skin}`); }
+    const hw = d0.players.filter((x) => lookOf(x).headwear !== 'none').length / d0.players.length;
+    assert.ok(hw > 0.01 && hw < 0.06, `caps and headbands ${(hw * 100).toFixed(1)}%`);
     for (const x of d0.players) {
       const l = lookOf(x);
       assert.ok(!(l.jaw === 'wide' && l.neck === 'thin'), 'wide jaw on a thin neck');
@@ -975,7 +977,7 @@ if (user !== undefined) {
   const back = editLook(e1, p0.id, { look: null }).players[p0.id - 1];
   assert.deepEqual(lookChoices(back), lookChoices({ ...p0, skin: 3 }), 'back to the generated look');
   assert.throws(() => editLook(d1, p0.id, { skin: 7 }), /skin tone/);
-  ok('appearance: skin, hair, facial hair and eye black saved; the rest stays generated; reset works; new players get every style, eye black on about 5%, jaw and neck by position');
+  ok('appearance: skin tone (16), hair, facial hair (chin goatee) and headwear saved; the rest stays generated; reset works; new players get every style, tones 1-8 / 7-16, caps and headbands a few percent, jaw and neck by position');
 }
 
 // Recruiting commitment stories: the latest week's 4-5★ commitments and the user teams' moves.

@@ -448,3 +448,17 @@ a.ui-button.ui-button-chrome, a.ui-button.ui-button-chrome:hover { color: var(--
 }
 .ui-update-text { margin: 0; }
 .ui-update-actions { display: flex; align-items: center; gap: var(--sp-2); }
+
+/* A fixed-palette color picker (swatches.tsx): the current color on a button, the palette as 44 px swatches, 8 a row. */
+.ui-swatches { position: relative; grid-column: 1 / -1; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.ui-swatch-now {
+  display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-3);
+  border: 2px solid var(--rule-strong); border-radius: var(--radius); background: var(--field); color: var(--text);
+  font: 400 var(--fs-3)/1.2 var(--font-body); justify-self: start; text-transform: none; letter-spacing: 0; cursor: pointer;
+}
+.ui-swatch-now:focus-visible, .ui-swatch:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.ui-swatch-chip { width: 24px; height: 24px; border-radius: var(--radius); border: var(--rule-w) solid var(--rule); }
+.ui-swatch-grid { display: grid; grid-template-columns: repeat(4, 44px); gap: var(--sp-1); padding: var(--sp-2) 0; }
+@media (min-width: 480px) { .ui-swatch-grid { grid-template-columns: repeat(8, 44px); } }
+.ui-swatch { width: 44px; height: 44px; border: var(--rule-w) solid var(--rule); border-radius: var(--radius); cursor: pointer; padding: 0; }
+.ui-swatch-on { outline: 3px solid var(--text); outline-offset: 1px; }
