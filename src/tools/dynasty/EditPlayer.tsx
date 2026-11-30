@@ -63,7 +63,7 @@ export function EditPlayer({ p }: { p: DPlayer }) {
         {number('weight', 'Weight (lb)')}
         {text('hometown', 'Hometown')}
         {text('state', 'State')}
-        {number('pot', 'Potential (OVR)')}
+        {number('pot', 'Potential (40-99, 70 average)')}
         <Select
           label="Team" value={String(val('team') ?? '')}
           options={d.teams.slice().sort((a, b) => a.school.localeCompare(b.school)).map((t) => ({ value: t.index, label: t.school }))}

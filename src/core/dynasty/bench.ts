@@ -5,6 +5,8 @@
 
 import { rng, type ClassYear, type DPlayer, type Dynasty } from './model';
 import { develop, drawStars, makeRecruit, prestige, recruitTemplates } from './offseason';
+import { expectedGain } from './progression';
+import { DEFAULT_RULES } from './rules';
 import { SLOTS } from './rosters';
 import { olPlusOf, slotPosition } from './depth';
 import { bwSlotOf } from './ratings';
@@ -50,7 +52,7 @@ export function randomBench(d: Dynasty, seed = Date.now() >>> 0, ident?: (team: 
       if (who?.cls) cls = who.cls;
       const years = Math.min(3, ['FR', 'SO', 'JR', 'SR', 'SR+'].indexOf(cls));
       let p = makeRecruit(base, tpl, r, players.length + bench.length + 1, t.index, slotPosition(label), drawStars(r, pres * 0.7), s.year - years);
-      for (let k = 0; k < years; k++) p = develop(p, Math.max(0, ((p.pot ?? p.ovr) - p.ovr) * 0.4), r);
+      for (let k = 0; k < years; k++) p = develop(p, expectedGain(DEFAULT_RULES, { ...p, cls: (['FR', 'SO', 'JR'] as const)[k] }), r);
       if (who) {
         const w = who.weight || p.weight;
         p = { ...p, first: who.first, last: who.last, jersey: who.jersey, heightIn: who.heightIn || p.heightIn, weight: w, weight0: w,

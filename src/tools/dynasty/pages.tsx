@@ -37,7 +37,7 @@ import { UniformsBox } from './UniformsBox';
 import { POS_GROUPS } from './RostersPage';
 import { hasNil, money, payroll } from '../../core/dynasty/nil';
 import { CfpArt, CfpLink, useCfpLabel } from './CfpBracket';
-import { accentOn, Empty, Headshot, ImpactDot, Locked, StoryArt, TeamLink, TeamMark, href, heightText, hometownText, inkColor, mainColor, onColor, playerOf, rankText, recordText, teamCss, useDyn, Ranked } from './ui';
+import { accentOn, Empty, Headshot, ImpactDot, Locked, StoryArt, TeamLink, TeamMark, href, heightText, hometownText, inkColor, mainColor, onColor, playerOf, rankText, recordText, teamCss, useDyn, Ranked, CeilingTag, ceilingsOf } from './ui';
 
 // ---- front page
 
@@ -961,6 +961,7 @@ export function Player({ id }: { id: number }) {
     });
   }, [d, v, p]);
   if (!p) return <Empty><p>There's no such player.</p></Empty>;
+  const ceil = ceilingsOf(d).get(p.id) ?? null;
   const team = p.team;
   const experience = experienceOf(p, lastDoneYear(d), d.startYear);
   // His roster slots in the ROM this season (a kicker can also be the punter).
@@ -985,6 +986,8 @@ export function Player({ id }: { id: number }) {
             <span>{p.cls}</span>
             <Experience p={p} />
             {p.recruit && <span title={`Signed in ${p.recruit.year}`}>{p.recruit.stars ? `${'★'.repeat(p.recruit.stars)} recruit` : 'Walk-on'} ({p.recruit.year})</span>}
+            {p.arch && <span>{p.arch}</span>}
+            <CeilingTag c={ceil} />
             <span>{heightText(p.heightIn)}, {p.weight} lb</span>
             {team !== null && <a href={href(`team/${team}`)}><Ranked team={team} /></a>}
             {p.hometown && <span>{hometownText(p)}</span>}

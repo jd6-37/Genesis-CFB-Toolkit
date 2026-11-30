@@ -1,0 +1,119 @@
+export const meta = { slug: 'player-development', title: 'How players develop in a dynasty', dek: 'Every offseason the Dynasty app grows each player by his class, a hidden potential rating and how you used him last season. We tuned it over 20 simulated seasons so that careers land between about +6 and +25 OVR and league talent stays where it starts.', date: '2026-11-30', tag: 'Dynasty', minutes: 8 }
+
+In a dynasty, every player who comes back for another season grows in the offseason. Until now, a player's potential was a hidden ceiling: each year he closed part of the gap between his OVR and that ceiling, and stopped when he got there. Nothing he did on the field mattered.
+
+Now potential is a growth rate, not a ceiling, and how a player played last season adds to his growth. This post explains how a year's growth is worked out, what you control, and how we tested it.
+
+## Potential
+
+Every player has a hidden potential rating from 40 to 99, and 70 is average. Most players are between 60 and 80. Recruits with more stars tend to have more potential: 5★ recruits average 74 and 1★ recruits 66. Plenty of 3★ recruits have more potential than some 5★ recruits.
+
+Potential multiplies everything a player gains in a year:
+
+| Potential | Growth |
+|---|---|
+| 99 | 1.75× |
+| 80 | 1.26× |
+| 70 | 1× |
+| 60 | 0.74× |
+| 40 | 0.22× |
+
+Potential stays hidden. After a player's first offseason of training, the 15% of his position group and class with the highest potential are tagged **High ceiling**, and the lowest 15% **Low ceiling**. A recruit shows the tag after his first year; a transfer trains in the offseason he signs, so his tag shows right away.
+
+## A year's growth
+
+A player's OVR gain in an offseason starts from his class:
+
+| Class he is leaving | OVR gain (potential 70) |
+|---|---|
+| Freshman | 4.88 |
+| Sophomore | 3.5 |
+| Junior | 2.46 |
+| Senior | 1.38 |
+| SR+ | 0.69 |
+
+The 1994 Season Edition uses about 4% more, which gives its league the same talent level over the years.
+
+Then:
+
+- **Luck.** The year counts anywhere from half to one and a half times, plus a little random noise.
+- **Playing time.** +1 OVR if he was on last season's Active Roster (the 32 players in the game).
+- **His head coach.** A head coach who is good at developing players at his position speeds him up by as much as 12%; a poor one slows him down by as much.
+- **His potential** (the table above).
+- **His OVR.** Growth slows down from 74 OVR: at 90 he grows about half as fast, at 99 about a fifth as fast. Players far below 74 grow a little faster, up to 1.4×, so weak players catch up and the league doesn't spread out.
+
+The gain is then shared out over the ratings his position's OVR counts.
+
+## How he played
+
+How you use a player shapes how he grows. Every stat he put up last season ranks him against the rest of the league at his position, and each stat trains the ratings that make a player better at it:
+
+| Stat | Ranked among | Ratings it trains |
+|---|---|---|
+| Passing: yards + 20 × TDs − 45 × INTs | QBs | Awareness, Range |
+| Rushing: yards + 20 × TDs − 30 × fumbles | QBs; HBs and FBs | Power; half as much Quickness; a little Hands and Speed |
+| Receiving: yards + 20 × TDs − 15 × drops | HBs and FBs; WRs; TEs | Hands; half as much Awareness; a little Quickness and Speed |
+| Run blocking: his team's rushing yards per carry | OL (TE and FB at half) | Power; half as much Awareness |
+| Tackles | DL; LB; CB and S | Tackling; half as much Awareness |
+| Sacks | DL; LB | Power; half as much Quickness; a little Speed |
+| Interceptions | LB; CB and S | Hands; half as much Awareness |
+| Kicking: FGs made, FG % and the longest | K | kick distance, Accuracy |
+| Punting: yards per punt | P | kick distance |
+
+Everyone with stats in a category gets a little: up to 0.5 rating points for the best, down to none for the last. The top of each list gets more:
+
+| Place | Extra points |
+|---|---|
+| Top 0.5% | 5 |
+| Top 1% | 4 |
+| Top 5% | 3 |
+| Top 10% | 1.5 |
+
+The points are spread over the ratings in the table (a "little" is a quarter, "half as much" a half) and multiplied by his potential. They never take a rating past its yearly cap. So a back you throw to a lot gains Hands even if he isn't a top rusher, and a quarterback who runs a lot gains some Power and Quickness. Backups who never got on the field get no points.
+
+## What grows, and how fast
+
+Some ratings are easier to train than others. Awareness grows fastest, Speed slowest. Speed can go up 2 points a year at most and Quickness 6. Over a whole career, a typical player gains about 3 Speed and the fastest-growing 10% about 5. The most anyone gained in our tests was 8. Quickness: about 6 for a typical player and 10 for the top 10%.
+
+## What you control
+
+You don't have to change any numbers to shape your own team's development:
+
+- **Training focus.** Your 100 points over Strength program, Speed development, Technique and Game knowledge decide which ratings grow faster. An area at the most points grows up to 20% faster, and one at 0 points 20% slower. The focus moves growth between ratings: a player's total OVR gain stays the same.
+- **Your coaches.** A head coach with high development and position ratings grows players faster, by up to 12%.
+- **Playing time.** Players on your Active Roster get +1 OVR a year.
+- **How you use them.** Every carry, catch, tackle and kick counts toward the ratings that stat trains, and the best at their positions get the most.
+- **Who you recruit.** Scouting doesn't show potential, but the ceiling tags do once a player has trained, and stars give a hint.
+
+## How we tested it
+
+The Dynasty app can play seasons without the game for studies like this one. Its made-up seasons used to have no player stats, so performance couldn't be tested. We measured a real 2026 Season Edition season, all 138 teams through week 13, to see how each stat depends on the player's ratings and his team's OFF and DEF. The made-up seasons now hand out stats the same way, with the same spread. Each stat line's median came out within a few percent of the real season.
+
+One finding: in the real game, defensive stats depend very little on a defender's ratings. Tackles and sacks come mostly from where he lines up and from luck. So the defensive performance tiers reward production more than talent.
+
+We then played 4 dynasties of 20 seasons each, every team run by the computer, and tuned the numbers until league talent after 15 to 20 seasons matched the old system's:
+
+| Seasons 16-20 | 2026, old | 2026, new | 1994, old | 1994, new |
+|---|---|---|---|---|
+| Average OVR | 77.2 | 76.9 | 77.0 | 76.8 |
+| Players 85+ | 1,281 | 1,336 | 1,024 | 1,073 |
+| Players 90+ | 244 | 273 | 219 | 236 |
+
+The 1994 runs use the same made-up stats as the 2026 runs, measured on a 2026 season.
+
+Careers of players who arrived as freshmen and stayed four seasons or more (2026; 1994 came out the same):
+
+| Player | Typical career | Top 10% |
+|---|---|---|
+| Potential under 60 | +8 OVR | +12 |
+| All players | +13 | +19 |
+| Potential 80 or more | +17 | +23 |
+| Potential 80 or more, top 10% of his position two years or more | +20 | +27 |
+
+## Changing the numbers
+
+Every number in this post is in the dynasty's Offseason rules, under Development: the gains by class, the effect of potential, where growth slows, the catch-up for low OVRs, the points for playing and for the top of each stat, and each rating's pace and yearly cap.
+
+They were tuned together, so be careful. A change adds up every year. More growth means a better league after 5 to 10 seasons, with many more 90+ players, and less growth a weaker one. Change a little at a time; Reset every rule brings back the defaults.
+
+Older dynasties keep working. The first time one trains under the new system, each player's old potential (the OVR he could reach) becomes a potential on the new scale by rank: within his position and class, the player with the most room to grow gets the highest potential.

@@ -76,8 +76,12 @@ export interface DPlayer {
   srcId?: number;
   /** His archetype (scouting.ts), from the player he was modeled on; older players have none (worked out when shown). */
   arch?: string;
-  /** Hidden ceiling of his OVR, set at the first offseason or when he signs. */
+  /** Hidden potential, 40-99 with 70 average: how fast he grows (progression.ts), set at the first offseason or when he
+      signs. Before 2026-11-30 it was the OVR he could reach (no potScale); migratePotential converts it. */
   pot?: number;
+  potScale?: number;
+  /** Offseason trainings he has had in the dynasty (his ceiling tag shows from the first; ceiling.ts). */
+  trained?: number;
   /** Signed in a dynasty signing class (stars 1-5; 0 = walk-on), and the year he signed. */
   recruit?: { stars: number; year: number };
   /** Year he left (graduated, went pro, transferred out, cut). */

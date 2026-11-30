@@ -5,6 +5,7 @@ import { SpriteCanvas } from '../../components';
 import { toLevels, LEVELS } from '../../core/colors';
 import type { Dynasty, DPlayer } from '../../core/dynasty/model';
 import { SCHOOL_COLORS } from '../../core/dynasty/schoolColors';
+import { ceilings, type Ceiling } from '../../core/dynasty/ceiling';
 import type { SeasonView } from '../../core/dynasty/derive';
 import type { TeamArt } from '../../core/dynasty/storage';
 import type { Picture } from '../../core/render';
@@ -211,3 +212,14 @@ export function accentOn(d: Dynasty, t: number): string {
   if (second && !near(second, main) && Math.abs(lum(second) - lum(main)) > 70) return second;
   return onColor(main);
 }
+
+/** High or low ceiling (ceiling.ts), once a player has trained in the dynasty. */
+export function CeilingTag({ c }: { c: Ceiling | null }) {
+  if (!c) return null;
+  return c === 'high'
+    ? <span className="dy-surprise dy-gem" title="His room to grow is among the most of his position and class">▲ High ceiling</span>
+    : <span className="dy-surprise dy-bust" title="His room to grow is among the least of his position and class">▼ Low ceiling</span>;
+}
+const ceilingMemo = new WeakMap<Dynasty, Map<number, Ceiling>>();
+export const ceilingsOf = (d: Dynasty) => { let m = ceilingMemo.get(d); if (!m) { m = ceilings(d); ceilingMemo.set(d, m); } return m; };
+

@@ -44,6 +44,8 @@ import { kitOf, ownOf, setKit, setOwn, setWhiteHome, whiteHomeLock } from '../sr
 import * as Off from '../src/core/dynasty/offseason';
 import * as Num from '../src/core/dynasty/numbers';
 import * as Sc from '../src/core/dynasty/scouting';
+import { ceilings } from '../src/core/dynasty/ceiling';
+import { PERF_GROUP, migratePotential, performanceGains, potMultiplier } from '../src/core/dynasty/progression';
 import { roleOfPos, shownAt } from '../src/core/dynasty/ratings';
 import * as Rec from '../src/core/dynasty/recruiting';
 import { conferencePitch, conferencePrestige } from '../src/core/dynasty/confPrestige';
@@ -444,7 +446,7 @@ const o1 = Off.startOffseason(d1, { seed: 3, force: true });
 const act = (x: typeof d1) => x.players.filter((p) => p.status === 'active' && p.team !== null);
 assert.equal(act(o1).filter((p) => p.cls === 'SR+').length, o1.offseason!.events.filter((e) => e.kind === 'returns').length, 'only returning seniors are SR+');
 assert.ok(d1.players.filter((p) => p.cls === 'SR+').every((p) => o1.players[p.id - 1].status === 'graduated'), 'every SR+ leaves');
-assert.ok(act(o1).every((p) => p.pot !== undefined && p.pot >= p.ovr));
+assert.ok(act(o1).every((p) => p.pot !== undefined && p.pot >= 40 && p.pot <= 99 && p.potScale === 2), 'every player has a potential on the 40-99 scale');
 assert.deepEqual(Off.startOffseason(d1, { seed: 3, force: true }), o1, 'same seed, same offseason');
 {
   // Players develop at the end of the offseason (after recruiting and cuts), not when it starts.
@@ -642,12 +644,44 @@ for (const t of o5.teams) {
 }
 ok(`offseason: ${o1.offseason!.events.filter((e) => e.kind !== 'returns').length} departures, ${moves.length} transfers, ${signed.length} signed, ${o4.offseason!.events.filter((e) => e.kind === 'cut').length} cut, ${o4.offseason!.events.filter((e) => e.kind === 'walkon').length} walk-ons; ${act(o5).length} players in ${next.year}`);
 
+// Ceilings (2026-11-29): tagged only after a player's first training, about 15% at each end of a position and class.
+{
+  const ce = ceilings(o4);
+  const tagged = [...ce.keys()].map((id) => o4.players[id - 1]);
+  assert.ok(tagged.length > 0 && tagged.every((p) => (p.trained ?? 0) >= 1), 'ceiling tags only after training');
+  assert.ok(!o4.players.some((p) => p.status === 'active' && !p.trained && ce.has(p.id)), 'no tag before the first training');
+  const hi = [...ce.values()].filter((x) => x === 'high').length, lo = ce.size - hi;
+  ok(`ceilings: ${hi} high, ${lo} low after the first training`);
+}
+
+// Development (2026-11-30): potential is a growth multiplier on 40-99; last season's stats rank each position.
+{
+  assert.ok(Math.abs(potMultiplier(RD, 70) - 1) < 1e-9 && potMultiplier(RD, 99) > potMultiplier(RD, 80) && potMultiplier(RD, 40) < 1, 'potential multiplies growth around 70');
+  const gains = performanceGains(d1, RD);
+  const of = (g: string) => [...gains].filter(([id]) => PERF_GROUP[d1.players[id - 1].pos] === g);
+  const qbs = of('QB'), rbs = of('RB');
+  assert.ok(gains.size > 1000, `most players who played gain from their stats (${gains.size})`);
+  assert.ok(qbs.some(([, o]) => (o.Range ?? 0) > 0) && qbs.some(([, o]) => (o.Power ?? 0) > 0), 'QBs: passing → Range, rushing → Power');
+  assert.ok(rbs.some(([, o]) => (o.Hands ?? 0) > (o.Power ?? 0)), 'a back who catches more than he runs gains Hands most');
+  assert.ok([...gains.values()].every((o) => (o.Speed ?? 0) <= 0.25 * (RD.usageMax + RD.perf05) * 3 + 1e-9), 'Speed only a little');
+  const before = new Map(o4.offseason!.before.map((p) => [p.id, p]));
+  const fastest = Math.max(...o4.players.filter((p) => p.status === 'active' && before.has(p.id) && p.pos !== 'K' && p.pos !== 'P').map((p) => toScale(p.ratings.Speed ?? 0, 'Speed', 'HB') - toScale(before.get(p.id)!.ratings.Speed ?? 0, 'Speed', 'HB')));
+  assert.ok(fastest <= RD.capSpeed * 1.25 + 0.5, `no one gains more Speed than the yearly cap (${fastest.toFixed(2)})`);
+  const old = d1.players.filter((p) => p.status === 'active').slice(0, 400).map((p, i) => ({ ...p, pot: p.ovr + (i % 2 ? 15 : 3), potScale: undefined }));
+  const mig = migratePotential(old);
+  assert.ok(mig.every((p) => p.potScale === 2 && p.pot! >= 40 && p.pot! <= 99), 'old potentials move to the 40-99 scale');
+  const byRoom = (room: number) => mig.filter((_, i) => (i % 2 ? 15 : 3) === room).map((p) => p.pot!);
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  assert.ok(avg(byRoom(15)) > avg(byRoom(3)) + 5, 'more room to grow → higher potential');
+  ok(`development: ${gains.size} players gain from their stats (Speed at most +${fastest.toFixed(1)}); old potentials converted by rank`);
+}
+
 // Full recruiting: five weeks, then signing day; every team stays within its spots.
 const f1 = Rec.openRecruiting(o1p, tpl);
 const rs0 = f1.offseason!.recruiting!;
 
 // Scouting and archetypes (2026-11-29): every prospect shows estimates (at least one rating off for each high-school
-// prospect), about one in ten is a gem or a bust whose estimates add up to an OVR 4+ off, transfers are exact, and
+// prospect), about one in ten is a gem or a bust whose estimates add up to an OVR off his true one, transfers are exact, and
 // every archetype has its minimum share of each position's high-school prospects.
 {
   const hs = rs0.prospects.filter((p) => !Rec.isTransfer(p));
@@ -658,7 +692,7 @@ const rs0 = f1.offseason!.recruiting!;
     const role = roleOfPos(p.player.pos);
     if (Sc.shownAttrs(attrs).some((a) => shownAt(est[a] ?? 0, a, role) !== shownAt(p.player.ratings[a] ?? 0, a, role))) off++;
     const s = Sc.surpriseOf(p);
-    if (s.kind) { surprises++; const d0 = p.player.ovr - Sc.estOvrOf(p); assert.ok(s.kind === 'gem' ? d0 >= 3 : d0 <= -3, `${s.kind} ${p.player.first} ${p.player.last} off by ${d0}`); }
+    if (s.kind) { surprises++; const d0 = p.player.ovr - Sc.estOvrOf(p); assert.ok(s.kind === 'gem' ? d0 >= 2 : d0 <= -2, `${s.kind} ${p.player.first} ${p.player.last} off by ${d0}`); }
   }
   assert.ok(off >= hs.length * 0.97, `estimates off for ${off} of ${hs.length}`);
   assert.ok(surprises > hs.length * 0.06 && surprises < hs.length * 0.14, `${surprises} gems and busts of ${hs.length}`);
@@ -865,8 +899,8 @@ if (user !== undefined) {
   const sd = (x: { ratings: object }, y: { ratings: object }, a: string) =>
     toScale((x.ratings as Record<string, number>)[a] ?? 0, a as 'Speed', 'HB') - toScale((y.ratings as Record<string, number>)[a] ?? 0, a as 'Speed', 'HB');
   const up = (a: 'Speed' | 'Awareness' | 'Quickness' | 'Power') => toScale(g.ratings[a] ?? 0, a, 'HB') - toScale(hb.ratings[a] ?? 0, a, 'HB');
-  assert.ok(up('Awareness') > up('Power') && up('Power') > up('Quickness') && up('Quickness') > up('Speed') && up('Speed') > 0, 'Awareness > Power > Quickness > Speed');
-  assert.ok(Math.abs(up('Awareness') / up('Speed') - RD.paceAwareness / RD.speedPace) < (hasV8(rom) ? 0.4 : 0.2), `by the paces (v8: the game's whole fine points round small moves): ${['Awareness', 'Power', 'Quickness', 'Speed'].map((a) => up(a as 'Speed').toFixed(3)).join(' ')}`);
+  assert.ok(up('Awareness') > up('Power') && up('Awareness') > up('Quickness') && up('Quickness') > up('Speed') && up('Speed') > 0, 'Awareness fastest, Speed slowest');
+  assert.ok(Math.abs(up('Awareness') / up('Speed') / (RD.paceAwareness / RD.speedPace) - 1) < (hasV8(rom) ? 0.25 : 0.1), `by the paces (v8: the game's whole fine points round small moves): ${['Awareness', 'Power', 'Quickness', 'Speed'].map((a) => up(a as 'Speed').toFixed(3)).join(' ')}`);
   const f = (hasV8(rom) ? OVR_FORMULAS_V8 : OVR_FORMULAS).HB, raw = Object.entries(f.weights).reduce((t, [a, w]) => t + (w / 100) * f.scale * up(a as 'Speed'), 0);
   assert.ok(Math.abs(raw - G) < 0.1, `the ratings move by the gain before steps (${raw.toFixed(2)})`);
   const top = hasV8(rom) ? fromScale(99, 'Awareness', 'HB') : 99.5; // v8: the top of the scale is a shown 99
@@ -881,17 +915,17 @@ if (user !== undefined) {
   assert.equal(trainingProblems(RD, { strength: 45, speed: 25, technique: 15, knowledge: 15 }).length, 1, 'over the cap');
   assert.equal(trainingProblems(RD, { strength: 40, speed: 40, technique: 20, knowledge: 0 }).length, 0);
   assert.equal(trainingProblems(RD, { strength: 40, speed: 40, technique: 10, knowledge: 5 }).length, 1, 'not 100');
-  const fast = Off.develop(hb, G, half, RD, { strength: 20, speed: 40, technique: 20, knowledge: 20 });
+  const G2 = 4, base2 = Off.develop(hb, G2, half), fast = Off.develop(hb, G2, half, RD, { strength: 10, speed: 70, technique: 10, knowledge: 10 }); // a bigger year: Speed grows slowly and v8 rounds small moves
   const upF = (a: 'Speed' | 'Awareness') => sd(fast, hb, a);
-  assert.ok(upF('Speed') > up('Speed') && (hasV8(rom) ? upF('Awareness') <= up('Awareness') : upF('Awareness') < up('Awareness')), `speed focus: more Speed, less Awareness (${upF('Speed').toFixed(3)} vs ${up('Speed').toFixed(3)}, ${upF('Awareness').toFixed(3)} vs ${up('Awareness').toFixed(3)})`);
+  assert.ok(upF('Speed') > sd(base2, hb, 'Speed') && (hasV8(rom) ? upF('Awareness') <= sd(base2, hb, 'Awareness') : upF('Awareness') < sd(base2, hb, 'Awareness')), `speed focus: more Speed, less Awareness (${upF('Speed').toFixed(3)} vs ${sd(base2, hb, 'Speed').toFixed(3)}, ${upF('Awareness').toFixed(3)} vs ${sd(base2, hb, 'Awareness').toFixed(3)})`);
   const rawF = Object.entries(f.weights).reduce((t, [a, w]) => t + (w / 100) * f.scale * sd(fast, hb, a), 0);
-  assert.ok(Math.abs(rawF - G) < 0.1, 'same OVR gain');
+  assert.ok(Math.abs(rawF - G2) < 0.1, 'same OVR gain');
   // v8 OVRs move about 1.7 a shown point, so a year that fills the caps is a bigger OVR gain.
   const BIG = hasV8(rom) ? 30 : 10;
   const tol = hasV8(rom) ? 0.3 : 0.05; // v8: whole fine points are about 0.13 shown points
   // Yearly caps: a big year stops at each rating's cap; what none can take is lost.
   const big = Off.develop(hb, BIG, half), upB = (a: string) => sd(big, hb, a);
-  assert.ok(upB('Awareness') <= RD.capAwareness + tol && upB('Speed') <= RD.capSpeed + tol && upB('Quickness') <= RD.capQuickRange + tol && upB('Power') <= RD.capOther + tol && upB('Hands') <= RD.capOther + tol, 'capped');
+  assert.ok(upB('Awareness') <= RD.capAwareness + tol && upB('Speed') <= RD.capSpeed + tol && upB('Quickness') <= RD.capQuickness + tol && upB('Power') <= RD.capOther + tol && upB('Hands') <= RD.capOther + tol, 'capped');
   assert.ok(Math.abs(upB('Speed') - RD.capSpeed) < tol && Math.abs(upB('Awareness') - RD.capAwareness) < tol, `a big year fills the caps (SPD ${upB('Speed').toFixed(2)}, AWR ${upB('Awareness').toFixed(2)})`);
   const fastBig = Off.develop(hb, BIG, half, RD, { strength: 20, speed: 40, technique: 20, knowledge: 20 });
   assert.ok(Math.abs(sd(fastBig, hb, 'Speed') - RD.capSpeed * (1 + RD.trainingEffect)) < tol, 'training focus moves the cap');

@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { trainingResults, trainingYears, type TrainingRow } from '../../core/dynasty/career';
 import { playerName } from '../../core/dynasty/derive';
 import { RATINGS } from '../../core/dynasty/ratings';
-import { Empty, TeamLink, href, useDyn } from './ui';
+import { CeilingTag, Empty, TeamLink, ceilingsOf, href, useDyn } from './ui';
 
 const SHORT: Record<string, string> = {
   Speed: 'SPD', Quickness: 'QUI', Power: 'POW', Awareness: 'AWR', Hands: 'HND', Range: 'RNG', Accuracy: 'ACC', Blocking: 'BLK', Tackling: 'TKL',
@@ -66,6 +66,7 @@ export function TrainingResults({ arg }: { arg?: string }) {
                     <a href={href(`player/${row.player.id}`)}>{playerName(row.player)}</a>
                     <span className="dy-dim">{row.player.pos}, {row.before.cls} to {row.player.years?.find((y) => y.year === year)?.cls ?? row.player.cls}</span>
                     {row.from !== null && <span className="dy-dim">from {d.teams[row.from].school}</span>}
+                    <CeilingTag c={ceilingsOf(d).get(row.player.id) ?? null} />
                   </div>
                   <div className="dy-train-ovr">
                     <span>{row.before.ovr} → <b>{row.ovr}</b></span>

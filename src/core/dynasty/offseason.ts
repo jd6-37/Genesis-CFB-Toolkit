@@ -45,7 +45,8 @@ import { rosterLayout } from '../rosterLayouts';
 import { roleOfSlot } from './ovr';
 import { recordYear } from './career';
 import { hasNil, moneyPull, nextBudgets, nilDeals, nilStay, offerRates, payRates } from './nil';
-import { DEFAULT_RULES, growthRate, rulesOf, type OffseasonRules } from './rules';
+import { DEFAULT_RULES, baseGainOf, rulesOf, type OffseasonRules } from './rules';
+import { POT_SCALE, drawPotential, expectedGain, migratePotential, performanceGains, potMultiplier, topSlow } from './progression';
 import { areaOf, EVEN_TRAINING, trainingFactor, trainingOf, weightGain, type Training } from './training';
 import { fromScale, ovrOf, ratingScaleIsV8, roleOfPos, toScale, type Ratings } from './ratings';
 import { blackShare, firstOdds, lastOdds, MAX_FIRST, MAX_LAST, namePool, pickName, skinFor, type NamePool } from './appearance';
@@ -156,10 +157,9 @@ const active = (d: Dynasty) => d.players.filter((p) => p.status === 'active' && 
 const lastSeason = (d: Dynasty) => d.seasons[d.seasons.length - 1];
 
 /** Potential for a player who has none yet: more room the younger he is. */
-function givePotential(p: DPlayer, r: Rand): number {
-  const gap: Record<ClassYear, [number, number]> = { FR: [6, 18], SO: [4, 14], JR: [2, 9], SR: [0, 5], 'SR+': [0, 3] };
-  const [lo, hi] = gap[p.cls];
-  return clamp(Math.round(p.ovr + between(r, lo, hi)), p.ovr, 99);
+/** A season-one player's potential (40-99, 70 average; progression.ts). */
+function givePotential(r: Rand): number {
+  return drawPotential(r);
 }
 
 /** A school's prestige stars now: the offseason's new stars once it has started, else the season's. */
@@ -199,7 +199,7 @@ function basePace(R: OffseasonRules, a: string): number {
 /** The most a rating can move in one offseason (rating points), with the team's training focus. */
 export function capOf(R: OffseasonRules, a: string, t: Training = EVEN_TRAINING): number {
   const area = areaOf(a);
-  const base = a === 'Speed' ? R.capSpeed : a === 'Quickness' || a === 'Range' ? R.capQuickRange : a === 'Awareness' ? R.capAwareness : R.capOther;
+  const base = a === 'Speed' ? R.capSpeed : a === 'Quickness' ? R.capQuickness : a === 'Range' ? R.capQuickRange : a === 'Awareness' ? R.capAwareness : R.capOther;
   return base * (area ? trainingFactor(R, t[area]) : 1);
 }
 
@@ -279,9 +279,9 @@ export function startOffseason(d: Dynasty, opt: { seed?: number; force?: boolean
   if (hasNil(d)) st.nil = nextBudgets(d, st.prestige, st.seed);
   const r = stepRand(st, 1);
   const inGame = new Set(lastSeason(d).slots.flat().filter((x): x is number => x !== null));
-  const players = d.players.map((p0) => {
+  const players = migratePotential(d.players).map((p0) => {
     if (p0.status !== 'active' || p0.team === null) return p0;
-    let p = p0.pot === undefined ? { ...p0, pot: givePotential(p0, r) } : p0;
+    let p = p0.pot === undefined ? { ...p0, pot: givePotential(r), potScale: POT_SCALE } : p0;
     const team = p.team!;
     const leave = (kind: 'graduated' | 'pro'): DPlayer => {
       st.events.push({ kind, player: p.id, team, ovr: p.ovr });
@@ -613,7 +613,6 @@ export const POOL_STARS = [0.08, 0.27, 0.53, 0.11, 0.011]; // 1★ … 5★
 /** Potential range by stars (walk-ons 0). */
 // With the real star mix (2026-11-22) fewer recruits are blue chips, so each star level has a little more room to grow:
 // the league's supply of potential (and of 90+ ceilings) stays about where the earlier mix had it.
-const STAR_POT: Record<number, [number, number]> = { 5: [90, 99], 4: [84, 96], 3: [76, 90], 2: [68, 83], 1: [58, 72], 0: [55, 70] };
 /**
  * A diamond in the rough (user, 2026-11-12: "a few rare ones would be cool"): a walk-on with the potential
  * of a top recruit. He starts as weak as any walk-on and grows fast (development is a share of his room).
@@ -672,7 +671,7 @@ export function makeRecruit(d: Dynasty, tpl: RecruitTemplates, r: Rand, id: numb
       : clamp(Math.round((v - drop + 3 * gauss(r)) * 10) / 10, 0, 100);
   }
   const ovr = ovrOf({ pos, ratings });
-  const [plo, phi] = stars === 0 && r() < R.diamondChance ? [R.diamondPotMin, R.diamondPotMax] : STAR_POT[stars];
+  const pot = stars === 0 && r() < R.diamondChance ? Math.round(between(r, R.diamondPotMin, R.diamondPotMax)) : drawPotential(r, stars);
   const town = pick(r, tpl.towns);
   // White or Black by the position's share; names that fit, never a real player's full name.
   const black = r() < blackShare(pos);
@@ -686,7 +685,7 @@ export function makeRecruit(d: Dynasty, tpl: RecruitTemplates, r: Rand, id: numb
     id, first, last, pos, team, cls: 'FR', jersey: NO_NUMBER,
     heightIn: clamp(Math.round(t.heightIn + gauss(r)), 64, 82), weight: w0, weight0: w0,
     hometown: town.hometown, state: town.state, ovr, ratings, skin: skinFor(black, r), status: 'active', lookV: 2,
-    pot: clamp(Math.round(between(r, plo, phi)), ovr + 3, 99), recruit: { stars, year }, ...(own && t.arch ? { arch: t.arch } : {}),
+    pot, potScale: POT_SCALE, recruit: { stars, year }, ...(own && t.arch ? { arch: t.arch } : {}),
   };
 }
 
@@ -776,10 +775,9 @@ export function keepValue(p: DPlayer, R: OffseasonRules = DEFAULT_RULES): number
   const i = CLASSES.indexOf(p.cls);
   const left = 3 - i; // seasons after this one: FR 3, SO 2, JR 1, SR 0, SR+ -1
   if (left <= 0) return p.ovr - 100;
-  const pot = Math.max(p.pot ?? p.ovr, p.ovr);
-  const n1 = p.ovr + (pot - p.ovr) * growthRate(R, p.cls);
+  const n1 = p.ovr + expectedGain(R, p);
   if (left === 1) return n1;
-  const n2 = n1 + (pot - n1) * growthRate(R, CLASSES[i + 1]);
+  const n2 = n1 + expectedGain(R, { cls: CLASSES[i + 1], ovr: n1, pot: p.pot });
   return (n1 + n2) / 2;
 }
 
@@ -849,20 +847,47 @@ export function trainPlayers(d: Dynasty, players: DPlayer[], st: OffseasonState)
   const R = rulesOf(d);
   const r = stepRand(st, 6);
   const growth: OffseasonState['growth'] = [];
-  const out = players.slice();
+  const out = migratePotential(players);
+  // Last season's stats, ranked across the league at his position (progression.ts).
+  const perf = performanceGains(d, R);
   for (const t of st.train ?? []) {
     const p = out[t.player - 1];
     if (!p || p.id !== t.player || p.status !== 'active' || p.team === null) continue;
-    const room = (p.pot ?? p.ovr) - p.ovr;
-    const gain0 = room * growthRate(R, t.leaving) * between(r, R.growthMin, R.growthMax) + (t.starter ? R.starterBonus : 0) + gauss(r);
-    // His head coach speeds it up or slows it down a little (coachEffects.ts; growth only).
-    const gain = gain0 > 0 ? gain0 * (1 + developmentBoost(headCoach(d, p.team), p.pos)) : gain0;
-    let q = develop(p, gain, r, R, trainingOf(d, R, p.team));
-    if (q.ovr > (q.pot ?? 99)) q = { ...q, pot: q.ovr };
+    // An average player's gain for his class, the year's luck and playing time; × his head coach (coachEffects.ts),
+    // his potential (40-99, 70 average) and the slowdown near the top (user, 2026-11-30).
+    const gain0 = baseGainOf(R, t.leaving) * between(r, R.growthMin, R.growthMax) + (t.starter ? R.starterBonus : 0) + gauss(r);
+    const gain = gain0 > 0 ? gain0 * (1 + developmentBoost(headCoach(d, p.team), p.pos)) * potMultiplier(R, p.pot) * topSlow(R, p.ovr) : gain0;
+    const tr = trainingOf(d, R, p.team);
+    let q = develop(p, gain, r, R, tr);
+    const pts = perf.get(p.id);
+    if (pts) q = perfBonus(p, q, pts, potMultiplier(R, p.pot), R, tr);
+    q = { ...q, trained: (p.trained ?? 0) + 1 };
     growth.push({ player: q.id, from: p.ovr, to: q.ovr });
     out[t.player - 1] = q;
   }
   return { players: out, growth };
+}
+
+/** His performance points (rating → points, × mult) on his ratings: shown points on a v8 dynasty, never past what
+    the rating's yearly cap allows over the offseason (p before, q after the year's growth), at most 99. */
+function perfBonus(p: DPlayer, q: DPlayer, pts: Record<string, number>, mult: number, R: OffseasonRules, t: Training): DPlayer {
+  const role = roleOfPos(p.pos);
+  const v8 = ratingScaleIsV8();
+  const ratings: Ratings = { ...q.ratings };
+  let moved = false;
+  for (const [a, x] of Object.entries(pts)) {
+    const k = a as keyof Ratings;
+    if (q.ratings[k] === undefined || !(x > 0)) continue;
+    const was = v8 ? toScale(p.ratings[k] ?? 0, a as Attr, role) : p.ratings[k] ?? 0;
+    const now = v8 ? toScale(q.ratings[k] ?? 0, a as Attr, role) : q.ratings[k] ?? 0;
+    const to = Math.min(now + x * mult, was + capOf(R, a, t), v8 ? 99 : 100);
+    if (to <= now) continue;
+    ratings[k] = v8 ? fromScale(to, a as Attr, role) : Math.round(to * 10) / 10;
+    moved = true;
+  }
+  if (!moved) return q;
+  const out = { ...q, ratings };
+  return { ...out, ovr: ovrOf(out) };
 }
 
 export function applyCuts(d: Dynasty, userCuts: Record<number, number[]> = {}, tpl?: RecruitTemplates): Dynasty {

@@ -8,7 +8,9 @@ import { createDynasty, rng, toBase64, type Dynasty, type DSeason } from '../src
 import { CFB27_LATEST } from '../src/core/cfb27Latest';
 import { readRealSchedule } from '../src/core/dynasty/schedule';
 import { readRating } from '../src/core/teamRatings';
-import { editionOf } from '../src/core/dynasty/edition';
+import { editionOf, editionOfRom } from '../src/core/dynasty/edition';
+import { createDynasty1994 } from '../src/core/dynasty/create1994';
+import { ROSTERS_1994 } from '../src/core/dynasty/rosters1994';
 import * as Off from '../src/core/dynasty/offseason';
 import * as Rec from '../src/core/dynasty/recruiting';
 
@@ -17,8 +19,10 @@ export async function loadRom(path: string): Promise<Uint8Array> {
 }
 
 export function newDynasty(rom: Uint8Array, seed: number): Dynasty {
+  const opt = { name: 'Study', seed, id: `study${seed}`, created: '2026-01-01T00:00:00.000Z' };
+  if (editionOfRom(rom)?.id !== '2026') return createDynasty1994(rom, readFileSync(new URL(`../public/${ROSTERS_1994.file}`, import.meta.url), 'utf8'), opt);
   const csv = readFileSync(new URL(`../public/${CFB27_LATEST.file}`, import.meta.url), 'utf8');
-  return createDynasty(rom, csv, { name: 'Study', seed, id: `study${seed}`, created: '2026-01-01T00:00:00.000Z' });
+  return createDynasty(rom, csv, opt);
 }
 
 const last = (d: Dynasty) => d.seasons[d.seasons.length - 1];
@@ -94,7 +98,83 @@ export function fakeSeasonSave(d: Dynasty, rom: Uint8Array, seed: number, spread
   for (let t = 0; t < n; t++) { sb[0x50 + 2 * t] = power[t] >> 8; sb[0x51 + 2 * t] = power[t] & 255; sb[0x164 + t] = order.indexOf(t) + 1 <= 25 ? order.indexOf(t) + 1 : 0; }
   sb.fill(0xff, 0x34, 0x34 + 24);
   file.set(sb, SB);
+  writeFakeStats(d, file, ST, LEN, games, r);
   return file;
+}
+
+/**
+ * Season stat lines for every Active Roster slot (user, 2026-11-29: calibrated to a real season, not made up).
+ * statcal-2026.json comes from a real 2026 emulator season (138 teams, 13 weeks, 10.1 games a team): for each stat
+ * slot and stat, the per-game number as a linear function of the slot player's ratings and his team's OFF (offense,
+ * kicking) or DEF (defense, punting), the spread left over, and the league's per-game quantiles. Each team's slot
+ * gets fit + spread × a normal draw; the league's slots are then ranked and given the real season's per-game value
+ * at that rank (so the league's spread is the real one, and who leads follows ratings and team as in the real
+ * season), times the team's games (a long is not per game).
+ */
+type Cal = { games: number; q: number[]; m: Record<string, { f: string[]; s: Record<string, [number, number[], number, number[]]> }> };
+let CAL: Cal | null = null;
+function writeFakeStats(d: Dynasty, file: Uint8Array, ST: number, LEN: number, games: { v: number; h: number }[], r: () => number) {
+  CAL ??= JSON.parse(readFileSync(new URL('./statcal-2026.json', import.meta.url), 'utf8')) as Cal;
+  const cal = CAL;
+  const s = last(d);
+  const n = d.teams.length;
+  const gp = new Array(n).fill(0);
+  for (const g of games) { gp[g.v]++; gp[g.h]++; }
+  const normal = () => { let u = 0; while (u === 0) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+  // The real value at a league percentile (straight lines between the quantiles).
+  const atPct = (qs: number[], x: number) => {
+    const Q = cal.q;
+    let i = 1;
+    while (i < Q.length - 1 && Q[i] < x) i++;
+    const f = (x - Q[i - 1]) / (Q[i] - Q[i - 1] || 1);
+    return qs[i - 1] + (qs[i] - qs[i - 1]) * Math.max(0, Math.min(1, f));
+  };
+  const val: Record<string, number[]> = {};
+  for (const [model, m] of Object.entries(cal.m)) {
+    const slot = Number(model.replace(/\D+/, ''));
+    const team = model.startsWith('def') || model.startsWith('punt') ? 'def' : 'off';
+    for (const [key, [b0, b, sd, qs]] of Object.entries(m.s)) {
+      const score = d.teams.map((_, t) => {
+        if (!gp[t]) return -Infinity;
+        const id = s.slots[t]?.[slot];
+        const p = id ? d.players[id - 1] : null;
+        const x = m.f.map((f) => (f === 'team' ? s.teamOvr?.[t]?.[team] ?? 75 : (p?.ratings as Record<string, number> | undefined)?.[f] ?? 0));
+        return b0 + x.reduce((a, v, i) => a + v * b[i], 0) + sd * normal();
+      });
+      const order = score.map((_, t) => t).filter((t) => gp[t]).sort((x, y) => score[x] - score[y]);
+      const out = new Array(n).fill(0);
+      order.forEach((t, k) => {
+        const v = atPct(qs, order.length > 1 ? k / (order.length - 1) : 0.5);
+        out[t] = Math.round(key === 'long' ? v : v * gp[t]);
+      });
+      val[`${model}.${key}`] = out;
+    }
+  }
+  const get = (k: string, t: number) => Math.max(0, val[k]?.[t] ?? 0);
+  for (let t = 0; t < n; t++) {
+    if (!gp[t]) continue;
+    const rec = file.subarray(ST + LEN * t, ST + LEN * t + LEN);
+    const w16 = (o: number, v: number) => { v = Math.max(-32768, Math.min(32767, Math.round(v))); rec[o] = (v >> 8) & 255; rec[o + 1] = v & 255; };
+    const b8 = (o: number, v: number, max = 255) => { rec[o] = Math.max(0, Math.min(max, Math.round(v))); };
+    const att = get('pass0.att', t), comp = Math.min(att, get('pass0.comp', t));
+    w16(0, att); w16(2, comp); w16(4, att ? val['pass0.yds'][t] : 0); b8(6, get('pass0.int', t)); b8(7, get('pass0.td', t));
+    [0, 1, 2, 3].forEach((slot, k) => {
+      const o = 8 + 8 * k, a = get(`rush${slot}.att`, t), y = a ? val[`rush${slot}.yds`][t] : 0;
+      w16(o, a); w16(o + 2, y); b8(o + 4, a ? Math.min(99, Math.max(0, y / a * 3 + 5)) : 0, 127); b8(o + 5, 0); b8(o + 6, get(`rush${slot}.fum`, t)); b8(o + 7, get(`rush${slot}.td`, t));
+    });
+    [1, 2, 3, 9, 10, 11, 12, 13, 14].forEach((slot, k) => {
+      const o = 40 + 8 * k, c = get(`rec${slot}.rec`, t), y = c ? val[`rec${slot}.yds`][t] : 0;
+      w16(o, c); w16(o + 2, y); b8(o + 4, c ? Math.min(99, Math.max(0, y / c * 2.5)) : 0, 127); b8(o + 5, get(`rec${slot}.drops`, t)); b8(o + 6, 0); b8(o + 7, get(`rec${slot}.td`, t));
+    });
+    const fga = get('kick15.fga', t), xpa = get('kick15.xpa', t);
+    b8(112, fga); b8(113, Math.min(fga, get('kick15.fgm', t))); b8(114, fga ? get('kick15.long', t) : 0, 63); b8(115, 0); b8(116, xpa); b8(117, Math.min(xpa, get('kick15.xpm', t)));
+    const punts = get('punt31.punts', t);
+    w16(118, punts); w16(120, punts ? get('punt31.yds', t) : 0); b8(122, punts ? get('punt31.long', t) : 0, 80); b8(123, Math.min(punts, get('punt31.in10', t)));
+    for (let k = 0; k < 15; k++) {
+      const o = 124 + 3 * k, tk = Math.min(1023, get(`def${16 + k}.tkl`, t));
+      rec[o] = tk & 255; rec[o + 1] = ((tk >> 8) << 6) | Math.min(63, get(`def${16 + k}.sacks`, t)); rec[o + 2] = Math.min(255, get(`def${16 + k}.int`, t));
+    }
+  }
 }
 
 /** Puts a made-up season's save into the dynasty, as an import would. */
