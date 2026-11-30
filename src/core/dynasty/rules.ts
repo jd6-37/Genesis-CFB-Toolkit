@@ -17,8 +17,19 @@ export interface OffseasonRules {
   /** Juniors go pro with chance (OVR − base) / scale, at most max. */
   proJuniorBase: number; proJuniorScale: number; proJuniorMax: number;
   // Development
-  /** Share of the room to his potential a player closes in an offseason, by the class he's leaving. */
-  growthFR: number; growthSO: number; growthJR: number; growthSR: number; growthSRPlus: number;
+  /** A year's OVR gain for an average player (potential 70) by the class he's leaving (user, 2026-11-30: potential is
+      a growth multiplier, not a cap; careers about +6 / +14 / +20-25 for low / average / high). */
+  baseFR: number; baseSO: number; baseJR: number; baseSR: number; baseSRPlus: number;
+  /** How much potential moves growth: × (1 + this × (potential − 70) / 29), so 0.75 makes 99 1.75× and 40 about 0.22×. */
+  potEffect: number;
+  /** Gains shrink above this OVR, to nothing this many points higher (straight line). */
+  slowFrom: number; slowSpan: number;
+  /** Most × growth below slowFrom (the same line, going up). */
+  catchUp: number;
+  /** Performance (user, 2026-11-29/30): per stat, points by his place among his position group across the league
+      (usageMax at the top down to 0 at the bottom) plus the top 10% / 5% / 1% / 0.5% points; spread over the
+      ratings the stat raises (progression.ts CAT_RATINGS) and × the potential multiplier, within the yearly caps. */
+  usageMax: number; perf10: number; perf5: number; perf1: number; perf05: number;
   /** Random spread of a year's growth (× from min to max). */
   growthMin: number; growthMax: number;
   /** Extra OVR for players on last season's Active Roster. */
@@ -32,7 +43,7 @@ export interface OffseasonRules {
   /** How much the Strength program moves the weight gain (0.5: half at 0 points, 1.5× at the most). */
   weightTrainingEffect: number;
   /** The most a rating can move in one offseason, in rating points (Awareness; Speed; Quickness and Range; the others). */
-  capAwareness: number; capSpeed: number; capQuickRange: number; capOther: number;
+  capAwareness: number; capSpeed: number; capQuickness: number; capQuickRange: number; capOther: number;
   // Transfers
   transferStarter: number; transferDepth: number; transferBackup: number;
   /** Added when next season's (projected) depth chart has him out of a starting spot. */
@@ -114,7 +125,7 @@ export interface OffseasonRules {
 
 export const DEFAULT_RULES: OffseasonRules = {
   proSeniorBase: 80, proSeniorScale: 14, proSeniorMax: 0.85, srPlusReturn: 0.3, proJuniorBase: 84, proJuniorScale: 12, proJuniorMax: 0.7,
-  growthFR: 0.45, growthSO: 0.4, growthJR: 0.35, growthSR: 0.3, growthSRPlus: 0.25, growthMin: 0.5, growthMax: 1.5, starterBonus: 1, speedPace: 0.5, paceQuickness: 0.7, paceRange: 0.8, pacePower: 1, paceTechnique: 1.2, paceAwareness: 1.4, trainingMax: 40, trainingEffect: 0.2, weightGainPct: 0.02, weightTrainingEffect: 0.5, capAwareness: 18, capSpeed: 6, capQuickRange: 10, capOther: 14,
+  baseFR: 4.88, baseSO: 3.5, baseJR: 2.46, baseSR: 1.38, baseSRPlus: 0.69, potEffect: 0.75, slowFrom: 74, slowSpan: 31, catchUp: 1.4, usageMax: 0.5, perf10: 1.5, perf5: 3, perf1: 4, perf05: 5, growthMin: 0.5, growthMax: 1.5, starterBonus: 1, speedPace: 0.5, paceQuickness: 1, paceRange: 0.8, pacePower: 1, paceTechnique: 1.2, paceAwareness: 1.4, trainingMax: 40, trainingEffect: 0.2, weightGainPct: 0.02, weightTrainingEffect: 0.5, capAwareness: 18, capSpeed: 2, capQuickness: 6, capQuickRange: 10, capOther: 14,
   transferStarter: 0.01, transferDepth: 0.04, transferBackup: 0.065, transferBlocked: 0.05, transferSenior: 0.03, playingTimeCut: 0.8, playingTimeShare: 0.5, transfersPerTeam: 4, fcsPerTeam: 1, portalDown: 0.6, portalPrefer: 1.35, portalExtra: 0,
   weeks: 5, userPoints: 1000, cpuPoints: 1000, maxPerProspect: 60, boardSize: 35, scoutOvr: 10, scoutRatings: 20, offerExtra: 5, offerBoost: 1.2, noOffer: 0.6,
   commitThreshold: [40, 60, 100, 160, 230, 320], firstWeek: [1, 1, 2, 2, 3, 4], portalThreshold: 0.7, commitLead: 1.25, flipMargin: 1.5, flipChance: 0.5,
@@ -124,15 +135,23 @@ export const DEFAULT_RULES: OffseasonRules = {
   pitchConference: [0.5, 0.6, 0.8, 1.0, 1.3, 1.5],
   portalPlayingTime: 0.5, contenderLastSeason: 0.5,
   pitchInterests: 2, pitchStrongAt: 0.65, pitchWeakBelow: 0.4, pitchGood: 1.6, pitchOk: 1.15, pitchBad: 0.6, pitchMinorGood: 1.2, pitchMinorOk: 1.05, pitchMinorBad: 0.9, pitchNotInterested: 0.9,
-  freshmanGapMin: 7, freshmanGapMax: 13, diamondChance: 0.03, diamondPotMin: 84, diamondPotMax: 96,
+  freshmanGapMin: 7, freshmanGapMax: 13, diamondChance: 0.03, diamondPotMin: 85, diamondPotMax: 99,
   minQB: 2, minRB: 4, minWR: 5, minTE: 3, minOL: 7, minDL: 5, minLB: 5, minCB: 5, minS: 4, minKP: 2,
   tier6: 10, tier5: 20, tier4: 35, tier3: 70, tier2: 100,
 };
 
-/** The rules a dynasty plays by: the defaults with its changes. */
-export function rulesOf(d: Pick<Dynasty, 'rules'> | undefined): OffseasonRules {
+/** Each edition's own defaults (2026-11-30: the 1994 Season Edition's league grew a little slower on the same
+    numbers; 4% more base growth gives it the same talent level as before over 20 seasons). */
+const EDITION_RULES: Record<string, Partial<OffseasonRules>> = {
+  '1994': { baseFR: 5.1, baseSO: 3.66, baseJR: 2.57, baseSR: 1.44, baseSRPlus: 0.72 },
+};
+/** The defaults for a dynasty's edition. */
+export const defaultRules = (d?: { edition?: string }): OffseasonRules => ({ ...DEFAULT_RULES, ...(EDITION_RULES[d?.edition ?? '2026'] ?? {}) });
+
+/** The rules a dynasty plays by: its edition's defaults with its changes. */
+export function rulesOf(d: (Pick<Dynasty, 'rules'> & { edition?: string }) | undefined): OffseasonRules {
   const own = (d?.rules ?? {}) as Partial<OffseasonRules> & { inStateBoost?: number; pipelineBoost?: number };
-  const R = { ...DEFAULT_RULES, ...own };
+  const R = { ...defaultRules(d), ...own };
   // Dynasties saved before 2026-11-13 had "points count ×" for in-state and pipeline prospects; the
   // same strength as a cost (1.25 → 80%).
   if (own.inStateCost === undefined && own.inStateBoost) R.inStateCost = Math.min(1, 1 / own.inStateBoost);
@@ -140,9 +159,9 @@ export function rulesOf(d: Pick<Dynasty, 'rules'> | undefined): OffseasonRules {
   return R;
 }
 
-/** The growth rate for the class a player is leaving. */
-export const growthRate = (R: OffseasonRules, cls: string) =>
-  ({ FR: R.growthFR, SO: R.growthSO, JR: R.growthJR, SR: R.growthSR, 'SR+': R.growthSRPlus } as Record<string, number>)[cls] ?? 0;
+/** An average player's OVR gain for the class he is leaving. */
+export const baseGainOf = (R: OffseasonRules, cls: string) =>
+  ({ FR: R.baseFR, SO: R.baseSO, JR: R.baseJR, SR: R.baseSR, 'SR+': R.baseSRPlus } as Record<string, number>)[cls] ?? 0;
 
 // ---- the settings page: what each number is
 
@@ -159,7 +178,9 @@ export interface RuleField {
   /** Only used with the transfer portal (hidden in the 1994 edition). */
   portal?: boolean;
 }
-export interface RuleSection { title: string; intro: string; fields: RuleField[]; portal?: boolean }
+export interface RuleSection { title: string; intro: string; fields: RuleField[]; portal?: boolean;
+  /** A note about long-term effects, shown in a box under the intro. */
+  warn?: string }
 
 const STARS = ['Walk-on', '1★', '2★', '3★', '4★', '5★'];
 
@@ -179,13 +200,24 @@ export const RULE_SECTIONS: RuleSection[] = [
   },
   {
     title: 'Development',
-    intro: 'Each offseason a player closes a share of the gap to his hidden potential.',
+    intro: 'Each offseason a player grows by his class, his hidden potential (40-99, 70 average) and how he played.',
+    // User, 2026-11-30: "Make a note to the user about how changes could/will affect long term balance."
+    warn: 'These numbers were tuned together over 20 simulated seasons so that league talent stays where it starts: about 77 OVR on average, with the same numbers of 85+ and 90+ players. A change adds up every year. More growth (a bigger OVR gained, a stronger effect of potential or bigger performance points) means a better league after 5 to 10 seasons, with many more 90+ players; less growth means a weaker one. Change a little at a time, and use Reset every rule to go back. To shape your own team without touching these, use your Training focus and your coaches: a head coach who is good at developing players grows them faster.',
     fields: [
-      { key: 'growthFR', label: 'Share of the gap closed after FR', help: 'By the class he is leaving.', kind: 'pct', min: 0, max: 1 },
-      { key: 'growthSO', label: 'After SO', help: '', kind: 'pct', min: 0, max: 1 },
-      { key: 'growthJR', label: 'After JR', help: '', kind: 'pct', min: 0, max: 1 },
-      { key: 'growthSR', label: 'After SR', help: '', kind: 'pct', min: 0, max: 1 },
-      { key: 'growthSRPlus', label: 'After SR+', help: '', kind: 'pct', min: 0, max: 1 },
+      { key: 'baseFR', label: 'OVR gained after FR (average potential)', help: 'By the class he is leaving, before his potential, playing time, coach and how he played.', kind: 'num', min: 0, max: 20 },
+      { key: 'baseSO', label: 'After SO', help: '', kind: 'num', min: 0, max: 20 },
+      { key: 'baseJR', label: 'After JR', help: '', kind: 'num', min: 0, max: 20 },
+      { key: 'baseSR', label: 'After SR', help: '', kind: 'num', min: 0, max: 20 },
+      { key: 'baseSRPlus', label: 'After SR+', help: '', kind: 'num', min: 0, max: 20 },
+      { key: 'potEffect', label: 'Effect of potential', help: 'Growth × (1 + this × (potential − 70) / 29): at 0.75 a 99 grows 1.75× as fast and a 40 about a quarter as fast.', kind: 'num', min: 0, max: 1 },
+      { key: 'slowFrom', label: 'Growth slows down from this OVR', help: 'Less and less above it, none this many points higher (next number).', kind: 'int', min: 50, max: 99 },
+      { key: 'slowSpan', label: 'Growth stops this many OVR higher', help: '', kind: 'int', min: 1, max: 49 },
+      { key: 'catchUp', label: 'Most × growth for low OVRs', help: 'The same line goes up below the OVR where growth slows: players far below it grow up to this much faster, so the league doesn\'t spread out.', kind: 'num', min: 1, max: 3 },
+      { key: 'usageMax', label: 'Playing: rating points for the best at a stat', help: 'Each stat a player puts up last season (passing, rushing, receiving, run blocking by his team\'s yards per carry, tackles, sacks, interceptions, kicking, punting) ranks him against his position across the league; he gets up to this many points by his place, down to none at the bottom. The points go to the ratings the stat trains (rushing: Power, Quickness, a little Hands and Speed; receiving: Hands, Awareness, a little Quickness and Speed; passing: Awareness, Range; tackles: Tackling, Awareness; sacks: Power, Quickness, a little Speed; interceptions: Hands, Awareness; blocking: Power, Awareness; kicking: kick distance, Accuracy), × his potential, within each rating\'s yearly cap.', kind: 'num', min: 0, max: 10 },
+      { key: 'perf10', label: 'Top 10% at a stat: extra points', help: 'On top of the points above.', kind: 'num', min: 0, max: 10 },
+      { key: 'perf5', label: 'Top 5%', help: '', kind: 'num', min: 0, max: 10 },
+      { key: 'perf1', label: 'Top 1%', help: '', kind: 'num', min: 0, max: 10 },
+      { key: 'perf05', label: 'Top 0.5%', help: '', kind: 'num', min: 0, max: 10 },
       { key: 'growthMin', label: 'Worst year (× the usual growth)', help: 'Each year is random between this and the next number.', kind: 'num', min: 0, max: 3 },
       { key: 'growthMax', label: 'Best year (× the usual growth)', help: '', kind: 'num', min: 0, max: 3 },
       { key: 'starterBonus', label: 'Extra OVR for Active Roster players', help: 'Playing time helps development.', kind: 'num', min: 0, max: 10 },
@@ -197,7 +229,8 @@ export const RULE_SECTIONS: RuleSection[] = [
       { key: 'speedPace', label: 'Speed grows at', help: 'Speed is hard to add.', kind: 'num', min: 0, max: 3 },
       { key: 'capAwareness', label: 'Most Awareness gained in a year', help: 'Rating points (a step of the game\'s 15 is about 7). Growth past a cap goes to his other ratings; what none can take is lost. Training focus moves the caps like the paces.', kind: 'num', min: 0, max: 100 },
       { key: 'capSpeed', label: 'Most Speed gained in a year', help: '', kind: 'num', min: 0, max: 100 },
-      { key: 'capQuickRange', label: 'Most Quickness or Range gained in a year', help: 'Quickness is kick distance for kickers and punters.', kind: 'num', min: 0, max: 100 },
+      { key: 'capQuickness', label: 'Most Quickness gained in a year', help: 'Kick distance for kickers and punters.', kind: 'num', min: 0, max: 100 },
+      { key: 'capQuickRange', label: 'Most Range gained in a year', help: '', kind: 'num', min: 0, max: 100 },
       { key: 'capOther', label: 'Most Power, Hands, Blocking, Tackling or Accuracy gained in a year', help: '', kind: 'num', min: 0, max: 100 },
       { key: 'trainingMax', label: 'Training focus: most points in one area', help: 'Your teams split 100 points over Strength program (Power, Range, and how much weight players put on), Speed development (Speed, Quickness), Technique (Hands, Blocking, Tackling, Accuracy) and Game knowledge (Awareness); 25 each is the paces above. Computer teams use 25 each.', kind: 'int', min: 25, max: 100 },
       { key: 'trainingEffect', label: 'Training focus: effect at the most points', help: 'At the most points an area grows this much faster; at 0 points this much slower. The year\'s total OVR gain doesn\'t change.', kind: 'pct', min: 0, max: 1 },
@@ -337,10 +370,11 @@ export function ruleProblems(changes: Partial<OffseasonRules>): string[] {
 }
 
 /** Only the rules that differ from the defaults (what a dynasty stores). */
-export function changedRules(R: Partial<OffseasonRules>): Partial<OffseasonRules> {
+export function changedRules(R: Partial<OffseasonRules>, d?: { edition?: string }): Partial<OffseasonRules> {
   const out: Partial<OffseasonRules> = {};
+  const def = defaultRules(d);
   for (const [k, v] of Object.entries(R) as [keyof OffseasonRules, unknown][]) {
-    if (JSON.stringify(v) !== JSON.stringify(DEFAULT_RULES[k])) (out as Record<string, unknown>)[k] = v;
+    if (JSON.stringify(v) !== JSON.stringify(def[k])) (out as Record<string, unknown>)[k] = v;
   }
   return out;
 }
@@ -349,8 +383,8 @@ export function changedRules(R: Partial<OffseasonRules>): Partial<OffseasonRules
 
 export const RULES_FILE = { app: 'genesis-cfb-toolkit', tool: 'dynasty-rules', version: 1 } as const;
 
-export function rulesFileText(d: Pick<Dynasty, 'rules' | 'name'>): string {
-  return JSON.stringify({ ...RULES_FILE, from: d.name, rules: changedRules(d.rules ?? {}) }, null, 2);
+export function rulesFileText(d: Pick<Dynasty, 'rules' | 'name' | 'edition'>): string {
+  return JSON.stringify({ ...RULES_FILE, from: d.name, rules: changedRules(d.rules ?? {}, d) }, null, 2);
 }
 
 export function readRulesFile(text: string): Partial<OffseasonRules> {
@@ -368,6 +402,6 @@ export function readRulesFile(text: string): Partial<OffseasonRules> {
 export function setRules(d: Dynasty, rules: Partial<OffseasonRules>): Dynasty {
   const bad = ruleProblems(rules);
   if (bad.length) throw new Error(bad.join(' '));
-  const changed = changedRules(rules);
+  const changed = changedRules(rules, d);
   return { ...d, rules: Object.keys(changed).length ? changed : undefined };
 }

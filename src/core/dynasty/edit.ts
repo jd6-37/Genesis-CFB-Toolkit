@@ -5,6 +5,7 @@
 // imported (the game's stats belong to the slots). In the preseason the season's lineups and ratings
 // follow at once (download the ROM again); in the offseason the depth charts come at its end.
 
+import { POT_SCALE } from './progression';
 import { editionOf } from './edition';
 import { shiftTeamOvrs1994 } from './teamOvr94';
 import { parseCsv, toCsv } from '../rosterSheet';
@@ -58,7 +59,7 @@ export function editProblems(d: Dynasty, p: DPlayer | null, e: PlayerEdit): stri
     if (!Number.isFinite(v)) out.push(`${name}: ${a} must be a number.`);
     else if (a === 'Weight' ? v < 140 || v > 380 : v < 0 || v > 100) out.push(`${name}: ${a} must be ${a === 'Weight' ? '140-380 lb' : '0-100'}.`);
   }
-  if (e.pot !== undefined && !(e.pot >= 0 && e.pot <= 99)) out.push(`${name}: potential must be 0-99.`);
+  if (e.pot !== undefined && !(e.pot >= 40 && e.pot <= 99)) out.push(`${name}: potential must be 40-99.`);
   return out;
 }
 
@@ -83,7 +84,7 @@ export function applyEdits(d: Dynasty, edits: Map<number, PlayerEdit>, adds: DPl
     if (!e || !changed(p, e)) return p;
     if (p.team !== null) touched.add(p.team);
     const { team, ratings, ...rest } = e;
-    let q: DPlayer = { ...p, ...rest, ratings: { ...p.ratings, ...ratings } };
+    let q: DPlayer = { ...p, ...rest, ...(rest.pot !== undefined ? { potScale: POT_SCALE } : {}), ratings: { ...p.ratings, ...ratings } };
     if (team !== undefined && team !== p.team) {
       if (p.team !== null) moved.add(p.team);
       if (team === null) q = { ...q, team: null, status: 'cut', leftYear: year };
@@ -233,7 +234,7 @@ export function readPlayersCsv(d: Dynasty, text: string): CsvImport {
       if (e.team === undefined || e.team === null || !e.pos) { out.problems.push(`Row ${k + 2}: a new player needs a Team and a Position.`); return; }
       const np: DPlayer = {
         id: 0, first: e.first ?? '', last: e.last ?? '', pos: e.pos, team: e.team, cls: e.cls ?? 'FR', jersey: e.jersey ?? NO_NUMBER, heightIn: e.heightIn ?? 72, weight: e.weight ?? 200,
-        hometown: e.hometown ?? '', state: e.state ?? '', ovr: 0, ratings: { Weight: 140 + 16 * 4, ...e.ratings }, skin: 0, status: 'active', pot: e.pot, lookV: 2,
+        hometown: e.hometown ?? '', state: e.state ?? '', ovr: 0, ratings: { Weight: 140 + 16 * 4, ...e.ratings }, skin: 0, status: 'active', pot: e.pot, ...(e.pot !== undefined ? { potScale: POT_SCALE } : {}), lookV: 2,
       };
       np.skin = newSkin(np);
       out.adds.push(np);

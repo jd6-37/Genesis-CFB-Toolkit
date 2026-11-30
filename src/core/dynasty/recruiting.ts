@@ -17,10 +17,11 @@
 // reaches the threshold for his stars, leads the second by 25% and has offered with a spot open; the
 // best prospects don't decide before week 3 (4★) or 4 (5★).
 
-import { rng, type DPlayer, type Dynasty, type OffseasonEvent } from './model';
+import { CLASSES, rng, type DPlayer, type Dynasty, type OffseasonEvent } from './model';
 import { rulesOf, type OffseasonRules } from './rules';
+import { expectedGain } from './progression';
 import { conferencePitch } from './confPrestige';
-import { ARCHETYPES, ARCH_GROUP, estOvrOf, shiftOvr, surpriseOf } from './scouting';
+import { ARCHETYPES, ARCH_GROUP, attrsOfPos, drawSurprise, estimatedOvr, estOvrOf, listedStars, type Surprise } from './scouting';
 import { FCS_STARS, fcsSeasons, fcsSchools, pickFcs } from './fcs';
 import { hasNil, type Market, marketValue, money, offerRates, moneyFactor, nilPitch, payRates, payroll, prospectValue, NIL } from './nil';
 import { academicsOf } from './academics';
@@ -57,6 +58,8 @@ export interface Prospect {
   interest: Record<number, number>;
   offers: number[];
   committed: number | null;
+  /** A gem or bust (scouting.ts): how far his estimates are off, set when the pool was made (older pools: drawn from his ID). */
+  surprise?: Surprise;
 }
 
 export interface TeamPlan {
@@ -180,7 +183,7 @@ export function startRecruiting(d: Dynasty, tpl: RecruitTemplates, portal: DPlay
   // Positions and stars first, then each position's archetypes: every archetype at least ARCH_MIN of the position's
   // prospects, spread over the star levels (user, 2026-11-29: "a minimum amount of each in each recruiting class
   // pool, and not all the same star rating"); the rest as their models are. Then the gems and busts (scouting.ts):
-  // modeled at their stars, a gem's true ratings shifted up, a bust's down, so his estimates look like his stars.
+  // their true ratings as made, only the estimates off; his listed stars follow the estimates.
   const slots: { pos: string; stars: number; want?: string }[] = [];
   for (let k = 0; k < size; k++) {
     let x = r() * totalNeed, pos = POSITIONS[0];
@@ -195,14 +198,15 @@ export function startRecruiting(d: Dynasty, tpl: RecruitTemplates, portal: DPlay
     for (let j = 0; j < archs.length; j++) for (let n = 0; n < per; n++) { const s = mine[j + n * archs.length]; if (s) s.want = archs[j]; }
   }
   for (const sl of slots) {
-    let player = makeRecruit(d, tpl, r, tempId, -1, sl.pos, sl.stars, year, sl.want);
-    const sp = surpriseOf({ id: tempId });
-    if (sp.kind) {
-      const before = player.ovr;
-      player = shiftOvr(player, sp.kind === 'gem' ? sp.ovr : -sp.ovr);
-      player = { ...player, pot: clamp((player.pot ?? player.ovr) + (player.ovr - before), player.ovr + 3, 99) };
+    const player = makeRecruit(d, tpl, r, tempId, -1, sl.pos, sl.stars, year, sl.want);
+    let surprise = drawSurprise(tempId, sl.stars);
+    // A gem or bust only if his estimates can be that far off (a kicker at the bottom of every rating can't look worse).
+    if (surprise.kind) {
+      const d0 = player.ovr - estimatedOvr({ id: tempId, stars: sl.stars, surprise, player }, attrsOfPos(sl.pos));
+      if (surprise.kind === 'gem' ? d0 < 2 : d0 > -2) surprise = { kind: null, ovr: 0 };
     }
-    prospects.push({ id: tempId--, player: { ...player, team: null }, stars: sl.stars, from: null, wants: wants(R, r, rc, sl.stars, undefined, rn), interest: {}, offers: [], committed: null });
+    const stars = listedStars(sl.stars, surprise);
+    prospects.push({ id: tempId--, player: { ...player, team: null }, stars, surprise, from: null, wants: wants(R, r, rc, stars, undefined, rn), interest: {}, offers: [], committed: null });
   }
   const rf = seeded(seed, 25);
   const fcsList = fcsSchools(d.teams.map((t) => t.school));
@@ -217,7 +221,7 @@ export function startRecruiting(d: Dynasty, tpl: RecruitTemplates, portal: DPlay
     let z = rf(), years = 1;
     for (const [n, w] of [[1, 0.3], [2, 0.4], [3, 0.3]] as const) if ((z -= w) <= 0) { years = n; break; }
     let player = makeRecruit(d, tpl, rf, tempId, -1, pos, stars, year - years);
-    for (let j = 0; j < years; j++) player = develop(player, Math.max(0, ((player.pot ?? player.ovr) - player.ovr) * 0.3), rf);
+    for (let j = 0; j < years; j++) player = develop(player, expectedGain(R, { ...player, cls: (['FR', 'SO', 'JR'] as const)[j] }), rf);
     player = { ...player, team: null, cls: (['FR', 'SO', 'JR', 'SR'] as const)[years], recruit: undefined, fcs: { school: school.name, seasons: fcsSeasons(player, years, year - 1, rf) } };
     prospects.push({ id: tempId--, player, stars: portalStars(player), from: null, fcs: school.name, wants: wants(R, rf, rc, portalStars(player), R.portalPlayingTime + 0.5 * rf(), rn), interest: {}, offers: [], committed: null });
   }
@@ -446,11 +450,13 @@ function portalLoss(R: OffseasonRules, prs: Prospect[], team: number): number {
  * recruit "off the shown ratings. But can we let them scout?"): it scouts the prospects it has offered, so for those it
  * knows his true OVR, and a gem is worth more to it, a bust less; the others it takes at their estimates.
  */
-export function seenBy(p: Prospect, team: number): number {
+export function seenBy(d: Dynasty, p: Prospect, team: number): number {
   if (!p.offers.includes(team) || isTransfer(p)) return 1;
-  // Half the schools that offer him get a good read (study, 2026-11-29: with every offering school seeing the truth,
-  // gems were signed three times as often as busts and the league's talent grew); and what they find moves him a little.
-  if (rng((Math.imul(p.id, 0x9e3779b1) ^ Math.imul(team + 1, 0x85ebca6b)) >>> 0)() < 0.5) return 1;
+  // How often it gets a good read follows its head coach's Recruiting (user, 2026-11-29: "cpu recruiting should be
+  // affected by the coach"): about 35% for a poor recruiter to 65% for a great one, half without coaches.
+  const rec = headCoach(d, team)?.ratings.recruiting;
+  const read = rec === undefined ? 0.5 : clamp(0.35 + 0.3 * (rec - 50) / 49, 0.35, 0.65);
+  if (rng((Math.imul(p.id, 0x9e3779b1) ^ Math.imul(team + 1, 0x85ebca6b)) >>> 0)() >= read) return 1;
   return clamp(1 + (p.player.ovr - estOvrOf(p)) / 30, 0.75, 1.3);
 }
 
@@ -556,7 +562,7 @@ export function cpuPlan(d: Dynasty, rs: RecruitingState, ctx: WeekContext, team:
       (isTransfer(p) && p.from !== team
         ? takesTransfers && (replaces(p) || (startsHere(p) && needAt(p) > -2) || (p.stars <= maxStar && p.stars >= minStar && needAt(p) > 0))
         : p.stars <= maxStar && p.stars >= minStar && needAt(p) > 0))
-    .map((p) => ({ p, score: (isTransfer(p) ? R.portalPrefer * (replaces(p) ? 2 : startsHere(p) ? 1.4 : 1) : seenBy(p, team)) * (p.stars + 1) * (0.3 + fit(d, ctx, isTransfer(p) || seenBy(p, team) !== 1 ? p : asSeen(p), team)) * Math.max(needAt(p), isTransfer(p) ? 1 : 0) * (0.7 + 0.6 * r()) + (p.interest[team] ?? 0) / 400 }))
+    .map((p) => ({ p, score: (isTransfer(p) ? R.portalPrefer * (replaces(p) ? 2 : startsHere(p) ? 1.4 : 1) : seenBy(d, p, team)) * (p.stars + 1) * (0.3 + fit(d, ctx, isTransfer(p) || seenBy(d, p, team) !== 1 ? p : asSeen(p), team)) * Math.max(needAt(p), isTransfer(p) ? 1 : 0) * (0.7 + 0.6 * r()) + (p.interest[team] ?? 0) / 400 }))
     .sort((a, b) => b.score - a.score)
     .slice(0, Math.min(R.boardSize, open + 6));
   // Points go mostly to the best targets (score squared), up to the most one prospect can take.
@@ -1006,7 +1012,11 @@ export function finishRecruiting(d: Dynasty, tpl: RecruitTemplates): Dynasty {
       .map((p) => ({ name: `${p.player.first} ${p.player.last}`, pos: p.player.pos, stars: p.stars, to: went.get(p.id) ?? null, place: interestRanking(p).findIndex((x) => x.team === t) + 1 }));
   }
   const players = fillMinimums(d, signed, tpl, seeded(st.seed, 30), st.year + 1, events);
-  const next: Dynasty = { ...d, players, offseason: { ...st, step: 'cuts', recruiting: undefined, missed, events: [...st.events, ...events] } };
+  // Transfers up from FCS schools train this offseason like the FBS transfers (user, 2026-11-29: "Transfers however
+  // should progress in the same year they sign"); high-school signees first train next offseason.
+  const fcsTrain = events.filter((e): e is Extract<OffseasonEvent, { kind: 'fcs' }> => e.kind === 'fcs')
+    .map((e) => { const p = players[e.player - 1]; return { player: e.player, leaving: CLASSES[Math.max(0, CLASSES.indexOf(p?.cls ?? 'SO') - 1)], starter: false }; });
+  const next: Dynasty = { ...d, players, offseason: { ...st, step: 'cuts', recruiting: undefined, missed, events: [...st.events, ...events], train: [...(st.train ?? []), ...fcsTrain] } };
   const suggestedCuts: Record<number, number[]> = {};
   for (const t of d.userTeams) suggestedCuts[t] = suggestCuts(next, t);
   return { ...next, offseason: { ...next.offseason!, suggestedCuts } };

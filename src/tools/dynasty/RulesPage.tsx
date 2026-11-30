@@ -3,7 +3,7 @@
 import { Button, Check, Confirm, Modal, Note, PageHead, SubHead } from '../../ui';
 import { useRef, useState } from 'react';
 import {
-  DEFAULT_RULES, RULE_SECTIONS, changedRules, readRulesFile, ruleProblems, rulesFileText, rulesOf, setRules,
+  RULE_SECTIONS, defaultRules, changedRules, readRulesFile, ruleProblems, rulesFileText, rulesOf, setRules,
   type OffseasonRules, type RuleField,
 } from '../../core/dynasty/rules';
 import { href, useDyn } from './ui';
@@ -38,6 +38,7 @@ const securityText = (n: number) => (n === 5 ? '5, real life' : n === 10 ? '10, 
 
 export function Rules({ actions, busy }: { actions: OffseasonActions; busy: string | null }) {
   const { d } = useDyn();
+  const DEFAULT_RULES = defaultRules(d);
   // The 1994 edition has no transfer portal: its numbers aren't shown (they stay in the rules file).
   const portal = hasTransfers(d);
   const [ok, setOk] = useState(() => { try { return sessionStorage.getItem(SEEN_KEY) === '1'; } catch { return false; } });
@@ -47,7 +48,7 @@ export function Rules({ actions, busy }: { actions: OffseasonActions; busy: stri
   const fileRef = useRef<HTMLInputElement>(null);
   const saved = rulesOf(d);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
-  const changedCount = Object.keys(changedRules(saved)).length;
+  const changedCount = Object.keys(changedRules(saved, d)).length;
 
   if (!ok) {
     return (
@@ -71,7 +72,7 @@ export function Rules({ actions, busy }: { actions: OffseasonActions; busy: stri
 
   const set = (key: keyof OffseasonRules, v: number | number[]) => { setMsg(null); setDraft((x) => ({ ...x, [key]: v })); };
   const save = (rules: Partial<OffseasonRules>, text: string) => {
-    const bad = ruleProblems(changedRules(rules));
+    const bad = ruleProblems(changedRules(rules, d));
     if (bad.length) return setMsg({ kind: 'error', text: bad.join(' ') });
     void actions.run('Saving the rules…', async () => {
       await actions.commit(setRules(d, rules));
@@ -167,6 +168,7 @@ export function Rules({ actions, busy }: { actions: OffseasonActions; busy: stri
           <section key={sec.title} className="dy-rule-sec">
             <SubHead>{sec.title}</SubHead>
             <p className="dy-small dy-dim">{sec.intro}</p>
+            {sec.warn && <Note>{sec.warn}</Note>}
             {sec.fields.filter((f) => portal || !f.portal).map((f) => {
               const v = draft[f.key] as number | number[];
               const def = DEFAULT_RULES[f.key] as number | number[];

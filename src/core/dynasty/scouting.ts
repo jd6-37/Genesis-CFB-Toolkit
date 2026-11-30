@@ -141,12 +141,37 @@ const hash = (a: number, b: number) => {
   return (h >>> 0) / 4294967296;
 };
 
-/** Gem, bust or neither (about one in twenty each), and by how many OVR points. Transfers: neither. */
-export function surpriseOf(p: { id: number; fcs?: string }): { kind: 'gem' | 'bust' | null; ovr: number } {
+/**
+ * Gems and busts by stars (user, 2026-11-29): a gem's or bust's true ratings are what they are; only the estimates
+ * are off, lower for a gem, higher for a bust. Small at the top ("a 3 point OVR swing is a big deal"), bigger lower
+ * down; a gem at least +2. Stars come from the estimates (what recruiting services see), so a gem is listed below
+ * his true level and a bust above it. Chance and size by his true stars: [gem %, gem min, gem max, bust %, bust min, bust max].
+ */
+export const SURPRISE: Record<number, [number, number, number, number, number, number]> = {
+  5: [0.02, 2, 3, 0.08, 2, 4],
+  4: [0.03, 2, 3, 0.07, 2, 5],
+  3: [0.04, 2, 5, 0.06, 3, 6],
+  2: [0.05, 3, 6, 0.05, 4, 7],
+  1: [0.06, 4, 8, 0.04, 4, 8],
+};
+export type Surprise = { kind: 'gem' | 'bust' | null; ovr: number };
+/** A new prospect's surprise, drawn from his ID and his true stars. */
+export function drawSurprise(id: number, stars: number): Surprise {
+  const t = SURPRISE[Math.max(1, Math.min(5, stars))];
+  const r = hash(id, 1), z = hash(id, 2);
+  if (r < t[0]) return { kind: 'gem', ovr: t[1] + Math.floor(z * (t[2] - t[1] + 1)) };
+  if (r < t[0] + t[3]) return { kind: 'bust', ovr: t[4] + Math.floor(z * (t[5] - t[4] + 1)) };
+  return { kind: null, ovr: 0 };
+}
+/** The stars his estimates earn: a gem listed a star lower, a bust a star higher, once his estimates are 5+ OVR off
+    (about the gap between star levels among recruits: 3★ ~65, 4★ ~70, 5★ ~76); 1-5. */
+export const listedStars = (stars: number, s: Surprise) =>
+  !s.kind ? stars : Math.max(1, Math.min(5, stars + (s.kind === 'gem' ? -1 : 1) * Math.floor(s.ovr / 5)));
+
+/** Gem, bust or neither: as made with the pool (Prospect.surprise), else (older pools) drawn from his ID and stars. Transfers: neither. */
+export function surpriseOf(p: { id: number; fcs?: string; stars?: number; surprise?: Surprise }): Surprise {
   if (p.id > 0 || p.fcs) return { kind: null, ovr: 0 };
-  const r = hash(p.id, 1);
-  const size = 5 + Math.floor(hash(p.id, 2) * 6); // 5-10 OVR points
-  return r < 0.05 ? { kind: 'gem', ovr: size } : r < 0.1 ? { kind: 'bust', ovr: size } : { kind: null, ovr: 0 };
+  return p.surprise ?? drawSurprise(p.id, p.stars ?? 3);
 }
 
 /** The ratings of his group that the card and the list show (Weight aside). */
@@ -156,7 +181,7 @@ export const shownAttrs = (attrs: Attr[]) => attrs.filter((a) => a !== 'Weight')
  * His estimated ratings (raw values, like DPlayer.ratings): each rating a point off, a couple of them 2-5 points off
  * (in the game's points); a gem's or bust's estimates are moved together so they add up to an OVR off by his surprise.
  */
-export function estimatedRatings(p: { id: number; fcs?: string; player: DPlayer }, attrs: Attr[]): Ratings {
+export function estimatedRatings(p: { id: number; fcs?: string; stars?: number; surprise?: Surprise; player: DPlayer }, attrs: Attr[]): Ratings {
   const role = roleOfPos(p.player.pos);
   const shown = shownAttrs(attrs);
   if (p.id > 0 || p.fcs) return p.player.ratings;
@@ -196,41 +221,22 @@ export function firstHalf(id: number, attrs: Attr[]): Set<Attr> {
 }
 
 /** A rating as the team sees it at a scouting level: the true number once revealed, else the estimate. */
-export function seenRating(p: { id: number; fcs?: string; player: DPlayer }, a: Attr, attrs: Attr[], level: number, est: Ratings): { value: number; known: boolean } {
+export function seenRating(p: { id: number; fcs?: string; stars?: number; surprise?: Surprise; player: DPlayer }, a: Attr, attrs: Attr[], level: number, est: Ratings): { value: number; known: boolean } {
   const role = roleOfPos(p.player.pos);
   const known = level >= 2 || (level >= 1 && firstHalf(p.id, attrs).has(a));
   return { value: shownAt((known ? p.player.ratings : est)[a] ?? 0, a, role), known };
 }
 
 /** The OVR his estimates add up to (what a school sees before scouting him in full). */
-export const estimatedOvr = (p: { id: number; fcs?: string; player: DPlayer }, attrs: Attr[]) => ovrAt(estimatedRatings(p, attrs), roleOfPos(p.player.pos));
+export const estimatedOvr = (p: { id: number; fcs?: string; stars?: number; surprise?: Surprise; player: DPlayer }, attrs: Attr[]) => ovrAt(estimatedRatings(p, attrs), roleOfPos(p.player.pos));
 
 /** A position's ratings as the game lists them. */
 export const attrsOfPos = (pos: string): Attr[] => GROUP_COLUMNS[GROUP_OF_ROLE[roleOfPos(pos)] ?? 'QB'];
 
 /** What his estimates add up to, for the computer's schools (cached per player). */
 const estCache = new WeakMap<DPlayer, number>();
-export function estOvrOf(p: { id: number; fcs?: string; player: DPlayer }): number {
+export function estOvrOf(p: { id: number; fcs?: string; stars?: number; surprise?: Surprise; player: DPlayer }): number {
   let v = estCache.get(p.player);
   if (v === undefined) { v = estimatedOvr(p, attrsOfPos(p.player.pos)); estCache.set(p.player, v); }
   return v;
-}
-
-/**
- * His ratings moved so his OVR changes by about `delta` (a gem's true ratings above what his class rank shows, a
- * bust's below): the ratings in his OVR shift together, on the game's scale.
- */
-export function shiftOvr(pl: DPlayer, delta: number): DPlayer {
-  const role = roleOfPos(pl.pos);
-  const f = (ratingScaleIsV8() ? OVR_FORMULAS_V8 : OVR_FORMULAS)[role];
-  const target = pl.ovr + delta;
-  const at = (bias: number) => {
-    const out: Ratings = { ...pl.ratings };
-    for (const a of shownAttrs(attrsOfPos(pl.pos))) if (f?.weights[a]) out[a] = fromScale(Math.max(0, Math.min(99, toScale(pl.ratings[a] ?? 0, a, role) + bias)), a, role);
-    return out;
-  };
-  let lo = -30, hi = 30;
-  for (let k = 0; k < 18; k++) { const mid = (lo + hi) / 2; if (ovrAt(at(mid), role) < target) lo = mid; else hi = mid; }
-  const ratings = at((lo + hi) / 2);
-  return { ...pl, ratings, ovr: ovrAt(ratings, role) };
 }
