@@ -66,8 +66,9 @@ function Ticker() {
   const games = v.games
     .filter((g) => g.week === week && g.visitor !== null && g.home !== null)
     .sort((a, b) => Number(mine(b)) - Number(mine(a)) || top(a) - top(b));
+  const done = seasonDone(d) && !d.offseason;
   return (
-    <section className="dy-ticker" aria-label={`${weekName(v, week)} scores`}>
+    <section className={`dy-ticker${done ? ' dy-ticker-done' : ''}`} aria-label={`${weekName(v, week)} scores`}>
       <a className="dy-ticker-week" href={href(`scores/${week}`)}>{weekName(v, week)}</a>
       <div className="dy-ticker-games">
         {games.map((g) => (
@@ -89,6 +90,13 @@ function Ticker() {
           </a>
         ))}
       </div>
+      {/* After the last game: the way to the offseason in the ticker's empty space (user, 2026-11-30); its own row on phones. */}
+      {done && (
+        <div className="dy-ticker-cta">
+          <p className="dy-ticker-cta-text"><strong>The {v.season.year} season is complete.</strong> Next up: the offseason.</p>
+          <Button href={href('offseason')}>Start the offseason</Button>
+        </div>
+      )}
     </section>
   );
 }

@@ -35,6 +35,19 @@
   font: 700 var(--fs-4)/1.05 var(--font-display); border-right: var(--rule-w) solid var(--rule);
 }
 .dy-ticker-games { display: flex; overflow-x: auto; scrollbar-width: thin; }
+/* After the season: a call to action, its own row on phones, the ticker's empty space from 640 px. */
+.dy-ticker-done { flex-wrap: wrap; }
+.dy-ticker-done .dy-ticker-games { flex: 1 1 0; min-width: 0; }
+.dy-ticker-cta {
+  flex: 1 0 100%; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-3) var(--sp-4); border-top: var(--rule-w) solid var(--rule); background: var(--wash);
+}
+.dy-ticker-cta-text { margin: 0; font-size: var(--fs-2); }
+@media (min-width: 640px) {
+  .dy-ticker-done { flex-wrap: nowrap; }
+  .dy-ticker-done .dy-ticker-games { flex: none; }
+  .dy-ticker-cta { flex: 1 1 auto; min-width: 0; border-top: 0; border-left: var(--rule-w) solid var(--rule); }
+}
 .dy-tick {
   flex: none; width: 176px; padding: var(--sp-2) var(--sp-3); border-right: var(--rule-w) solid var(--rule); display: grid; gap: 2px; font-size: var(--fs-2);
 }

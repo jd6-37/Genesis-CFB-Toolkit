@@ -212,7 +212,8 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
   // 1994: the bowl lineup once the game has set it, and the champion of the final poll.
   if (v.bowls) {
     const bw = v.games.filter((g) => g.week === bowlWeek(v) && g.visitor !== null && g.home !== null);
-    if (bw.length) {
+    // Until the bowls are played, like the playoff field (user, 2026-11-30).
+    if (bw.length && !bw.some((g) => g.vs !== null)) {
       const top = bw.slice(0, 5).map((g) => `${bowlOf(v, g)}: ${name(g.home!)} vs. ${name(g.visitor!)}`);
       const first = bw[0];
       out.push({
@@ -237,8 +238,8 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
     }
   }
 
-  // Playoff field.
-  if (s.seeds.length) {
+  // Playoff field: until its first round is played (user, 2026-11-30: it stayed up all offseason).
+  if (s.seeds.length && week <= v.lastRegularWeek + 1) {
     const t = s.seeds[0];
     out.push({
       id: `${year}-cfp`, kind: 'cfp', week: v.lastRegularWeek + 1, weight: v.champion === null ? 70 : 20, teams: s.seeds.slice(0, 4),
@@ -442,6 +443,12 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
         off.set(pk, e);
       }
       const gameOf = (team: number) => weekGames.find((g) => g.visitor === team || g.home === team);
+      // Did the team lose this week? (Headlines for a loser's player don't say he led the way; user, 2026-11-30.)
+      const lost = (team: number) => {
+        const g = gameOf(team);
+        if (!g || g.vs === null || g.hs === null) return false;
+        return g.visitor === team ? g.vs < g.hs : g.hs < g.vs;
+      };
       const result = (team: number) => {
         const g = gameOf(team);
         if (!g || g.vs === null || g.hs === null) return '';
@@ -473,7 +480,7 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
         const parts = best[1].parts;
         const line = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
         out.push({ id, kind: 'potw', week, weight: 48, teams: [team], player: pid, box: boxFor(team, pid),
-          headline: pick(id, [`${playerName(p)} is the player of the week`, `${name(team)}'s ${playerName(p)} leads the way in ${wk}`, `Big day for ${name(team)}'s ${playerName(p)}`]),
+          headline: pick(id, [`${playerName(p)} is the player of the week`, lost(team) ? `${name(team)}'s ${playerName(p)} stands out in ${wk} loss` : `${name(team)}'s ${playerName(p)} leads the way in ${wk}`, `Big day for ${name(team)}'s ${playerName(p)}`]),
           dek: `${playerLabel(p)} ${line}${result(team)}.` });
       }
       // The defensive player of the week: tackles + 3 per sack + 4 per interception.
@@ -488,7 +495,7 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
         const bits = [def.tkl ? `${def.tkl} ${def.tkl === 1 ? 'tackle' : 'tackles'}` : '', def.sk ? `${def.sk} ${def.sk === 1 ? 'sack' : 'sacks'}` : '', def.it ? `${def.it} ${def.it === 1 ? 'interception' : 'interceptions'}` : ''].filter(Boolean);
         const id = `${year}-${week}-dpotw-${p.id}`;
         out.push({ id, kind: 'potw', week, weight: 42, teams: [team], player: p.id, box: boxFor(team, p.id),
-          headline: pick(id, [`${playerName(p)} is the defensive player of the week`, `${name(team)}'s ${playerName(p)} wrecks the game in ${wk}`, `${playerName(p)} leads ${name(team)}'s defense`]),
+          headline: pick(id, [`${playerName(p)} is the defensive player of the week`, lost(team) ? `${name(team)}'s ${playerName(p)} stands tall in ${wk} loss` : `${name(team)}'s ${playerName(p)} wrecks the game in ${wk}`, `${playerName(p)} leads ${name(team)}'s defense`]),
           dek: `${playerLabel(p)} had ${bits.length > 1 ? `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}` : bits[0]}${result(team)}.` });
       }
     }
