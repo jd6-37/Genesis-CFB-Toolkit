@@ -365,6 +365,8 @@
 @media (min-width: 900px) { .dy-edit-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* Player headshots (headshot.ts): crisp pixels. */
+.dy-headshot-wrap { position: relative; display: inline-block; flex: none; vertical-align: middle; }
+.dy-hat-logo { position: absolute; left: 50%; transform: translate(-50%, -50%); display: flex; pointer-events: none; }
 .dy-headshot { image-rendering: pixelated; image-rendering: crisp-edges; border-radius: var(--radius); border: 2px solid var(--rule); flex: none; display: block; }
 
 /* Offseason rules (RulesPage.tsx): phone first, two columns from 640 px. */
