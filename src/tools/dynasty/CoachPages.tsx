@@ -44,7 +44,20 @@ export function CoachHeadshot({ c, size = 120 }: { c: DCoach; size?: number }) {
     if (!g) return;
     g.putImageData(new ImageData(drawHeadshot(coachLook(c, year, t !== null ? [main, second] : null), main, second), HEAD_SIZE, HEAD_SIZE), 0, 0);
   }, [c, year, t, main, second]);
-  return <canvas ref={ref} className="dy-headshot" width={HEAD_SIZE} height={HEAD_SIZE} style={{ width: size, height: size }} role="img" aria-label={c.name} />;
+  const canvas = <canvas ref={ref} className="dy-headshot" width={HEAD_SIZE} height={HEAD_SIZE} style={{ width: size, height: size }} role="img" aria-label={c.name} />;
+  // His school's logo on the front of his cap or visor (user, 2026-11-30: "should we add a school logo to the hat?"),
+  // laid over the pixels at the cap's center (row 8 of 48) or the visor band's (row 12.5).
+  const hat = t !== null ? coachLookChoices(c, year).hat : 'none';
+  if (t === null || hat === 'none') return canvas;
+  const cap = hat === 'cap';
+  return (
+    <span className="dy-headshot-wrap">
+      {canvas}
+      <span className="dy-hat-logo" aria-hidden style={{ top: `${((cap ? 10 : 13.6) / HEAD_SIZE) * 100}%` }}>
+        <TeamMark team={t} size={Math.max(4, Math.round(size * (cap ? 0.16 : 0.11)))} exact />
+      </span>
+    </span>
+  );
 }
 
 export function CoachLink({ coach }: { coach: DCoach }) {
