@@ -670,13 +670,13 @@ export function drawSeated(look: PortraitLook, shirt: string, tableTop: number, 
     const d = x + 0.5 - cx, w = torsoW(y);
     if (Math.abs(d) > w) continue;
     const nx = d / (w + 3);
-    const ny = y < 61 ? -0.3 : y < 64 ? 0.45 : F.belly > 3 ? (y < 74 ? -0.15 : 0.08 + (y - 74) * 0.03) : 0.05;
+    const ny = y < 62 ? -0.3 : y < 65 ? 0.45 : F.belly > 3 ? (y < 74 ? -0.15 : 0.08 + (y - 74) * 0.03) : 0.05;
     let v = light(norm([nx, ny, Math.sqrt(Math.max(0.05, 1 - nx * nx))])) * 0.95;
     // Folds from the armpits toward the middle.
-    for (const k of [0, 7]) { const fy = 60 + k + (w - Math.abs(d)) * 0.45; if (Math.abs(d) > 3 && Math.abs(y - fy) < 0.6) v -= 0.16; }
+    for (const k of [0, 7]) { const fy = 61 + k + (w - Math.abs(d)) * 0.45; if (Math.abs(d) > 3 && Math.abs(y - fy) < 0.6) v -= 0.16; }
     if (Math.abs(d) > w - 1.2) v -= 0.18; // turning away at the sides
-    if (y > 50 && y < 62 && Math.abs(d) < 0.6) v -= 0.1; // the breastbone between the chest muscles
-    if (y >= 48 && y < 57 && Math.abs(d) > 2 && Math.abs(d) < w - 3) v += frame === 'huge' ? 0.03 : 0.08;
+    if (y > 50 && y < 63 && Math.abs(d) < 0.6) v -= 0.1; // the breastbone between the chest muscles
+    if (y >= 49 && y < 58 && Math.abs(d) > 2 && Math.abs(d) < w - 3) v += frame === 'huge' ? 0.03 : 0.08;
     if (frame === 'lean' && y > 50 && y < 62 && Math.abs(d) < 0.6) v += 0.05; // less chest // the chest catching the light
     put(back, x, y, pick(JR, clamp(v, 0, 1), x, y, 31, 0.08));
   }
@@ -699,6 +699,14 @@ export function drawSeated(look: PortraitLook, shirt: string, tableTop: number, 
       const ny = y < 54 ? -0.55 : 0;
       let v = light(norm([nx, ny, Math.sqrt(Math.max(0.05, 1 - nx * nx))]));
       if (y < SLEEVE) {
+        // The inner side of the shoulder runs smoothly into the chest (user, 2026-11-30: the shoulders stood out on the
+        // inside so the chest looked sunken): blend toward the chest's light as the arm turns toward the body.
+        if (d < 0) {
+          const tw = torsoW(y) + 3, cnx = clamp((x + 0.5 - cx) / tw, -1, 1);
+          const cv = light(norm([cnx, y < 62 ? -0.3 : 0.05, Math.sqrt(Math.max(0.05, 1 - cnx * cnx))])) + (y >= 49 && y < 58 ? 0.08 : 0);
+          const t = clamp(-d / (rr * 0.85), 0, 1);
+          v = v * (1 - t) + cv * t;
+        }
         if (y === SLEEVE - 1) v -= 0.22; // the hem
         put(back, x, y, pick(JR, clamp(v * 0.95, 0, 1), x, y, 32, 0.08));
       } else {
@@ -707,8 +715,8 @@ export function drawSeated(look: PortraitLook, shirt: string, tableTop: number, 
         put(back, x, y, pick(SK, clamp(v * 0.88, 0, 1), x, y, 33, 0.08));
       }
     }
-    // The shadow where the arm meets the body.
-    for (let y = 56; y < tableTop + 1; y++) {
+    // The shadow where the arm meets the body: below the sleeves only (above them the shoulder runs into the chest).
+    for (let y = SLEEVE; y < tableTop + 1; y++) {
       const gx = Math.round(cx + side * (torsoW(y) - 0.5) - 0.5);
       const i = (y * W + gx) * 4;
       if (back[i + 3]) { const c = JR[0]; back[i] = c[0]; back[i + 1] = c[1]; back[i + 2] = c[2]; }
