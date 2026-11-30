@@ -510,6 +510,14 @@ export function drawPortrait(look: PortraitLook, jersey: string, trim: string): 
     const [hc, ht] = look.hatColors ?? [jersey, trim];
     const V = ramp(hexRgb(hc), 4, { dark: 0.2, light: 0.12 }), V2 = ramp(hexRgb(ht), 3, { dark: 0.2, light: 0.1 });
     const cap = look.hat === 'cap';
+    // Under a cap no hair shows above the brim (user, 2026-11-30: "no hair showing outside of the hat (except if it's
+    // hanging out the bottom)"): hair there outside the crown goes back to the background.
+    if (cap) for (let y = 0; y <= 15; y++) for (let x = 0; x < S; x++) {
+      if (mask[y * S + x] === 1) continue; // the face stays; hair and its loose strands go
+      const d = Math.abs(x + 0.5 - cx), rx = B.hw + 1.2, ry = 15 - top + 2.2;
+      const w = y === 15 ? B.hw + 2.5 : rx * Math.pow(Math.max(0, 1 - Math.pow((15 - y) / ry, 2.6)), 1 / 2.6);
+      if (y < 1 || d > w || w < 3) { set(x, y, bg); mask[y * S + x] = 0; }
+    }
     for (let y = cap ? 1 : 10; y <= 14; y++) for (let x = 0; x < S; x++) {
       const d = Math.abs(x + 0.5 - cx), rx = B.hw + 1.2, ry = 15 - top + 2.2;
       const w = y < 15 ? rx * Math.pow(Math.max(0, 1 - Math.pow((15 - y) / ry, 2.6)), 1 / 2.6) : B.hw + 1;
@@ -533,7 +541,11 @@ export function drawPortrait(look: PortraitLook, jersey: string, trim: string): 
       const d = Math.abs(x + 0.5 - cx), rx = B.hw + 0.9, ry = 15 - top + 1.2;
       const w = y < 15 ? rx * Math.pow(Math.max(0, 1 - Math.pow((15 - y) / ry, 2.6)), 1 / 2.6) : hwAt(y) + 0.5;
       const front = 13.2 + (d > 5 ? (d - 5) * 0.5 : 0); // the front edge, low across the forehead, down to the ears
-      if (d > w || w < 2.5 || y > front) continue;
+      if (d > w || w < 2.5 || y > front) {
+        // No hair outside it above its edge (only hair hanging out the bottom shows).
+        if (y <= front && y < 15 && mask[y * S + x] !== 1) { set(x, y, bg); mask[y * S + x] = 0; }
+        continue;
+      }
       const ax = (x + 0.5 - cx) / w;
       let v = 0.5 - ax * 0.42 + (y < 6 ? 0.1 : 0) - (y > front - 1.2 ? 0.18 : 0);
       if (ax < -0.15 && ax > -0.55 && y > 3 && y < 10) v += 0.22; // the sheen
@@ -588,29 +600,30 @@ export function pickW<T>(r: number, table: [T, number][]): T {
   return table[table.length - 1][0];
 }
 
-export const TABLE_CAP_W = 30, TABLE_CAP_H = 16;
+export const TABLE_CAP_W = 34, TABLE_CAP_H = 18;
 /**
  * A cap lying on the table, its front to us (a recruit's commitment: the caps of the schools he turned down; user,
- * 2026-11-29). The crown in the main color with a button on top, the brim in the trim color; a logo goes on the front.
+ * 2026-11-29). The same size and shape as the cap on his head (user, 2026-11-30: "make the two hats on the table the
+ * same size as the one he's wearing"): drawPortrait's crown for his build, with a button on top, and the brim in the
+ * trim color reaching toward us. A logo goes on the front.
  */
-export function drawTableCap(main: string, brim: string): Uint8ClampedArray<ArrayBuffer> {
-  const W = TABLE_CAP_W, H = TABLE_CAP_H;
+export function drawTableCap(main: string, brim: string, build: Build = 'medium'): Uint8ClampedArray<ArrayBuffer> {
+  const W = TABLE_CAP_W, H = TABLE_CAP_H, hw = BUILDS[build].hw, cx = W / 2, top = 4;
   const px = new Uint8ClampedArray(new ArrayBuffer(W * H * 4));
-  const set = (x: number, y: number, c: RGB) => { const i = (y * W + x) * 4; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255; };
-  const V = ramp(hexRgb(main), 4, { dark: 0.22, light: 0.14 }), B = ramp(hexRgb(brim), 3, { dark: 0.24, light: 0.1 });
-  const cx = W / 2;
-  // As big as the cap on his head (user, 2026-11-29: "The hats on the table are too small").
-  const top = 11;
-  for (let y = 1; y <= top; y++) for (let x = 0; x < W; x++) { // the crown: a dome
-    const dx = (x + 0.5 - cx) / 12.6, dy = (top + 0.5 - y) / 10.6;
-    if (dx * dx + dy * dy > 1) continue;
-    set(x, y, V[clamp(Math.round((0.62 - dx * 0.5 + (y < 5 ? 0.15 : 0) - (y > top - 1 ? 0.2 : 0)) * 3), 0, 3)]);
+  const set = (x: number, y: number, c: RGB) => { if (x < 0 || x >= W) return; const i = (y * W + x) * 4; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255; };
+  const V = ramp(hexRgb(main), 4, { dark: 0.2, light: 0.12 }), B = ramp(hexRgb(brim), 3, { dark: 0.2, light: 0.1 });
+  for (let y = 1; y <= 14; y++) for (let x = 0; x < W; x++) { // the crown, as drawPortrait draws it on a head
+    const d = Math.abs(x + 0.5 - cx), rx = hw + 1.2, ry = 15 - top + 2.2;
+    const w = rx * Math.pow(Math.max(0, 1 - Math.pow((15 - y) / ry, 2.6)), 1 / 2.6);
+    if (d > w || w < 3) continue;
+    set(x, y, V[clamp(Math.round((0.6 - (x + 0.5 - cx) / w * 0.45 + (y < 5 ? 0.15 : 0)) * 3), 0, 3)]);
   }
-  set(Math.floor(cx) - 1, 0, B[1]); set(Math.floor(cx), 0, B[2]);
-  for (let y = top; y < H; y++) for (let x = 0; x < W; x++) { // the brim toward us, its underside darker
-    const dx = (x + 0.5 - cx) / 14.6, dy = (y - top + 0.4) / 4.9;
-    if (dx * dx + dy * dy > 1) continue;
-    set(x, y, B[y >= H - 1 ? 0 : y === top ? 2 : 1]);
+  set(Math.floor(cx), 1, B[2]); set(Math.floor(cx) + 1, 1, B[1]); // the button
+  for (let x = 0; x < W; x++) { // the brim toward us: its top edge, its face, its darker underside
+    const d = Math.abs(x + 0.5 - cx);
+    if (d <= hw + 2.5) set(x, 15, B[x < cx ? 2 : 1]);
+    if (d <= hw + 3.2) set(x, 16, B[1]);
+    if (d <= hw + 2.4) set(x, 17, B[0]);
   }
   return px;
 }
