@@ -15,15 +15,19 @@ export type Neck = 'thin' | 'medium' | 'thick';
 export type Age = 'young' | 'middle' | 'older';
 export const HAIR_STYLES = ['short', 'buzz', 'fade', 'sidepart', 'flattop', 'hightop', 'curls', 'twists', 'afro', 'locs', 'locsShort', 'cornrows', 'braids', 'flow', 'mullet', 'manbun', 'mohawk', 'bald'] as const;
 export type HairStyle = (typeof HAIR_STYLES)[number];
-export const BEARD_STYLES = ['none', 'stubble', 'mustache', 'goatee', 'beard'] as const;
+export const BEARD_STYLES = ['none', 'stubble', 'mustache', 'goatee', 'chin', 'beard'] as const;
 export type Beard = (typeof BEARD_STYLES)[number];
 export const MOUTHS = ['neutral', 'smile', 'smirk', 'serious', 'grin'] as const;
 export type Mouth = (typeof MOUTHS)[number];
 
-export interface PortraitAcc { eyeBlack?: boolean; earring?: boolean; chain?: boolean }
+export interface PortraitAcc { earring?: boolean; chain?: boolean }
 export interface PortraitLook {
-  /** 0-3: Light, Tan, Brown, Dark (SKIN_TONES in appearance.ts). */
+  /** 0-15, light to dark (SKIN16; user, 2026-11-30: a 16-color palette instead of four). */
   skin: number;
+  /** Players: a skullcap / durag ("cap") or a wide headband with the hair falling over it, in this color. */
+  headwear?: 'none' | 'cap' | 'headband';
+  /** A hex color, or 'jersey' / 'trim' for the team's colors. */
+  headwearColor?: string;
   build: Build; jaw: Jaw; neck: Neck; age: Age;
   hair: HairStyle; hairColor: RGB; beard: Beard; mouth: Mouth; eyeColor: RGB;
   /** A receding hairline; older faces recede unless this is false. */
@@ -78,7 +82,12 @@ const light = (n: number[]) => Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[
 /** A tone from a 0-1 light value, with irregular plane edges. */
 const pick = (r: RGB[], v: number, x: number, y: number, k = 1, wob = 0.16) => r[clamp(Math.round((v + vnoise(x, y, 3, k) * wob) * (r.length - 1)), 0, r.length - 1)];
 
-const SKIN = ['#e9b48e', '#c98a5e', '#9a6040', '#6a412b'].map(hexRgb);
+/** 16 skin tones, light to dark (the four old ones are 2, 6, 10 and 13, the last warmed a touch; user, 2026-11-30: darker at the dark end, at least as dark as a real player's photo, a little warmer). */
+export const SKIN16 = ['#f6d3b6', '#f0c3a0', '#e9b48e', '#e0a57e', '#d6986f', '#cf9068', '#c98a5e', '#b97a50', '#aa6d47', '#a26644',
+  '#9a6040', '#8c5436', '#7c4730', '#6c3d2a', '#5c3324', '#3a2418'];
+const SKIN = SKIN16.map(hexRgb);
+/** A four-tone skin (DPlayer.skin, older looks) on the 16-tone scale. */
+export const skin16Of = (four: number) => [2, 6, 10, 13][four] ?? 6;
 /** Head half-width, jaw, neck half-width and traps by build. */
 const BUILDS: Record<Build, { hw: number; jaw: number; nw: number; tr: number }> = { slim: { hw: 12.2, jaw: 11.2, nw: 7.4, tr: 17 }, medium: { hw: 12.8, jaw: 12.2, nw: 9, tr: 19.5 }, wide: { hw: 13.6, jaw: 13.4, nw: 11, tr: 22 } };
 /** The cheek runs straight down to the jaw angle (row y), then a curve of shape p into the chin (2 round, 1 straight). */
@@ -91,7 +100,7 @@ export function drawPortrait(look: PortraitLook, jersey: string, trim: string): 
   const mask = new Uint8Array(S * S); // 1 head, 2 neck, 3 body, 4 hair, 5 ear
   const has = (k: keyof PortraitAcc) => !!look.acc?.[k];
 
-  const SK = ramp(SKIN[look.skin], 7, { dark: 0.3, light: 0.17, warm: 0.035, cool: look.skin < 2 ? 0.025 : 0.035, sat: look.skin < 2 ? -0.14 : 0.1 });
+  const SK = ramp(SKIN[look.skin], 7, { dark: 0.3, light: 0.17, warm: 0.035, cool: look.skin < 8 ? 0.025 : 0.035, sat: look.skin < 8 ? -0.14 : 0.1 });
   const HC = look.hairColor;
   const dark = toHsl(HC)[2] < 0.15;
   // Dark hair takes cool highlights (blue-gray), lighter hair warm ones.
@@ -314,6 +323,17 @@ export function drawPortrait(look: PortraitLook, jersey: string, trim: string): 
       set(x, y, mix(get(x, y), FH[clamp(Math.round(v * 3), 0, 3)], 0.85));
     }
   }
+  if (look.beard === 'chin') {
+    // A chin-only goatee (user, 2026-11-30: "a goatee without the mustache"): the patch under the lower lip and
+    // over the chin, rounded, lit side lighter.
+    for (let y = my + 2; y <= chin + 1; y++) for (let x = m0 - 4; x <= m0 + 5; x++) {
+      const dx = x + 0.5 - (m0 + 0.5);
+      const half = y === my + 2 ? 1.6 : 2.4 + (y - my - 3) * 0.45 - (y > chin ? 1.2 : 0);
+      if (Math.abs(dx) > half || !face(x, Math.min(y, chin))) continue;
+      const v = (dx < 0 ? 0.62 : 0.38) + vnoise(x, y, 2, 21) * 0.4 - (y >= chin ? 0.15 : 0);
+      set(x, y, mix(get(x, y), FH[clamp(Math.round(v * 3), 0, 3)], y === my + 2 ? 0.6 : 0.85));
+    }
+  }
   if (look.beard === 'beard') {
     // A full beard: from the sideburns down over the jaw and chin, joined to the mustache, the lips left showing.
     // Shaded as a volume (lit side lighter, under the chin darker) with clumps, its top edge on the cheeks softened.
@@ -334,14 +354,40 @@ export function drawPortrait(look: PortraitLook, jersey: string, trim: string): 
   // and smile lines and graying temples; an older one deeper lines, bags under the eyes, a softer jaw line and
   // more gray.
   const age = look.age;
+  // Redone (user, 2026-11-30: the dotted lines "just make it look like the guy has stitches on his face"; "you might
+  // try solid lines? jowl lines, eye bags?"): solid one-pixel lines in a darker skin tone with a lit pixel row beside
+  // them, no dither. Middle-aged: one forehead line, light folds from the nose to the mouth, a line under each eye.
+  // Older: two forehead lines, deeper folds, curved bags under the eyes, crow's feet and jowl lines from the mouth's
+  // corners down toward the jaw.
   if (age !== 'young') {
-    for (let x = m0 - 4; x <= m0 + 4; x++) if (x % 3 !== 0) set(x, 15, mix(get(x, 15), SK[1], age === 'older' ? 0.55 : 0.35));
-    if (age === 'older') for (let x = m0 - 3; x <= m0 + 3; x++) if (x % 3 !== 1) set(x, 13, mix(get(x, 13), SK[1], 0.4));
-    for (const s of [-1, 1]) { const x0 = Math.round(cx + s * 5 - 2); for (let i = 0; i <= 3; i++) set(x0 + i, ey + 2, mix(get(x0 + i, ey + 2), SK[1], age === 'older' ? 0.45 : 0.2)); }
-  }
-  if (age !== 'young') {
-    for (let x = m0 - 4; x <= m0 + 4; x++) if (x % 3 !== 0) set(x, 15, mix(get(x, 15), SK[1], 0.5)); // the forehead lines, darker
-    for (let i = 0; i < (age === 'older' ? 4 : 3); i++) { set(m0 - 4 - (i > 1 ? 1 : 0), 28 + i, mix(get(m0 - 4, 28 + i), SK[1], 0.6)); set(m0 + 5 + (i > 1 ? 1 : 0), 28 + i, mix(get(m0 + 5, 28 + i), SK[0], 0.5)); }
+    const old = age === 'older';
+    const line = (x: number, y: number, k: number) => { if (mask[y * S + x] === 1) set(x, y, mix(get(x, y), SK[0], k)); };
+    const lit = (x: number, y: number, k: number) => { if (mask[y * S + x] === 1) set(x, y, mix(get(x, y), SK[6], k)); };
+    const seg = (x0: number, y0: number, x1: number, y1: number, k: number, litSide = 0) => {
+      const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+      for (let i = 0; i <= n; i++) {
+        const x = Math.round(x0 + ((x1 - x0) * i) / Math.max(1, n)), y = Math.round(y0 + ((y1 - y0) * i) / Math.max(1, n));
+        line(x, y, k);
+        if (litSide) lit(x + litSide, y, 0.12);
+      }
+    };
+    const k = old ? 0.5 : 0.34;
+    // Forehead: one line (two when older), solid, the lit row under it.
+    seg(m0 - 3, 15, m0 + 4, 15, k * 0.85); for (let x = m0 - 3; x <= m0 + 4; x++) lit(x, 16, 0.1);
+    if (old) { seg(m0 - 2, 13, m0 + 3, 13, k * 0.7); }
+    for (const sd of [-1, 1]) {
+      const x0 = Math.round(cx + sd * 5 - 2); // the eye's left pixel
+      if (old) { // a curved bag: the ends a row up
+        line(x0, ey + 2, k * 0.8); line(x0 + 3, ey + 2, k * 0.8); line(x0 + 1, ey + 3, k * 0.9); line(x0 + 2, ey + 3, k * 0.9);
+        lit(x0 + 1, ey + 2, 0.08); lit(x0 + 2, ey + 2, 0.08);
+        const xo = sd < 0 ? x0 - 2 : x0 + 5; line(xo, ey - 1, k * 0.7); line(xo, ey + 1, k * 0.7); // crow's feet
+      } else for (let i = 1; i <= 2; i++) line(x0 + i, ey + 2, k * 0.7);
+      // From the nose's wing down to past the mouth's corner.
+      const nxw = sd < 0 ? m0 - 3 : m0 + 4, mxw = sd < 0 ? m0 - 5 : m0 + 6;
+      seg(nxw, 27, mxw, old ? 31 : 30, k, sd < 0 ? -1 : 1);
+      // Older: jowl lines from the mouth's corners down toward the jaw.
+      if (old) seg(sd < 0 ? m0 - 4 : m0 + 5, 33, sd < 0 ? m0 - 5 : m0 + 6, 35, k * 0.8);
+    }
   }
 
   // Hair on top: shapes with planes; dark hair takes the cool highlights on the lit side.
@@ -448,7 +494,6 @@ export function drawPortrait(look: PortraitLook, jersey: string, trim: string): 
   }
   if (h === 'bald') { set(m0 - 4, 7, SK[6]); set(m0 - 3, 7, SK[6]); set(m0 - 4, 8, SK[5]); }
 
-  if (has('eyeBlack')) for (const s of [-1, 1]) { const ex = Math.round(cx + s * 5 - 0.5); for (let i = -2; i <= 2; i++) { set(ex + i, 24, [24, 22, 26]); set(ex + i, 25, i < 2 ? [24, 22, 26] : SK[2]); } }
   if (look.glasses && look.glasses !== 'none') {
     const F: RGB[] = [[28, 26, 30], [70, 70, 78]];
     const round = look.glasses === 'round';
@@ -477,6 +522,45 @@ export function drawPortrait(look: PortraitLook, jersey: string, trim: string): 
       const d = Math.abs(x + 0.5 - cx);
       if (d <= B.hw + 2.5) { set(x, 15, V2[x < cx ? 2 : 1]); if (d <= B.hw + 1.5) set(x, 16, V2[0]); }
       if (d <= B.hw - 0.5 && inHead(x, 17)) set(x, 17, mix(get(x, 17), [0, 0, 0], 0.3));
+    }
+  }
+  const hwColor = (c: string | undefined, def: string) => (c === 'jersey' ? jersey : c === 'trim' ? trim : c ?? def);
+  // Players' headwear (user, 2026-11-30): a skullcap / durag ("cap"), snug over the head with a seam down the middle and
+  // a sheen on the lit side; or a wide headband across the forehead with the hair above it and falling over its top.
+  if (look.headwear === 'cap') {
+    const W = ramp(hexRgb(hwColor(look.headwearColor, '#1c1c20')), 5, { dark: 0.16, light: 0.2 });
+    for (let y = 0; y <= 18; y++) for (let x = 0; x < S; x++) {
+      const d = Math.abs(x + 0.5 - cx), rx = B.hw + 0.9, ry = 15 - top + 1.2;
+      const w = y < 15 ? rx * Math.pow(Math.max(0, 1 - Math.pow((15 - y) / ry, 2.6)), 1 / 2.6) : hwAt(y) + 0.5;
+      const front = 13.2 + (d > 5 ? (d - 5) * 0.5 : 0); // the front edge, low across the forehead, down to the ears
+      if (d > w || w < 2.5 || y > front) continue;
+      const ax = (x + 0.5 - cx) / w;
+      let v = 0.5 - ax * 0.42 + (y < 6 ? 0.1 : 0) - (y > front - 1.2 ? 0.18 : 0);
+      if (ax < -0.15 && ax > -0.55 && y > 3 && y < 10) v += 0.22; // the sheen
+      set(x, y, W[clamp(Math.round(v * 4), 0, 4)]);
+    }
+    for (let y = 1; y < 13; y++) set(Math.floor(cx), y, mix(get(Math.floor(cx), y), W[0], 0.6)); // the seam
+    for (let x = 0; x < S; x++) { const d = Math.abs(x + 0.5 - cx); const yb = Math.round(14.2 + (d > 5 ? (d - 5) * 0.5 : 0)); if (d <= B.hw - 0.5 && inHead(x, yb)) set(x, yb, mix(get(x, yb), [0, 0, 0], 0.22)); }
+  }
+  if (look.headwear === 'headband') {
+    const W = ramp(hexRgb(hwColor(look.headwearColor, '#f2f2f2')), 4, { dark: 0.26, light: 0.06 });
+    const y0 = 11, y1 = 15; // 5 rows, low across the forehead and around the head
+    for (let y = y0; y <= y1; y++) for (let x = 0; x < S; x++) {
+      const d = Math.abs(x + 0.5 - cx), w = hwAt(Math.max(y, top + 3)) + 0.7;
+      if (d > w) continue;
+      const ax = (x + 0.5 - cx) / w;
+      const v = 0.72 - ax * 0.4 - (y === y1 ? 0.25 : 0) - (Math.abs(ax) > 0.85 ? 0.25 : 0);
+      set(x, y, W[clamp(Math.round(v * 3), 0, 3)]);
+    }
+    for (let x = 0; x < S; x++) { const d = Math.abs(x + 0.5 - cx); if (d <= B.hw - 0.5 && inHead(x, y1 + 1)) set(x, y1 + 1, mix(get(x, y1 + 1), [0, 0, 0], 0.2)); }
+    // Hair falling over the band's top edge: strands of the hair color over its first rows, more for fuller hair.
+    const full = ['curls', 'twists', 'afro', 'locs', 'locsShort', 'flow', 'hightop', 'braids', 'mullet', 'manbun', 'sidepart', 'mohawk'].includes(h);
+    if (h !== 'bald' && h !== 'buzz') for (let x = 0; x < S; x++) {
+      const d = Math.abs(x + 0.5 - cx), w = hwAt(y0) + 0.7;
+      if (d > w - 0.5) continue;
+      const n = vnoise(x, 0, 2, 31);
+      const len = full ? (n > 0.6 ? 4 : n > 0.3 ? 3 : 2) : (n > 0.55 ? 2 : 1);
+      for (let k = 0; k < len; k++) set(x, y0 + k, HR[clamp(Math.round((0.55 - (x + 0.5 - cx) / w * 0.4) * 4) - k, 0, 4)]);
     }
   }
   return px;
@@ -557,7 +641,7 @@ export function drawSeated(look: PortraitLook, shirt: string, tableTop: number, 
   const W = SEAT_W, Hh = SEAT_H;
   const back = new Uint8ClampedArray(new ArrayBuffer(W * Hh * 4));
   const put = (px: Uint8ClampedArray, x: number, y: number, c: RGB) => { if (x < 0 || y < 0 || x >= W || y >= Hh) return; const i = (y * W + x) * 4; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255; };
-  const SK = ramp(SKIN[look.skin], 7, { dark: 0.3, light: 0.17, warm: 0.035, cool: look.skin < 2 ? 0.025 : 0.035, sat: look.skin < 2 ? -0.14 : 0.1 });
+  const SK = ramp(SKIN[look.skin], 7, { dark: 0.3, light: 0.17, warm: 0.035, cool: look.skin < 8 ? 0.025 : 0.035, sat: look.skin < 8 ? -0.14 : 0.1 });
   const JR = ramp(hexRgb(shirt), 6, { dark: 0.26, light: 0.14 });
   const B = BUILDS[look.build];
   const cx = W / 2 - 0.5;

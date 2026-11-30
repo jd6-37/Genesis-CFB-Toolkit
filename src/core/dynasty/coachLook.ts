@@ -5,14 +5,17 @@
 import { rng } from './model';
 import type { DCoach } from './coaches';
 import { eyeColorFor, eyeRgb, type HeadshotLook } from './headshot';
-import { hexRgb, jawNeckFor, type Jaw, type Neck } from './portrait';
+import { BEARD_STYLES, HAIR_STYLES, hexRgb, jawNeckFor, skin16Of, type Beard, type Build, type Jaw, type Mouth, type Neck } from './portrait';
+import { HAIR_STYLE_LABELS } from './headshot';
+import { toneFor } from './appearance';
 
 export const COACH_HATS = ['none', 'visor', 'cap'] as const;
 export const COACH_HAT_LABELS: Record<(typeof COACH_HATS)[number], string> = { none: 'None', visor: 'Visor', cap: 'Cap' };
 export const COACH_GLASSES = ['none', 'square', 'round'] as const;
 export const COACH_GLASSES_LABELS: Record<(typeof COACH_GLASSES)[number], string> = { none: 'None', square: 'Square', round: 'Round' };
-export const COACH_HAIR = ['short', 'buzz', 'fade', 'thinning', 'bald', 'curls', 'sidepart', 'flattop'] as const;
-export const COACH_HAIR_LABELS: Record<(typeof COACH_HAIR)[number], string> = { short: 'Short', buzz: 'Buzz', fade: 'Fade', thinning: 'Thinning', bald: 'Bald', curls: 'Curls', sidepart: 'Side part', flattop: 'Flat-top' };
+/** Every player hair style and thinning (user, 2026-11-30: "coaches: need all the facial structure and hair options that the players have"). */
+export const COACH_HAIR = ['thinning', ...HAIR_STYLES] as const;
+export const COACH_HAIR_LABELS: Record<(typeof COACH_HAIR)[number], string> = { thinning: 'Thinning', ...HAIR_STYLE_LABELS };
 /** Dark, brown, salt and pepper, gray, white. */
 const COACH_HAIR_COLORS = ['#241a15', '#553522', '#6a6662', '#8e8a86', '#c4c2be'];
 export const COACH_HAIR_COLOR_LABELS = ['Dark', 'Brown', 'Salt and pepper', 'Gray', 'White'] as const;
@@ -24,8 +27,12 @@ export interface CoachLookEdit {
   glasses?: (typeof COACH_GLASSES)[number];
   hair?: (typeof COACH_HAIR)[number];
   hairColor?: number;
+  /** The old four-tone skin (0-3); skin16 (0-15) wins when set. */
   skin?: number;
-  beard?: 'none' | 'stubble' | 'mustache' | 'goatee' | 'beard';
+  skin16?: number;
+  beard?: Beard;
+  build?: Build;
+  mouth?: Mouth;
   /** Young (under 45), middle-aged (45-59) or older (60 and up) by his age; the user can change it. */
   age?: 'young' | 'middle' | 'older';
   /** Face and neck shape (user, 2026-11-29: as players have). */
@@ -33,7 +40,7 @@ export interface CoachLookEdit {
   neck?: Neck;
 }
 export const COACH_AGES = ['young', 'middle', 'older'] as const;
-export const COACH_BEARDS = ['none', 'stubble', 'mustache', 'goatee', 'beard'] as const;
+export const COACH_BEARDS = BEARD_STYLES;
 
 /** The generated choices: from his id, and his age for the hair color, thinning and lines. */
 export function coachLookChoices(c: Pick<DCoach, 'id' | 'born' | 'look'>, year: number): Required<CoachLookEdit> {
@@ -53,8 +60,14 @@ export function coachLookChoices(c: Pick<DCoach, 'id' | 'born' | 'look'>, year: 
   // Jaw and neck: the same draws coachLook has always made (so no coach's face changes), now editable.
   const r2 = rng((Math.imul(c.id + 11, 0x7feb352d) ^ 0x846ca68b) >>> 0);
   const { jaw, neck } = jawNeckFor('QB', r2(), r2());
-  const gen: Required<CoachLookEdit> = { hat, glasses, hair, hairColor, skin, beard, age: ageLook, jaw, neck };
-  return { ...gen, ...(c.look ?? {}) };
+  // His 16-tone skin from his own draw in his half (White 1-8, Black 7-16), and his mouth as before.
+  const skin16 = toneFor(skin >= 2, 'QB', rng((Math.imul(c.id + 31, 0x4cf5ad43) ^ 0x3c6ef372) >>> 0)());
+  const mouth: Mouth = age >= 60 ? 'serious' : (['neutral', 'smile', 'serious'] as const)[c.id % 3];
+  const gen: Required<CoachLookEdit> = { hat, glasses, hair, hairColor, skin, skin16, beard, age: ageLook, jaw, neck, build: 'medium', mouth };
+  const out = { ...gen, ...(c.look ?? {}) };
+  // A stored four-tone skin (before 2026-11-30) still decides the tone when no 16-tone one was set.
+  if (c.look?.skin !== undefined && c.look.skin16 === undefined) out.skin16 = skin16Of(c.look.skin);
+  return out;
 }
 
 /** The headshot look for drawHeadshot (headshot.ts); hat colors are the team's (or gray without a team). */
@@ -64,10 +77,10 @@ export function coachLook(c: Pick<DCoach, 'id' | 'born' | 'look'>, year: number,
   const r = rng((Math.imul(c.id + 11, 0x7feb352d) ^ 0x846ca68b) >>> 0);
   r(); r(); // the jaw and neck draws (coachLookChoices), kept so the eye color stays the same
   return {
-    skin: ch.skin, build: 'medium', jaw: ch.jaw, neck: ch.neck, age: ch.age,
+    skin: ch.skin16, build: ch.build, jaw: ch.jaw, neck: ch.neck, age: ch.age,
     hair: ch.hair === 'thinning' ? 'short' : ch.hair, thinning: ch.hair === 'thinning',
     hairColor: hexRgb(COACH_HAIR_COLORS[ch.hairColor] ?? COACH_HAIR_COLORS[0]),
-    beard: ch.beard, mouth: age >= 60 ? 'serious' : (['neutral', 'smile', 'serious'] as const)[c.id % 3], eyeColor: eyeRgb(eyeColorFor(ch.skin, r())),
+    beard: ch.beard, mouth: ch.mouth, eyeColor: eyeRgb(eyeColorFor(ch.skin, r())),
     hat: ch.hat, hatColors: colors ?? ['#3a3d44', '#c8cacf'], glasses: ch.glasses,
   };
 }

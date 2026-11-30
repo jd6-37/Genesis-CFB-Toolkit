@@ -2,8 +2,10 @@
 // mockups" canvas): the Coaches page (every coach, by job) and a page per coach (ratings against the average
 // head coach, his record and career, real seasons marked IRL).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AGE_LABELS, BEARD_LABELS, drawHeadshot, HEAD_SIZE, JAWS, NECKS, SIZE_LABELS } from '../../core/dynasty/headshot';
-import { COACH_GLASSES, COACH_GLASSES_LABELS, COACH_HAIR, COACH_HAIR_COLOR_LABELS, COACH_HAIR_LABELS, COACH_HATS, COACH_HAT_LABELS, COACH_AGES, COACH_BEARDS, SKIN_LABELS, coachLook, coachLookChoices } from '../../core/dynasty/coachLook';
+import { AGE_LABELS, BEARD_LABELS, BUILD_LABELS, BUILDS, drawHeadshot, HEAD_SIZE, JAWS, MOUTH_LABELS, MOUTHS, NECKS, SIZE_LABELS } from '../../core/dynasty/headshot';
+import { SKIN16 } from '../../core/dynasty/portrait';
+import { SwatchPicker } from '../../ui/swatches';
+import { COACH_GLASSES, COACH_GLASSES_LABELS, COACH_HAIR, COACH_HAIR_COLOR_LABELS, COACH_HAIR_LABELS, COACH_HATS, COACH_HAT_LABELS, COACH_AGES, COACH_BEARDS, coachLook, coachLookChoices } from '../../core/dynasty/coachLook';
 import { SCHOOL_COLORS } from '../../core/dynasty/schoolColors';
 import {
   COACH_RATINGS, COACH_RATING_HELPS, COACH_RATING_LABELS, coachAge, coachOvr, coachRecord, dynastySeasons, headCoachField, type DCoach,
@@ -483,7 +485,7 @@ function PlayerCareer({ id, drafted }: { id: number; drafted: boolean }) {
 }
 
 /** Edit a coach's headshot (any time; only the app's portrait, nothing goes into the ROM). */
-function EditCoachLook({ c }: { c: DCoach }) {
+export function EditCoachLook({ c }: { c: DCoach }) {
   const { d, v, commit } = useDyn();
   const [open, setOpen] = useState(false);
   const year = d.offseason ? d.offseason.year + 1 : v.season.year;
@@ -496,8 +498,10 @@ function EditCoachLook({ c }: { c: DCoach }) {
       <Select label="Glasses" value={ch.glasses} onChange={(x) => set({ glasses: x as typeof ch.glasses })} options={COACH_GLASSES.map((x) => ({ value: x, label: COACH_GLASSES_LABELS[x] }))} />
       <Select label="Hair" value={ch.hair} onChange={(x) => set({ hair: x as typeof ch.hair })} options={COACH_HAIR.map((x) => ({ value: x, label: COACH_HAIR_LABELS[x] }))} />
       <Select label="Hair color" value={String(ch.hairColor)} onChange={(x) => set({ hairColor: Number(x) })} options={COACH_HAIR_COLOR_LABELS.map((x, i) => ({ value: String(i), label: x }))} />
-      <Select label="Skin tone" value={String(ch.skin)} onChange={(x) => set({ skin: Number(x) })} options={SKIN_LABELS.map((x, i) => ({ value: String(i), label: x }))} />
+      <SwatchPicker label="Skin tone" colors={SKIN16} value={ch.skin16} onChange={(i) => set({ skin16: i })} name={(i) => `Tone ${i + 1}`} />
       <Select label="Facial hair" value={ch.beard} onChange={(x) => set({ beard: x as typeof ch.beard })} options={COACH_BEARDS.map((x) => ({ value: x, label: BEARD_LABELS[x] }))} />
+      <Select label="Expression" value={ch.mouth} onChange={(x) => set({ mouth: x as typeof ch.mouth })} options={MOUTHS.map((m) => ({ value: m, label: MOUTH_LABELS[m] }))} />
+      <Select label="Build" value={ch.build} onChange={(x) => set({ build: x as typeof ch.build })} options={BUILDS.map((b) => ({ value: b, label: BUILD_LABELS[b] }))} />
       <Select label="Jaw" value={ch.jaw} onChange={(x) => set({ jaw: x as typeof ch.jaw })} options={JAWS.map((j) => ({ value: j, label: SIZE_LABELS[j] }))} />
       <Select label="Neck" value={ch.neck} onChange={(x) => set({ neck: x as typeof ch.neck })} options={NECKS.map((n) => ({ value: n, label: SIZE_LABELS[n] }))} />
       <Select label="Age" value={ch.age} onChange={(x) => set({ age: x as typeof ch.age })} options={COACH_AGES.map((x) => ({ value: x, label: AGE_LABELS[x] }))} />

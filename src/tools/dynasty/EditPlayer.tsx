@@ -3,8 +3,9 @@
 import { Button, Check, Confirm, Field, Note, Select, SubHead } from '../../ui';
 import { useState } from 'react';
 import { applyEdits, editLock, editLook, newSkin, type PlayerEdit } from '../../core/dynasty/edit';
-import { AGE_LABELS, AGES, BEARD_LABELS, BEARD_STYLES, EYE_COLOR_LABELS, HAIR_COLOR_LABELS, HAIR_STYLE_LABELS, HAIR_STYLES, JAWS, lookChoices, MOUTH_LABELS, MOUTHS, NECKS, SIZE_LABELS, type LookEdit } from '../../core/dynasty/headshot';
-import { SKIN_TONES } from '../../core/dynasty/appearance';
+import { AGE_LABELS, AGES, BEARD_LABELS, BEARD_STYLES, EYE_COLOR_LABELS, HAIR_COLOR_LABELS, HAIR_STYLE_LABELS, HAIR_STYLES, HEADWEAR, HEADWEAR_COLOR_LABELS, HEADWEAR_LABELS, JAWS, lookChoices, MOUTH_LABELS, MOUTHS, NECKS, SIZE_LABELS, type LookEdit } from '../../core/dynasty/headshot';
+import { SKIN16 } from '../../core/dynasty/portrait';
+import { SwatchPicker } from '../../ui/swatches';
 import { CLASSES, type ClassYear, type DPlayer } from '../../core/dynasty/model';
 import { makeRecruit, POSITIONS, recruitTemplates } from '../../core/dynasty/offseason';
 import { GROUP_OF_ROLE, RATINGS, ratingScaleIsV8, roleOfPos, shownAt, shownOf, valueOfShown, type Ratings } from '../../core/dynasty/ratings';
@@ -145,13 +146,12 @@ export function AddPlayer({ team }: { team: number }) {
 export function EditLook({ p }: { p: DPlayer }) {
   const { d, commit } = useDyn();
   const [open, setOpen] = useState(false);
-  const [skin, setSkin] = useState(p.skin);
   const [look, setLook] = useState<Required<LookEdit>>(() => lookChoices(p));
   const [error, setError] = useState<string | null>(null);
   if (!open) {
-    return <Button variant="quiet" onClick={() => { setSkin(p.skin); setLook(lookChoices(p)); setOpen(true); }}>Edit appearance</Button>;
+    return <Button variant="quiet" onClick={() => { setLook(lookChoices(p)); setOpen(true); }}>Edit appearance</Button>;
   }
-  const draft: DPlayer = { ...p, skin, look };
+  const draft: DPlayer = { ...p, look };
   const save = async (change: Parameters<typeof editLook>[2]) => {
     try {
       setError(null);
@@ -163,13 +163,13 @@ export function EditLook({ p }: { p: DPlayer }) {
   };
   const pick = <K extends keyof LookEdit>(k: K, v: Required<LookEdit>[K]) => setLook({ ...look, [k]: v });
   return (
-    <form className="dy-edit dy-look" onSubmit={(e) => { e.preventDefault(); void save({ skin, look }); }}>
+    <form className="dy-edit dy-look" onSubmit={(e) => { e.preventDefault(); void save({ look }); }}>
       <SubHead>Appearance</SubHead>
       <p className="dy-dim dy-small">Only the app's portrait: nothing here changes the game.</p>
       <div className="dy-look-body">
         <Headshot p={draft} size={120} />
         <div className="dy-edit-grid">
-          <Select label="Skin tone" value={skin} options={SKIN_TONES.map((t, i) => ({ value: i, label: t.label }))} onChange={(x) => setSkin(Number(x))} />
+          <SwatchPicker label="Skin tone" colors={SKIN16} value={look.skin16} onChange={(i) => pick('skin16', i)} name={(i) => `Tone ${i + 1}`} />
           <Select label="Hair" value={look.hair} options={HAIR_STYLES.map((h) => ({ value: h, label: HAIR_STYLE_LABELS[h] }))} onChange={(x) => pick('hair', x as Required<LookEdit>['hair'])} />
           <Select label="Hair color" value={look.hairColor} options={HAIR_COLOR_LABELS.map((h, i) => ({ value: i, label: h }))} onChange={(x) => pick('hairColor', Number(x))} />
           <Select label="Facial hair" value={look.beard} options={BEARD_STYLES.map((b) => ({ value: b, label: BEARD_LABELS[b] }))} onChange={(x) => pick('beard', x as Required<LookEdit>['beard'])} />
@@ -178,7 +178,8 @@ export function EditLook({ p }: { p: DPlayer }) {
           <Select label="Age" value={look.age} options={AGES.map((a) => ({ value: a, label: AGE_LABELS[a] }))} onChange={(x) => pick('age', x as Required<LookEdit>['age'])} />
           <Select label="Jaw" value={look.jaw} options={JAWS.map((j) => ({ value: j, label: SIZE_LABELS[j] }))} onChange={(x) => pick('jaw', x as Required<LookEdit>['jaw'])} />
           <Select label="Neck" value={look.neck} options={NECKS.map((n) => ({ value: n, label: SIZE_LABELS[n] }))} onChange={(x) => pick('neck', x as Required<LookEdit>['neck'])} />
-          <Check checked={look.eyeBlack} onChange={(v) => pick('eyeBlack', v)}>Eye black</Check>
+          <Select label="Headwear" value={look.headwear} options={HEADWEAR.map((h) => ({ value: h, label: HEADWEAR_LABELS[h] }))} onChange={(x) => pick('headwear', x as Required<LookEdit>['headwear'])} />
+          {look.headwear !== 'none' && <Select label="Headwear color" value={look.headwearColor} options={HEADWEAR_COLOR_LABELS.map((h, i) => ({ value: i, label: h }))} onChange={(x) => pick('headwearColor', Number(x))} />}
           <Check checked={look.earring} onChange={(v) => pick('earring', v)}>Earrings</Check>
           <Check checked={look.chain} onChange={(v) => pick('chain', v)}>Chain</Check>
         </div>

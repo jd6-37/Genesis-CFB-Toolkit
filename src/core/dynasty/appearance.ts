@@ -22,6 +22,26 @@ export const SKIN_TONES = [
 ] as const;
 export const skinFor = (black: boolean, r: () => number) => (black ? 2 : 0) + (r() < 0.5 ? 0 : 1);
 
+/**
+ * The portrait's skin tone on the 16-tone scale (SKIN16 in portrait.ts; user, 2026-11-30): White players 1-8,
+ * Black players 7-16 (7-8 shared), weighted by real 2026 rosters (the Rosters lane's reads of 50 teams' headshots,
+ * rosters-2026/appearance, 5,662 players, on the app's palette; the shared tones counted half to each). White
+ * players' tones hardly differ by position, so one list (QB, TE, OL, K, P, where most are White); Black players' by
+ * position group (linemen darker, defensive backs and receivers a little lighter). Indexes 0-15 = tones 1-16.
+ */
+const WHITE_TONES = [11, 57, 13, 5, 6, 6, 1, 1]; // tones 1-8
+const BLACK_TONES: Record<string, number[]> = { // tones 7-16
+  ALL: [2, 3, 8, 11, 23, 29, 18, 5, 1, 1],
+  RB: [1, 3, 8, 10, 25, 30, 17, 5, 2, 1], WR: [1, 5, 9, 13, 24, 26, 17, 3, 1, 1], OL: [2, 3, 5, 9, 17, 32, 23, 8, 1, 1],
+  DL: [1, 2, 8, 8, 18, 31, 24, 6, 1, 1], LB: [3, 3, 7, 11, 25, 26, 18, 7, 1, 1], CB: [1, 3, 8, 13, 30, 28, 12, 3, 1, 1],
+  S: [1, 4, 9, 14, 26, 30, 14, 1, 1, 1],
+};
+const TONE_GROUP: Record<string, string> = { HB: 'RB', FB: 'RB', WR: 'WR', LT: 'OL', LG: 'OL', C: 'OL', RG: 'OL', RT: 'OL', LE: 'DL', RE: 'DL', DT: 'DL', LOLB: 'LB', MLB: 'LB', ROLB: 'LB', CB: 'CB', FS: 'S', SS: 'S' };
+const pickIdx = (w: number[], x: number) => { let t = x * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if ((t -= w[i]) < 0) return i; return w.length - 1; };
+/** A tone (0-15) for a White or Black player at a position from a 0-1 draw. */
+export const toneFor = (black: boolean, pos: string, x: number) =>
+  black ? 6 + pickIdx(BLACK_TONES[TONE_GROUP[pos] ?? 'ALL'] ?? BLACK_TONES.ALL, x) : pickIdx(WHITE_TONES, x);
+
 const ODDS = NAME_ODDS as { first: Record<string, number>; last: Record<string, number> };
 const BASE = 0.13;
 const logit = (p: number) => Math.log(p / (1 - p));
