@@ -76,7 +76,7 @@ export function eyeColorFor(skin: number, r: number): number {
 }
 
 /** The generated choices (what the editor shows before any change), with the player's changes on top. */
-export function lookChoices(p: Pick<DPlayer, 'id' | 'skin' | 'pos' | 'cls' | 'look' | 'lookV'>): Required<LookEdit> {
+export function lookChoices(p: Pick<DPlayer, 'id' | 'skin' | 'pos' | 'cls' | 'look' | 'lookV' | 'real'>): Required<LookEdit> {
   const r = rng((Math.imul(p.id, 0x9e3779b1) ^ 0x5bd1e995) >>> 0);
   const skin = Math.max(0, Math.min(3, p.skin));
   let hairColor = skin < 2 ? Math.floor(r() * 5) : [0, 0, 1, 4][Math.floor(r() * 4)];
@@ -111,7 +111,8 @@ export function lookChoices(p: Pick<DPlayer, 'id' | 'skin' | 'pos' | 'cls' | 'lo
     hair, hairColor, beard, mouth, age: 'young', jaw, neck, skin16: toneOf(p), headwear, headwearColor,
     eyeColor: eyeColorFor(skin, d[2]), earring: d[3] < 0.15, chain: d[4] < 0.08,
   };
-  return { ...gen, ...(p.look ?? {}) };
+  // His real look (2026 starting players, realLooks.ts), then the user's own changes.
+  return { ...gen, ...(p.real ?? {}), ...(p.look ?? {}) };
 }
 
 /** His generated tone (0-15): from his ID, in his half (White 1-8, Black 7-16) and weighted by position (toneFor). */
@@ -120,7 +121,7 @@ export function toneOf(p: Pick<DPlayer, 'id' | 'skin' | 'pos'>): number {
 }
 
 /** A player's look for drawHeadshot. */
-export function lookOf(p: Pick<DPlayer, 'id' | 'skin' | 'pos' | 'cls' | 'look' | 'lookV'>): HeadshotLook {
+export function lookOf(p: Pick<DPlayer, 'id' | 'skin' | 'pos' | 'cls' | 'look' | 'lookV' | 'real'>): HeadshotLook {
   const c = lookChoices(p);
   let hairColor = hexRgb(HAIR[c.hairColor] ?? HAIR[0]);
   if (c.age === 'older' && c.hairColor !== 6) hairColor = hairColor.map((v, i) => Math.round(v * 0.4 + hexRgb(HAIR[6])[i] * 0.6));

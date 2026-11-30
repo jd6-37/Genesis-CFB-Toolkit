@@ -103,8 +103,9 @@ export function drawPortrait(look: PortraitLook, jersey: string, trim: string): 
   const SK = ramp(SKIN[look.skin], 7, { dark: 0.3, light: 0.17, warm: 0.035, cool: look.skin < 8 ? 0.025 : 0.035, sat: look.skin < 8 ? -0.14 : 0.1 });
   const HC = look.hairColor;
   const dark = toHsl(HC)[2] < 0.15;
-  // Dark hair takes cool highlights (blue-gray), lighter hair warm ones.
-  const HR: RGB[] = dark ? [mix(HC, [0, 0, 0], 0.4), HC, mix(HC, [40, 52, 74], 0.55), mix(HC, [76, 92, 118], 0.6), mix(HC, [118, 134, 156], 0.55)] : ramp(HC, 5, { dark: 0.22, light: 0.2 });
+  // Dark hair takes neutral, slightly cool highlights (user, 2026-11-30: the earlier blue-gray ones made black hair
+  // read as navy), lighter hair warm ones.
+  const HR: RGB[] = dark ? [mix(HC, [0, 0, 0], 0.4), HC, mix(HC, [46, 46, 50], 0.5), mix(HC, [74, 74, 80], 0.5), mix(HC, [106, 106, 112], 0.45)] : ramp(HC, 5, { dark: 0.22, light: 0.2 });
   const JR = ramp(hexRgb(jersey), 5, { dark: 0.22, light: 0.14 });
   const TR = ramp(hexRgb(trim), 4, { dark: 0.2, light: 0.1 });
   const B = { ...BUILDS[look.build] };
