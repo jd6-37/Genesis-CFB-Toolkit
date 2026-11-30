@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { useContext } from 'react';
 import { Ctx } from '../ui';
 import { DynastyStory } from './sampleDynasty';
-import { Coach, CoachHeadshot } from '../CoachPages';
+import { Coach, CoachHeadshot, TeamCoach } from '../CoachPages';
 import { coachLookChoices } from '../../../core/dynasty/coachLook';
 
 const meta: Meta = { title: 'Dynasty/Coach hat logo' };
@@ -35,3 +35,11 @@ function CoachPageHead() {
   return <Coach id={c.id} />;
 }
 export const CoachPage: S = { render: (_, c) => <DynastyStory stage="season" dark={dark(c.globals)}>{() => <CoachPageHead />}</DynastyStory> };
+
+/** The team page's coach box (48 px headshot inline with his name): the logo stays on the cap. */
+function TeamBox() {
+  const { d, v } = useContext(Ctx)!;
+  const c = d.coaches!.find((x) => x.team !== null && coachLookChoices(x, v.season.year).hat === 'cap')!;
+  return <TeamCoach team={c.team!} />;
+}
+export const TeamCoachBox: S = { render: (_, c) => <DynastyStory stage="season" dark={dark(c.globals)}>{() => <TeamBox />}</DynastyStory> };

@@ -2,7 +2,7 @@
 import { fcsLabel } from '../../core/dynasty/fcs';
 import { VersionPick, type Upgrader } from './Upgrade';
 import { Button, Confirm, Field, Note, PageHead, Select, StepNav, Steps, SubHead, Table, Tabs } from '../../ui';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DPlayer, Dynasty, OffseasonEvent } from '../../core/dynasty/model';
 import {
   applyCuts, cancelOffseason, finishCoachXp, classRankings, cutOrder, cutProblems, finishOffseason, recruitTemplates, runSigningDay,
@@ -236,6 +236,7 @@ export function Offseason({ actions, busy, arg }: { actions: OffseasonActions; b
   return (
     <section className={['recruiting', 'portal'].includes(st.step) || (st.step === 'cuts' && !st.cutsPicked) ? 'dy-off dy-off-wide' : 'dy-off'}>
       <PageHead title={`Offseason ${st.year}`} />
+      <ScrollTopOn step={`${st.step}${st.cutsPicked ? "+training" : ""}`} />
       <OffSteps steps={stepList(st.mode === 'full', false, hasTransfers(d))} current={step} />
 
       {st.step === 'xp' && <><SubHead>Spend coach XP</SubHead><CoachXpStep busy={!!busy} onContinue={(x) => actions.run('Running the coaching carousel…', () => actions.commit(finishCoachXp(x)))} /></>}
@@ -933,4 +934,14 @@ function ProjectedDepth({ actions, busy }: { actions: OffseasonActions; busy: st
       </div>
     </>
   );
+}
+
+/** A new offseason step starts at the top of the page (user, 2026-11-30: "Start recruiting … loaded the next page but
+    didn't scroll me up to the top"); the first render (opening the page) leaves the scroll alone. */
+function ScrollTopOn({ step }: { step: string }) {
+  const last = useRef(step);
+  useEffect(() => {
+    if (last.current !== step) { last.current = step; window.scrollTo(0, 0); }
+  }, [step]);
+  return null;
 }
