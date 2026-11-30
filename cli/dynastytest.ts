@@ -1056,6 +1056,31 @@ if (user !== undefined) {
 const g1 = Rec.simRecruiting(f1, 1);
 assert.equal(g1.offseason!.recruiting!.week, 1);
 assert.ok(Object.values(g1.offseason!.recruiting!.prospects).some((p) => p.interest[user] > 0), 'the computer recruited for the user team');
+{
+  // A sim starts from the user's board (user, 2026-11-30): set points, pitches and offers stay; the computer
+  // spends what's left; the board it leaves is the next week's, and its points may be reweighted then.
+  const rs = f1.offseason!.recruiting!;
+  const far = rs.prospects.filter((p) => p.committed === null && !Rec.isTransfer(p) && p.stars === 1).slice(0, 3);
+  const pick = rs.prospects.find((p) => p.committed === null && !Rec.isTransfer(p) && p.stars >= 2 && !far.includes(p))!;
+  const board: Rec.TeamPlan = { points: { [far[0].id]: 40, [far[1].id]: 0, [far[2].id]: 0, [pick.id]: 30 }, offers: [pick.id], pitches: { [far[0].id]: 'academics' } };
+  const h1 = Rec.simRecruiting(f1, 1, { [user]: board });
+  const r1 = h1.offseason!.recruiting!;
+  const left = r1.plans[user];
+  const ctx = Rec.weekContext(f1, rs);
+  assert.ok(left.auto && far.every((p) => p.id in left.points), 'the board\'s prospects stay on it');
+  assert.equal(left.points[far[0].id], 40, 'set points stay');
+  assert.equal(left.pitches?.[far[0].id], 'academics', 'set pitch stays');
+  assert.ok(r1.prospects.find((p) => p.id === pick.id)!.offers.includes(user), 'the user\'s new offer is made');
+  const spent = Rec.planCost(f1, ctx, rs, user, left);
+  assert.ok(spent > RD.userPoints * 0.9 && spent <= RD.userPoints, `spends the rest of the week (${spent} of ${RD.userPoints})`);
+  assert.ok(Object.keys(left.points).length > 4, 'adds its own picks');
+  const h2 = Rec.simRecruiting(h1, 1);
+  const r2 = h2.offseason!.recruiting!;
+  const gone = far.filter((p) => r2.prospects.find((q) => q.id === p.id)!.committed === null);
+  assert.ok(gone.every((p) => p.id in r2.plans[user].points), 'next week starts from the board it left');
+  assert.ok(Object.keys(r2.plans[user].points).length <= RD.boardSize);
+  ok(`sim from the board: set points, pitch and offer kept, ${spent} of ${RD.userPoints} points spent, ${Object.keys(left.points).length} on the board`);
+}
 const g2 = Rec.simRecruiting(g1);
 assert.equal(g2.offseason!.recruiting!.week, RD.weeks);
 assert.equal(g2.offseason!.step, 'recruiting', 'signing day stays a step');

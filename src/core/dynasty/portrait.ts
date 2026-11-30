@@ -420,7 +420,8 @@ export function drawPortrait(look: PortraitLook, jersey: string, trim: string): 
     }
   } else if (h === 'locs') {
     shell(2.6, (x) => hairline(x) - 0.5, (x) => (x % 3 === 0 ? -0.18 : 0.04), 22);
-    for (const sx of [-9, -6, 6, 9]) for (let y = 12; y < 30; y++) { const x = Math.round(cx + sx - 0.5); set(x, y, HR[(y + sx) % 3 ? 2 : 1]); set(x + (sx < 0 ? -1 : 1), y, HR[0]); }
+    // Strands down over the face; the inner two end above the mustache (user, 2026-11-30).
+    for (const sx of [-9, -6, 6, 9]) for (let y = 12; y < (Math.abs(sx) < 7 ? 26 : 30); y++) { const x = Math.round(cx + sx - 0.5); set(x, y, HR[(y + sx) % 3 ? 2 : 1]); set(x + (sx < 0 ? -1 : 1), y, HR[0]); }
   } else if (h === 'cornrows' || h === 'braids') shell(1.2, (x) => hairline(x) - 0.5, (x) => ((x + 48) % 3 === 0 ? -0.3 : 0.08), 17);
   else if (h === 'flow') shell(2.4, (x) => hairline(x) - 1 + (x > cx + 1 ? 1 : 0), (x, y) => ((x + Math.floor(y / 3)) % 4 === 0 ? -0.15 : 0), 26);
   else if (h === 'hightop') {

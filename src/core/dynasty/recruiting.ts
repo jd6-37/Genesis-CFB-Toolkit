@@ -73,6 +73,8 @@ export interface TeamPlan {
   withdraw?: number[];
   /** NIL (nil.ts): the yearly dollars offered with a scholarship (new offers, or a changed amount). */
   nil?: Record<number, number>;
+  /** The computer made this plan for a simmed user team: next week it may reweight its points (simBoard). */
+  auto?: boolean;
 }
 
 /** The six pitches (conference prestige since 2026-11-21: confPrestige.ts). */
@@ -531,12 +533,27 @@ export const reactionValue = (R: OffseasonRules, x: PitchReaction, rank = 1) =>
       : x === 'good' ? R.pitchGood : x === 'ok' ? R.pitchOk : R.pitchBad;
 
 /** A CPU team's plan for the week: targets by need and level, points by fit and stars. */
-export function cpuPlan(d: Dynasty, rs: RecruitingState, ctx: WeekContext, team: number, r: Rand): TeamPlan {
+/**
+ * `board`: a simmed user team's board this week (user, 2026-11-30: "it would be nice if it at least tried to
+ * honor the board"; people choose how much of recruiting they do, then hand the rest of the week to the
+ * computer). Its prospects who haven't committed elsewhere stay targets, ahead of the computer's own; the
+ * points the user set (more than 0, and not a plan the computer made, `auto`) and pitches stay as set, and the
+ * computer spends what's left of the user's points on the rest; offers to the board are never taken back,
+ * and its new offers go first. The empty spots, and those of prospects who committed elsewhere, get the
+ * computer's usual picks.
+ */
+export function cpuPlan(d: Dynasty, rs: RecruitingState, ctx: WeekContext, team: number, r: Rand, board?: TeamPlan): TeamPlan {
   const R = rulesOf(d);
   const pres = ctx.prestige.get(team)!;
   const committed = rs.prospects.filter((p) => p.committed === team);
   const open = rs.spots[team] - committed.length;
-  if (open <= 0) return { points: {}, offers: [] };
+  const byIdAll = new Map(rs.prospects.map((p) => [p.id, p]));
+  const mine0 = (id: number) => byIdAll.get(id)?.committed === team;
+  // The user's own points this week (kept as set), and the board's prospects still to recruit.
+  const fixed: Record<number, number> = {};
+  if (board && !board.auto) for (const [k, v] of Object.entries(board.points)) if (v > 0 && byIdAll.has(+k) && !mine0(+k)) fixed[+k] = v;
+  const onBoard = board ? Object.keys(board.points).map(Number).filter((id) => { const p = byIdAll.get(id); return !!p && (p.committed === null || id in fixed); }) : [];
+  if (open <= 0) return board ? { points: fixed, offers: [], pitches: { ...board.pitches }, auto: true } : { points: {}, offers: [] };
   const counts: Record<string, number> = {};
   for (const [pos, list] of ctx.depth.get(team)!) counts[pos] = list.length;
   const maxStar = clamp(2 + Math.round(pres * 4), 1, 5);
@@ -557,26 +574,37 @@ export function cpuPlan(d: Dynasty, rs: RecruitingState, ctx: WeekContext, team:
   // About as many transfers as it lost (more in the cases portalExtra lists), then high-school players only.
   const lostCount = [...lost.values()].reduce((a, x) => a + x.length, 0);
   const takesTransfers = committed.filter((p) => isTransfer(p) && p.from !== team).length < Math.min(lostCount, portalLoss(R, rs.prospects, team)) + (ctx.portalExtra?.get(team) ?? R.portalExtra);
-  const cands = rs.prospects
+  const picks = rs.prospects
     .filter((p) => (p.committed === null || (p.committed !== team && p.stars >= 4 && ctx.stars.get(team)! > ctx.stars.get(p.committed)! + 1)) &&
       (isTransfer(p) && p.from !== team
         ? takesTransfers && (replaces(p) || (startsHere(p) && needAt(p) > -2) || (p.stars <= maxStar && p.stars >= minStar && needAt(p) > 0))
         : p.stars <= maxStar && p.stars >= minStar && needAt(p) > 0))
     .map((p) => ({ p, score: (isTransfer(p) ? R.portalPrefer * (replaces(p) ? 2 : startsHere(p) ? 1.4 : 1) : seenBy(d, p, team)) * (p.stars + 1) * (0.3 + fit(d, ctx, isTransfer(p) || seenBy(d, p, team) !== 1 ? p : asSeen(p), team)) * Math.max(needAt(p), isTransfer(p) ? 1 : 0) * (0.7 + 0.6 * r()) + (p.interest[team] ?? 0) / 400 }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, Math.min(R.boardSize, open + 6));
-  // Points go mostly to the best targets (score squared), up to the most one prospect can take.
-  const total = cands.reduce((a, c) => a + c.score * c.score, 0) || 1;
-  const points: Record<number, number> = {};
-  let left = R.cpuPoints;
-  for (const c of cands) {
+    .sort((a, b) => b.score - a.score);
+  // A simmed user team's board first (scored the same way, without the computer's filters), then its own picks.
+  const scoreOf = (p: Prospect) => (isTransfer(p) ? R.portalPrefer * (replaces(p) ? 2 : startsHere(p) ? 1.4 : 1) : seenBy(d, p, team)) * (p.stars + 1) * (0.3 + fit(d, ctx, isTransfer(p) || seenBy(d, p, team) !== 1 ? p : asSeen(p), team)) * Math.max(needAt(p), 1) * (0.7 + 0.6 * r()) + (p.interest[team] ?? 0) / 400;
+  const boardSet = new Set(onBoard);
+  const cands = [
+    ...onBoard.map((id) => ({ p: byIdAll.get(id)!, score: scoreOf(byIdAll.get(id)!) })).sort((a, b) => b.score - a.score),
+    ...picks.filter((c) => !boardSet.has(c.p.id)).slice(0, Math.max(0, Math.min(R.boardSize, open + 6) - onBoard.length)),
+  ].slice(0, Math.max(R.boardSize, onBoard.length));
+  // Points go mostly to the best targets (score squared), up to the most one prospect can take; a user's
+  // points stay as set, and the rest of the user's week (less scouting) goes to the others.
+  const free = cands.filter((c) => !(c.p.id in fixed));
+  const total = free.reduce((a, c) => a + c.score * c.score, 0) || 1;
+  const points: Record<number, number> = { ...fixed };
+  const budget = board ? Math.max(0, R.userPoints - (rs.scoutSpent?.[team] ?? 0) - planCost(d, ctx, rs, team, { points: fixed, offers: [] })) : R.cpuPoints;
+  let left = budget;
+  for (const c of free) {
     // What's left buys more with a prospect who costs less (in-state, pipeline).
     const share = pointCost(d, ctx, c.p, team);
-    const pts = Math.min(R.maxPerProspect, Math.floor(left / share), Math.round((R.cpuPoints * c.score * c.score) / total / share));
+    const pts = Math.min(R.maxPerProspect, Math.floor(left / share), Math.round((budget * c.score * c.score) / total / share));
     if (pts <= 0) continue;
     points[c.p.id] = pts;
     left -= costOf(d, ctx, c.p, team, pts);
   }
+  // The board's prospects stay on it even with no points this week (the board is the plan's prospects).
+  for (const id of onBoard) points[id] ??= 0;
   // Its pitch for each target, learned the way the user learns it (user, 2026-11-12: prestige shouldn't
   // make a school better at reading recruits): keep a pitch that got +, try one not tried yet over a ~,
   // never repeat − or ✗; with nothing better left, the best reaction so far.
@@ -584,6 +612,8 @@ export function cpuPlan(d: Dynasty, rs: RecruitingState, ctx: WeekContext, team:
   const memory = rs.reactions?.[team] ?? {};
   for (const c of cands) {
     if (!points[c.p.id]) continue;
+    const set = board && !board.auto ? board.pitches?.[c.p.id] : undefined;
+    if (set) { pitches[c.p.id] = set; continue; }
     const known = memory[c.p.id] ?? {};
     const pitch = learnedPitch(known, r, (k) => reactionValue(R, known[k]!, interestRank(R, c.p, k)), (k) => interestRank(R, c.p, k) === 1, R.pitchInterests, pitchesOf(d));
     if (pitch) pitches[c.p.id] = pitch;
@@ -592,10 +622,12 @@ export function cpuPlan(d: Dynasty, rs: RecruitingState, ctx: WeekContext, team:
   // schools for, takes the others back, and offers its best new targets while there is room.
   const targets = new Set(cands.map((c) => c.p.id));
   const mine = rs.prospects.filter((p) => p.committed === null && p.offers.includes(team));
-  const keep = mine.filter((p) => targets.has(p.id) || interestRanking(p).slice(0, 3).some((x) => x.team === team));
+  const keep = mine.filter((p) => targets.has(p.id) || boardSet.has(p.id) || (board && p.id in board.points) || interestRanking(p).slice(0, 3).some((x) => x.team === team));
   const kept = new Set(keep.map((p) => p.id));
   const room = offerCap(R, rs, team) - keep.length;
-  const fresh = cands.filter((c) => !c.p.offers.includes(team) && c.p.committed === null).slice(0, Math.max(0, room)).map((c) => c.p.id);
+  // The user's own new offers this week go first.
+  const asked = board && !board.auto ? board.offers.filter((id) => byIdAll.get(id)?.committed === null && !byIdAll.get(id)!.offers.includes(team)) : [];
+  const fresh = [...new Set([...asked, ...cands.filter((c) => !c.p.offers.includes(team) && c.p.committed === null).map((c) => c.p.id)])].slice(0, Math.max(0, room));
   // A prospect committed elsewhere whom it tries to flip keeps its offer (those don't count toward the cap).
   const flips = cands.filter((c) => c.p.committed !== null).map((c) => c.p.id);
   const withdraw = mine.filter((p) => !kept.has(p.id)).map((p) => p.id);
@@ -608,16 +640,16 @@ export function cpuPlan(d: Dynasty, rs: RecruitingState, ctx: WeekContext, team:
     const offers: number[] = [];
     for (const id of [...fresh, ...flips]) {
       const p = byId.get(id)!;
-      const want = Math.round(valueOf(p, rs.nil.market) * (rs.nil.offerRate ?? rs.nil.rate)[team] * (0.9 + 0.2 * r()));
+      const want = board && !board.auto && board.nil?.[id] ? board.nil[id] : Math.round(valueOf(p, rs.nil.market) * (rs.nil.offerRate ?? rs.nil.rate)[team] * (0.9 + 0.2 * r()));
       const dollars = Math.min(want, free);
       if (dollars < NIL.offerAtLeast * want) continue;
       nil[id] = dollars;
       free -= dollars;
       offers.push(id);
     }
-    return { points, offers, pitches, withdraw, nil };
+    return { points, offers, pitches, withdraw, nil, ...(board ? { auto: true } : {}) };
   }
-  return { points, offers: [...fresh, ...flips], pitches, withdraw };
+  return { points, offers: [...fresh, ...flips], pitches, withdraw, ...(board ? { auto: true } : {}) };
 }
 
 /** Why a user team's plan can't be used (empty when it can). */
@@ -739,7 +771,14 @@ export function runRecruitingWeek(d: Dynasty, rs0: RecruitingState, userPlans: R
   // Simmed user teams (`sim`) recruit as the computer does.
   for (const t of d.teams) {
     const own = d.userTeams.includes(t.index) && !sim.includes(t.index);
-    plans.set(t.index, own ? (userPlans[t.index] ?? { points: {}, offers: [] }) : cpuPlan(d, rs, ctx, t.index, r));
+    if (own) { plans.set(t.index, userPlans[t.index] ?? { points: {}, offers: [] }); continue; }
+    if (!d.userTeams.includes(t.index)) { plans.set(t.index, cpuPlan(d, rs, ctx, t.index, r)); continue; }
+    // A simmed user team: the computer starts from its board this week (cpuPlan), and the board it leaves
+    // is the one the page shows next week (user, 2026-11-30).
+    const board = userPlans[t.index] ?? (rs0.drafts?.week === rs0.week ? rs0.drafts.plans[t.index] : undefined) ?? rs0.plans[t.index] ?? { points: {}, offers: [] };
+    const plan = cpuPlan(d, rs, ctx, t.index, r, board);
+    plans.set(t.index, plan);
+    rs.plans[t.index] = { points: plan.points, offers: [], pitches: plan.pitches, auto: true };
   }
   for (const [team, plan] of plans) {
     for (const id of plan.withdraw ?? []) {
@@ -988,11 +1027,15 @@ export function recruitingWeek(d: Dynasty, userPlans: Record<number, TeamPlan>, 
   return { ...d, offseason: { ...st, recruiting: runRecruitingWeek(d, st.recruiting, userPlans, st.seed, sim) } };
 }
 
-/** Sims recruiting weeks for every user team (all that are left, or `weeks` of them); signing day stays a step. */
-export function simRecruiting(d: Dynasty, weeks = Infinity): Dynasty {
+/**
+ * Sims recruiting weeks for every user team (all that are left, or `weeks` of them); signing day stays a step.
+ * `boards` = the user teams' boards this week as the page has them (else their saved drafts or last plans):
+ * the computer starts from them (cpuPlan's `board`), and each week after from the board it left.
+ */
+export function simRecruiting(d: Dynasty, weeks = Infinity, boards: Record<number, TeamPlan> = {}): Dynasty {
   const W = rulesOf(d).weeks;
   let x = d;
-  for (let i = 0; i < weeks && x.offseason?.recruiting && x.offseason.recruiting.week < W; i++) x = recruitingWeek(x, {}, x.userTeams);
+  for (let i = 0; i < weeks && x.offseason?.recruiting && x.offseason.recruiting.week < W; i++) x = recruitingWeek(x, i === 0 ? boards : {}, x.userTeams);
   return x;
 }
 
