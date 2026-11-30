@@ -748,3 +748,9 @@ User, 2026-11-29/30: potential is a growth multiplier, not a cap ("If a HB is to
 - **Rules page:** Development has every number and a note (`RuleSection.warn`) on long-term balance and on Training focus and coaches; defaults and Reset follow the edition.
 - **Recruiting (local before this PR):** a gem's or bust's true ratings and potential are untouched, only his estimates are off (`SURPRISE` by stars: at least 2 OVR; at the top 2-4, lower down up to 8), listed stars follow the estimates (a star per 5 OVR off); computer schools read an offered prospect by their head coach's Recruiting (0.35-0.65 chance, `seenBy`); FCS signees train in the offseason they sign.
 - Insights post: `src/site/insights/player-development.mdx`.
+
+## Front page fixes (2026-11-30)
+
+- User: "leads the way" / "wrecks the game" don't fit a player of the losing team: the players of the week's second headline is "stands out in … loss" / "stands tall in … loss" when his team lost (`lost` in `stories`).
+- User: "Playoff field set" stayed all offseason: the field story only while the last played week is the conference title week (`week <= lastRegularWeek + 1`); the 1994 bowl lineup only until a bowl is played.
+- User: the ticker's empty space after the National Championship: "The YEAR season is complete. Next up: the offseason." and Start the offseason (to the Offseason page) while `seasonDone` and no offseason; from 640 px in the ticker (`.dy-ticker-done`), on phones its own row under it. Story Dynasty/Home.
