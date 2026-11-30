@@ -66,6 +66,21 @@ export const POS_TARGET: Record<string, number> = {
 export const POS_MIN: Record<string, number> = Object.fromEntries(Object.entries(POS_TARGET).map(([p, n]) => [p, n / 2]));
 export const POSITIONS = Object.keys(POS_TARGET);
 /**
+ * Recruiting combines the two sides of a position (user, 2026-11-30: "combine right and left sides of positions of
+ * prospects. So, just DE, T, G, OLB"): prospects, needs and filters use the group; a signee gets the side his new
+ * team needs more at signing day (`assignSides`, recruiting.ts). Same ratings on both sides.
+ */
+export const SIDE_GROUP: Record<string, string> = { LT: 'T', RT: 'T', LG: 'G', RG: 'G', LE: 'DE', RE: 'DE', LOLB: 'OLB', ROLB: 'OLB' };
+export const GROUP_SIDES: Record<string, string[]> = { T: ['LT', 'RT'], G: ['LG', 'RG'], DE: ['LE', 'RE'], OLB: ['LOLB', 'ROLB'] };
+/** The recruiting position: the group for a sided position, else the position. */
+export const recruitPos = (pos: string) => SIDE_GROUP[pos] ?? pos;
+export const RECRUIT_POSITIONS = [...new Set(POSITIONS.map(recruitPos))];
+export const RECRUIT_TARGET: Record<string, number> = Object.fromEntries(RECRUIT_POSITIONS.map((g) => [g, (GROUP_SIDES[g] ?? [g]).reduce((a, x) => a + POS_TARGET[x], 0)]));
+/** Starters in a recruiting position (one a side or a third of the target). */
+export const recruitStarters = (g: string) => (GROUP_SIDES[g] ?? [g]).reduce((a, x) => a + Math.max(1, Math.round((POS_TARGET[x] ?? 4) / 3)), 0);
+/** A real position for a recruiting position (the ratings are the same on both sides). */
+export const ratingPos = (g: string) => GROUP_SIDES[g]?.[0] ?? g;
+/**
  * Roster minimums by position group (user, 2026-11-12: "do we really need to require the user have 8
  * CBs? Maybe we set min per position"): every Active Roster spot plus a backup (two on the line); the
  * rest of the 64 is the team's choice. Cuts never go below these (nor below POS_MIN at a position).

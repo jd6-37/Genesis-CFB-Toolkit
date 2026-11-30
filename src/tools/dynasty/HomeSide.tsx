@@ -8,7 +8,7 @@ import { useMemo } from 'react';
 import { bowlOf, bowlWeek, INDEPENDENT, leaders, playerLines, playerName, standings, statValue, weekName, type PlayerLine, type StatCategory } from '../../core/dynasty/derive';
 import { bigGames, heismanLine, heismanWatch, playoffPicture } from '../../core/dynasty/outlook';
 import { preseasonHeisman } from '../../core/dynasty/heismanPre';
-import { classRankings, STAR_POINTS } from '../../core/dynasty/offseason';
+import { classRankings, recruitPos, STAR_POINTS } from '../../core/dynasty/offseason';
 import { TeamLink, href, playerOf, recordText, useDyn, Ranked } from './ui';
 import { preseasonPoll } from '../../core/dynasty/poll';
 
@@ -317,7 +317,7 @@ function Commitments() {
               <ul className="dy-side-list">
                 {mine.slice(0, 6).map((p) => (
                   <li key={p.id}>
-                    <span className="dy-stars" aria-label={`${p.stars} stars`}>{'★'.repeat(p.stars)}</span> {p.player.pos} {p.player.first} {p.player.last}
+                    <span className="dy-stars" aria-label={`${p.stars} stars`}>{'★'.repeat(p.stars)}</span> {recruitPos(p.player.pos)} {p.player.first} {p.player.last}
                   </li>
                 ))}
                 {mine.length > 6 && <li className="dy-dim">and {mine.length - 6} more</li>}
