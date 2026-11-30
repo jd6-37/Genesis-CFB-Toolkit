@@ -70,6 +70,8 @@ export interface DCoach {
   created?: boolean;
   /** Changes the user made to his generated headshot (coachLook.ts). */
   look?: import('./coachLook').CoachLookEdit;
+  /** His real look from 2026 photos (realLooks.ts, H-069; real 2026 coaches): between the generated look and `look`. */
+  real?: import('./coachLook').CoachLookEdit;
   /** A dynasty player who became a coach (spec, former players): his player id, and whether he was drafted. */
   formerPlayer?: { player: number; drafted: boolean };
 }

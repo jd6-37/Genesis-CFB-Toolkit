@@ -259,6 +259,29 @@ assert.deepEqual(createDynasty(rom, csv, { name: 'Test', seed: 1, id: 'test', cr
   assert.deepEqual(preseasonPoll(c27, c27.seasons[0])!.slice(0, 25).map((e) => e.team), preseasonPoll(c26, c26.seasons[0])!.slice(0, 25).map((e) => e.team), 'the ROM\'s real poll');
   ok('another starting year: seasons from 2027, the real 2026 coaches and poll');
 }
+// Real coach looks (H-069): every real 2026 coach gets his photo look; a blank sideline headwear keeps the seeded
+// hat; the first time it replaces an earlier edit; later edits win.
+{
+  const R = await import('../src/core/dynasty/realLooks');
+  const CL = await import('../src/core/dynasty/coachLook');
+  const looks = JSON.parse(readFileSync('public/data/coach-looks-2026.json', 'utf8'));
+  const c0 = withCoaches(d0, JSON.parse(readFileSync('public/data/coaches-2026.json', 'utf8')) as CoachData);
+  const smart0 = c0.coaches!.find((x) => x.key === 'kirby-smart-2026')!;
+  const edited = { ...c0, coaches: c0.coaches!.map((x) => (x.id === smart0.id ? { ...x, look: { hat: 'none' as const } } : x)) };
+  assert.ok(R.needsCoachLooks(edited));
+  const r = R.applyRealCoachLooks(edited, looks);
+  assert.equal(r.matched, c0.coaches!.filter((x) => x.key).length, 'every real coach');
+  assert.deepEqual(r.unmatched, []);
+  assert.ok(!R.needsCoachLooks(r.dynasty));
+  const smart = r.dynasty.coaches!.find((x) => x.key === 'kirby-smart-2026')!;
+  assert.equal(smart.look, undefined, 'the import wins over an earlier edit');
+  assert.equal(CL.coachLookChoices(smart, 2026).hat, 'visor');
+  const blank = Object.entries(looks.coaches as Record<string, unknown[]>).find(([, v]) => v[5] === '')![0];
+  const b = r.dynasty.coaches!.find((x) => x.key === blank)!;
+  assert.equal(CL.coachLookChoices(b, 2026).hat, CL.coachLookChoices({ ...b, real: undefined }, 2026).hat, 'blank headwear: the seeded hat');
+  assert.equal(CL.coachLookChoices({ ...smart, look: { hat: 'cap' } }, 2026).hat, 'cap', 'a later edit wins');
+  ok(`real coach looks: ${r.matched} coaches; Kirby Smart in a visor; blank headwear seeded`);
+}
 // Team OVRs are the ROM's.
 assert.equal(first.teamOvr!.length, 138);
 first.teamOvr!.forEach((r, t) => assert.deepEqual(r, readRating(rom, t)));

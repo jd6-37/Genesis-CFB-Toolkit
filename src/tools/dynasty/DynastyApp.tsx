@@ -1,6 +1,6 @@
 // The Dynasty section (/dynasty): a news site for the user's dynasty, kept in the browser, with its
 // own pages. Spec: docs/dynasty.md.
-import { applyRealLooks, loadRealLooks, needsRealLooks } from '../../core/dynasty/realLooks';
+import { needsRealLooks, withRealLooks } from '../../core/dynasty/realLooks';
 import { freezeAwards, HEISMAN } from '../../core/dynasty/awards';
 import { HeismanCeremony } from './HeismanCeremony';
 import { downloadRom } from '../shared/downloadRom';
@@ -265,9 +265,12 @@ export default function DynastyApp({ toolkitHref }: { toolkitHref: string }) {
   useEffect(() => {
     if (!looksId) return;
     let gone = false;
-    loadRealLooks().then((data) => {
-      const cur = latest.current; // applied to the dynasty as it is when the data arrives
-      if (!gone && cur && cur.id === looksId && needsRealLooks(cur)) void commit(applyRealLooks(cur, data).dynasty);
+    // Fetch the data first, then apply it to the dynasty as it is when the data arrives.
+    const cur0 = latest.current;
+    if (!cur0) return;
+    withRealLooks(cur0).then(() => {
+      const cur = latest.current;
+      if (!gone && cur && cur.id === looksId && needsRealLooks(cur)) return withRealLooks(cur).then((n) => { if (!gone) void commit(n); });
     }).catch(() => {});
     return () => { gone = true; };
   }, [looksId, commit]);

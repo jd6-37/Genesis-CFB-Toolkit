@@ -12,6 +12,7 @@
 // red hair is its own color (Red), from the rows noted reddish / red / auburn.
 import type { Dynasty, DPlayer } from './model';
 import type { LookEdit } from './headshot';
+import type { CoachLookEdit } from './coachLook';
 import { editionOf } from './edition';
 
 /** One player's row: slots in his team's 32 (empty = not one of them), his normalized name, then the look. */
@@ -37,8 +38,12 @@ const rowLook = (r: LookRow): LookEdit => ({
 /** The old four-tone skin (0-3, White 0-1, Black 2-3) nearest a 16-tone value (the old four are 3, 7, 11 and 14). */
 const fourOf = (t: number) => [2, 6, 10, 13].reduce((b, v, i) => (Math.abs(v - t) < Math.abs([2, 6, 10, 13][b] - t) ? i : b), 0);
 
-/** Whether the dynasty still needs this version of the looks. */
-export const needsRealLooks = (d: Dynasty): boolean => editionOf(d).id === '2026' && (d.realLooks ?? 0) < REAL_LOOKS_V;
+/** Whether the dynasty still needs this version of the player looks. */
+export const needsPlayerLooks = (d: Dynasty): boolean => editionOf(d).id === '2026' && (d.realLooks ?? 0) < REAL_LOOKS_V;
+/** Whether the dynasty still needs this version of the coach looks (H-069). */
+export const needsCoachLooks = (d: Dynasty): boolean => editionOf(d).id === '2026' && !!d.coaches?.length && (d.realCoachLooks ?? 0) < REAL_COACH_LOOKS_V;
+/** Whether the dynasty still needs either. */
+export const needsRealLooks = (d: Dynasty): boolean => needsPlayerLooks(d) || needsCoachLooks(d);
 
 /**
  * Gives a 2026 dynasty's starting players their real looks. Returns the dynasty and counts (players matched by slot
@@ -74,6 +79,56 @@ export function applyRealLooks(d: Dynasty, data: LooksData): { dynasty: Dynasty;
     return { ...rest, real: rowLook(row), skin: fourOf(row[2]) };
   });
   return { dynasty: { ...d, players, realLooks: REAL_LOOKS_V }, bySlot, byName, unmatched };
+}
+
+// The real 2026 coaches' looks (H-069, Rosters lane, 2026-11-30): public/data/coach-looks-2026.json, built by
+// cli/coachlooksdata.ts from the Mac's coaches/appearance/looks_2026.csv. A real coach (DCoach.key) gets his row as
+// `DCoach.real`. A blank sideline headwear keeps the app's seeded choice (user, 2026-11-30); so does a blank facial
+// hair. Same decisions as the players: existing dynasties too; the first time, the import wins over earlier edits.
+
+/** A coach's look: skin 0-15, hair color (COACH_HAIR_COLOR_LABELS; -1 = seeded), hair ('' = seeded: hidden under a cap), facial hair ('' = seeded), glasses, hat ('' = seeded). */
+export type CoachLookRow = [skin16: number, hairColor: number, hair: string, beard: string, glasses: string, hat: string];
+export interface CoachLooksData {
+  source: string;
+  coaches: Record<string, CoachLookRow>;
+}
+/** The version of the coach looks a dynasty has (Dynasty.realCoachLooks). */
+export const REAL_COACH_LOOKS_V = 1;
+
+/** Gives a 2026 dynasty's real coaches their real looks; returns the dynasty and counts. */
+export function applyRealCoachLooks(d: Dynasty, data: CoachLooksData): { dynasty: Dynasty; matched: number; unmatched: string[] } {
+  let matched = 0;
+  const unmatched: string[] = [];
+  const coaches = (d.coaches ?? []).map((c) => {
+    if (!c.key) return c;
+    const r = data.coaches[c.key];
+    if (!r) { unmatched.push(c.key); return c; }
+    matched++;
+    const real: CoachLookEdit = { skin16: r[0], skin: fourOf(r[0]), glasses: r[4] as CoachLookEdit['glasses'] };
+    if (r[1] >= 0) real.hairColor = r[1];
+    if (r[2]) real.hair = r[2] as CoachLookEdit['hair'];
+    if (r[3]) real.beard = r[3] as CoachLookEdit['beard'];
+    if (r[5]) real.hat = r[5] as CoachLookEdit['hat'];
+    const { look, ...rest } = c;
+    void look; // "for this time, imported wins" (user, 2026-11-30)
+    return { ...rest, real };
+  });
+  return { dynasty: { ...d, coaches, realCoachLooks: REAL_COACH_LOOKS_V }, matched, unmatched };
+}
+
+let coachCache: Promise<CoachLooksData> | null = null;
+/** The coach looks data (public/data/coach-looks-2026.json), fetched once. */
+export const loadRealCoachLooks = (): Promise<CoachLooksData> => (coachCache ??= fetch('/data/coach-looks-2026.json').then((r) => {
+  if (!r.ok) throw new Error(`coach-looks-2026.json: ${r.status}`);
+  return r.json() as Promise<CoachLooksData>;
+}));
+
+/** Brings a dynasty up to date with whichever looks it still needs. */
+export async function withRealLooks(d: Dynasty): Promise<Dynasty> {
+  let out = d;
+  if (needsPlayerLooks(out)) out = applyRealLooks(out, await loadRealLooks()).dynasty;
+  if (needsCoachLooks(out)) out = applyRealCoachLooks(out, await loadRealCoachLooks()).dynasty;
+  return out;
 }
 
 let cache: Promise<LooksData> | null = null;

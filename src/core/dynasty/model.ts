@@ -244,6 +244,8 @@ export interface Dynasty {
   edition?: import('./edition').EditionId;
   /** The version of the real player looks its starting players have (realLooks.ts REAL_LOOKS_V; absent = none yet). */
   realLooks?: number;
+  /** The version of the real coach looks its real coaches have (realLooks.ts REAL_COACH_LOOKS_V; absent = none yet). */
+  realCoachLooks?: number;
   /** Protected rivalries the user set (schedule.ts setRivalries); absent = the edition's built-in list. */
   rivalries?: import('./rivalries').Rivalry[];
   id: string;
