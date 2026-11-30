@@ -220,7 +220,7 @@ function drawScene(head: Uint8ClampedArray, look: Parameters<typeof drawSeated>[
   }
   // The caps of his next two schools on the table at either end.
   caps.forEach((cap, n) => {
-    const ox = n === 0 ? 2 : SW - TABLE_CAP_W - 2, oy = TABLE_TOP + 6 - TABLE_CAP_H;
+    const ox = n === 0 ? 1 : SW - TABLE_CAP_W - 1, oy = TABLE_TOP + 6 - TABLE_CAP_H;
     for (let y = 0; y < TABLE_CAP_H; y++) for (let x = 0; x < TABLE_CAP_W; x++) { const k = (y * TABLE_CAP_W + x) * 4; if (cap[k + 3]) set(ox + x, oy + y, [cap[k], cap[k + 1], cap[k + 2]]); }
   });
   return px;
@@ -236,9 +236,9 @@ export function CommitScene({ p, team }: { p: Prospect; team: number }) {
   useEffect(() => {
     const c = ref.current?.getContext('2d');
     if (!c) return;
-    const look = { ...lookOf(p.player), hat: 'cap' as const, hatColors: [main, trim] as [string, string], capPlain: true };
+    const look = { ...lookOf(p.player), hat: 'cap' as const, hatColors: [main, trim] as [string, string], capPlain: true, headwear: 'none' as const };
     const head = drawHeadshot(look, SHIRT, SHIRT_COLLAR);
-    c.putImageData(new ImageData(drawScene(head, look, p.player, main, caps.map((t) => drawTableCap(mainColor(d, t), trimOf(d, t)))), SW, SH), 0, 0);
+    c.putImageData(new ImageData(drawScene(head, look, p.player, main, caps.map((t) => drawTableCap(mainColor(d, t), trimOf(d, t), look.build ?? 'medium'))), SW, SH), 0, 0);
   }, [p, main, trim, caps.join(), d]);
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
   return (
@@ -247,7 +247,7 @@ export function CommitScene({ p, team }: { p: Prospect; team: number }) {
       <canvas ref={ref} width={SW} height={SH} role="img" aria-label={`${p.player.first} ${p.player.last} at a table in a ${d.teams[team].school} cap`} />
       <span className="dy-ww-logo" style={{ left: pct(SW / 2, SW), top: pct(8.5, SH) }}><TeamMark team={team} size={21} exact /></span>
       {caps.map((t, n) => (
-        <span key={t} className="dy-ww-logo" title={d.teams[t].school} style={{ left: pct(n === 0 ? 3 + TABLE_CAP_W / 2 : SW - 3 - TABLE_CAP_W / 2, SW), top: pct(tableTopFor(p.player.heightIn) + 6 - TABLE_CAP_H + 6.5, SH) }}><TeamMark team={t} size={21} exact /></span>
+        <span key={t} className="dy-ww-logo" title={d.teams[t].school} style={{ left: pct(n === 0 ? 1 + TABLE_CAP_W / 2 : SW - 1 - TABLE_CAP_W / 2, SW), top: pct(tableTopFor(p.player.heightIn) + 6 - TABLE_CAP_H + 8.5, SH) }}><TeamMark team={t} size={21} exact /></span>
       ))}
     </div>
   );

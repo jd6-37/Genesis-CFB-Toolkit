@@ -510,6 +510,14 @@ export function drawPortrait(look: PortraitLook, jersey: string, trim: string): 
     const [hc, ht] = look.hatColors ?? [jersey, trim];
     const V = ramp(hexRgb(hc), 4, { dark: 0.2, light: 0.12 }), V2 = ramp(hexRgb(ht), 3, { dark: 0.2, light: 0.1 });
     const cap = look.hat === 'cap';
+    // Under a cap no hair shows above the brim (user, 2026-11-30: "no hair showing outside of the hat (except if it's
+    // hanging out the bottom)"): hair there outside the crown goes back to the background.
+    if (cap) for (let y = 0; y <= 15; y++) for (let x = 0; x < S; x++) {
+      if (mask[y * S + x] === 1) continue; // the face stays; hair and its loose strands go
+      const d = Math.abs(x + 0.5 - cx), rx = B.hw + 1.2, ry = 15 - top + 2.2;
+      const w = y === 15 ? B.hw + 2.5 : rx * Math.pow(Math.max(0, 1 - Math.pow((15 - y) / ry, 2.6)), 1 / 2.6);
+      if (y < 1 || d > w || w < 3) { set(x, y, bg); mask[y * S + x] = 0; }
+    }
     for (let y = cap ? 1 : 10; y <= 14; y++) for (let x = 0; x < S; x++) {
       const d = Math.abs(x + 0.5 - cx), rx = B.hw + 1.2, ry = 15 - top + 2.2;
       const w = y < 15 ? rx * Math.pow(Math.max(0, 1 - Math.pow((15 - y) / ry, 2.6)), 1 / 2.6) : B.hw + 1;
@@ -533,7 +541,11 @@ export function drawPortrait(look: PortraitLook, jersey: string, trim: string): 
       const d = Math.abs(x + 0.5 - cx), rx = B.hw + 0.9, ry = 15 - top + 1.2;
       const w = y < 15 ? rx * Math.pow(Math.max(0, 1 - Math.pow((15 - y) / ry, 2.6)), 1 / 2.6) : hwAt(y) + 0.5;
       const front = 13.2 + (d > 5 ? (d - 5) * 0.5 : 0); // the front edge, low across the forehead, down to the ears
-      if (d > w || w < 2.5 || y > front) continue;
+      if (d > w || w < 2.5 || y > front) {
+        // No hair outside it above its edge (only hair hanging out the bottom shows).
+        if (y <= front && y < 15 && mask[y * S + x] !== 1) { set(x, y, bg); mask[y * S + x] = 0; }
+        continue;
+      }
       const ax = (x + 0.5 - cx) / w;
       let v = 0.5 - ax * 0.42 + (y < 6 ? 0.1 : 0) - (y > front - 1.2 ? 0.18 : 0);
       if (ax < -0.15 && ax > -0.55 && y > 3 && y < 10) v += 0.22; // the sheen
@@ -588,29 +600,30 @@ export function pickW<T>(r: number, table: [T, number][]): T {
   return table[table.length - 1][0];
 }
 
-export const TABLE_CAP_W = 30, TABLE_CAP_H = 16;
+export const TABLE_CAP_W = 34, TABLE_CAP_H = 18;
 /**
  * A cap lying on the table, its front to us (a recruit's commitment: the caps of the schools he turned down; user,
- * 2026-11-29). The crown in the main color with a button on top, the brim in the trim color; a logo goes on the front.
+ * 2026-11-29). The same size and shape as the cap on his head (user, 2026-11-30: "make the two hats on the table the
+ * same size as the one he's wearing"): drawPortrait's crown for his build, with a button on top, and the brim in the
+ * trim color reaching toward us. A logo goes on the front.
  */
-export function drawTableCap(main: string, brim: string): Uint8ClampedArray<ArrayBuffer> {
-  const W = TABLE_CAP_W, H = TABLE_CAP_H;
+export function drawTableCap(main: string, brim: string, build: Build = 'medium'): Uint8ClampedArray<ArrayBuffer> {
+  const W = TABLE_CAP_W, H = TABLE_CAP_H, hw = BUILDS[build].hw, cx = W / 2, top = 4;
   const px = new Uint8ClampedArray(new ArrayBuffer(W * H * 4));
-  const set = (x: number, y: number, c: RGB) => { const i = (y * W + x) * 4; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255; };
-  const V = ramp(hexRgb(main), 4, { dark: 0.22, light: 0.14 }), B = ramp(hexRgb(brim), 3, { dark: 0.24, light: 0.1 });
-  const cx = W / 2;
-  // As big as the cap on his head (user, 2026-11-29: "The hats on the table are too small").
-  const top = 11;
-  for (let y = 1; y <= top; y++) for (let x = 0; x < W; x++) { // the crown: a dome
-    const dx = (x + 0.5 - cx) / 12.6, dy = (top + 0.5 - y) / 10.6;
-    if (dx * dx + dy * dy > 1) continue;
-    set(x, y, V[clamp(Math.round((0.62 - dx * 0.5 + (y < 5 ? 0.15 : 0) - (y > top - 1 ? 0.2 : 0)) * 3), 0, 3)]);
+  const set = (x: number, y: number, c: RGB) => { if (x < 0 || x >= W) return; const i = (y * W + x) * 4; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255; };
+  const V = ramp(hexRgb(main), 4, { dark: 0.2, light: 0.12 }), B = ramp(hexRgb(brim), 3, { dark: 0.2, light: 0.1 });
+  for (let y = 1; y <= 14; y++) for (let x = 0; x < W; x++) { // the crown, as drawPortrait draws it on a head
+    const d = Math.abs(x + 0.5 - cx), rx = hw + 1.2, ry = 15 - top + 2.2;
+    const w = rx * Math.pow(Math.max(0, 1 - Math.pow((15 - y) / ry, 2.6)), 1 / 2.6);
+    if (d > w || w < 3) continue;
+    set(x, y, V[clamp(Math.round((0.6 - (x + 0.5 - cx) / w * 0.45 + (y < 5 ? 0.15 : 0)) * 3), 0, 3)]);
   }
-  set(Math.floor(cx) - 1, 0, B[1]); set(Math.floor(cx), 0, B[2]);
-  for (let y = top; y < H; y++) for (let x = 0; x < W; x++) { // the brim toward us, its underside darker
-    const dx = (x + 0.5 - cx) / 14.6, dy = (y - top + 0.4) / 4.9;
-    if (dx * dx + dy * dy > 1) continue;
-    set(x, y, B[y >= H - 1 ? 0 : y === top ? 2 : 1]);
+  set(Math.floor(cx), 1, B[2]); set(Math.floor(cx) + 1, 1, B[1]); // the button
+  for (let x = 0; x < W; x++) { // the brim toward us: its top edge, its face, its darker underside
+    const d = Math.abs(x + 0.5 - cx);
+    if (d <= hw + 2.5) set(x, 15, B[x < cx ? 2 : 1]);
+    if (d <= hw + 3.2) set(x, 16, B[1]);
+    if (d <= hw + 2.4) set(x, 17, B[0]);
   }
   return px;
 }
@@ -657,13 +670,13 @@ export function drawSeated(look: PortraitLook, shirt: string, tableTop: number, 
     const d = x + 0.5 - cx, w = torsoW(y);
     if (Math.abs(d) > w) continue;
     const nx = d / (w + 3);
-    const ny = y < 61 ? -0.3 : y < 64 ? 0.45 : F.belly > 3 ? (y < 74 ? -0.15 : 0.08 + (y - 74) * 0.03) : 0.05;
+    const ny = y < 62 ? -0.3 : y < 65 ? 0.45 : F.belly > 3 ? (y < 74 ? -0.15 : 0.08 + (y - 74) * 0.03) : 0.05;
     let v = light(norm([nx, ny, Math.sqrt(Math.max(0.05, 1 - nx * nx))])) * 0.95;
     // Folds from the armpits toward the middle.
-    for (const k of [0, 7]) { const fy = 60 + k + (w - Math.abs(d)) * 0.45; if (Math.abs(d) > 3 && Math.abs(y - fy) < 0.6) v -= 0.16; }
+    for (const k of [0, 7]) { const fy = 61 + k + (w - Math.abs(d)) * 0.45; if (Math.abs(d) > 3 && Math.abs(y - fy) < 0.6) v -= 0.16; }
     if (Math.abs(d) > w - 1.2) v -= 0.18; // turning away at the sides
-    if (y > 50 && y < 62 && Math.abs(d) < 0.6) v -= 0.1; // the breastbone between the chest muscles
-    if (y >= 48 && y < 57 && Math.abs(d) > 2 && Math.abs(d) < w - 3) v += frame === 'huge' ? 0.03 : 0.08;
+    if (y > 50 && y < 63 && Math.abs(d) < 0.6) v -= 0.1; // the breastbone between the chest muscles
+    if (y >= 49 && y < 58 && Math.abs(d) > 2 && Math.abs(d) < w - 3) v += frame === 'huge' ? 0.03 : 0.08;
     if (frame === 'lean' && y > 50 && y < 62 && Math.abs(d) < 0.6) v += 0.05; // less chest // the chest catching the light
     put(back, x, y, pick(JR, clamp(v, 0, 1), x, y, 31, 0.08));
   }
@@ -686,6 +699,14 @@ export function drawSeated(look: PortraitLook, shirt: string, tableTop: number, 
       const ny = y < 54 ? -0.55 : 0;
       let v = light(norm([nx, ny, Math.sqrt(Math.max(0.05, 1 - nx * nx))]));
       if (y < SLEEVE) {
+        // The inner side of the shoulder runs smoothly into the chest (user, 2026-11-30: the shoulders stood out on the
+        // inside so the chest looked sunken): blend toward the chest's light as the arm turns toward the body.
+        if (d < 0) {
+          const tw = torsoW(y) + 3, cnx = clamp((x + 0.5 - cx) / tw, -1, 1);
+          const cv = light(norm([cnx, y < 62 ? -0.3 : 0.05, Math.sqrt(Math.max(0.05, 1 - cnx * cnx))])) + (y >= 49 && y < 58 ? 0.08 : 0);
+          const t = clamp(-d / (rr * 0.85), 0, 1);
+          v = v * (1 - t) + cv * t;
+        }
         if (y === SLEEVE - 1) v -= 0.22; // the hem
         put(back, x, y, pick(JR, clamp(v * 0.95, 0, 1), x, y, 32, 0.08));
       } else {
@@ -694,8 +715,8 @@ export function drawSeated(look: PortraitLook, shirt: string, tableTop: number, 
         put(back, x, y, pick(SK, clamp(v * 0.88, 0, 1), x, y, 33, 0.08));
       }
     }
-    // The shadow where the arm meets the body.
-    for (let y = 56; y < tableTop + 1; y++) {
+    // The shadow where the arm meets the body: below the sleeves only (above them the shoulder runs into the chest).
+    for (let y = SLEEVE; y < tableTop + 1; y++) {
       const gx = Math.round(cx + side * (torsoW(y) - 0.5) - 0.5);
       const i = (y * W + gx) * 4;
       if (back[i + 3]) { const c = JR[0]; back[i] = c[0]; back[i + 1] = c[1]; back[i + 2] = c[2]; }
