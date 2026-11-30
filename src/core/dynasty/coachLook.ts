@@ -43,7 +43,7 @@ export const COACH_AGES = ['young', 'middle', 'older'] as const;
 export const COACH_BEARDS = BEARD_STYLES;
 
 /** The generated choices: from his id, and his age for the hair color, thinning and lines. */
-export function coachLookChoices(c: Pick<DCoach, 'id' | 'born' | 'look'>, year: number): Required<CoachLookEdit> {
+export function coachLookChoices(c: Pick<DCoach, 'id' | 'born' | 'look' | 'real'>, year: number): Required<CoachLookEdit> {
   const r = rng((Math.imul(c.id + 1, 0x2c1b3c6d) ^ 0x7f4a7c15) >>> 0);
   const age = year - c.born;
   const skin = [0, 0, 0, 1, 1, 1, 2, 3][Math.floor(r() * 8)];
@@ -64,14 +64,15 @@ export function coachLookChoices(c: Pick<DCoach, 'id' | 'born' | 'look'>, year: 
   const skin16 = toneFor(skin >= 2, 'QB', rng((Math.imul(c.id + 31, 0x4cf5ad43) ^ 0x3c6ef372) >>> 0)());
   const mouth: Mouth = age >= 60 ? 'serious' : (['neutral', 'smile', 'serious'] as const)[c.id % 3];
   const gen: Required<CoachLookEdit> = { hat, glasses, hair, hairColor, skin, skin16, beard, age: ageLook, jaw, neck, build: 'medium', mouth };
-  const out = { ...gen, ...(c.look ?? {}) };
+  // His real look (real 2026 coaches, realLooks.ts), then the user's own changes.
+  const out = { ...gen, ...(c.real ?? {}), ...(c.look ?? {}) };
   // A stored four-tone skin (before 2026-11-30) still decides the tone when no 16-tone one was set.
   if (c.look?.skin !== undefined && c.look.skin16 === undefined) out.skin16 = skin16Of(c.look.skin);
   return out;
 }
 
 /** The headshot look for drawHeadshot (headshot.ts); hat colors are the team's (or gray without a team). */
-export function coachLook(c: Pick<DCoach, 'id' | 'born' | 'look'>, year: number, colors: [string, string] | null): HeadshotLook {
+export function coachLook(c: Pick<DCoach, 'id' | 'born' | 'look' | 'real'>, year: number, colors: [string, string] | null): HeadshotLook {
   const ch = coachLookChoices(c, year);
   const age = year - c.born;
   const r = rng((Math.imul(c.id + 11, 0x7feb352d) ^ 0x846ca68b) >>> 0);

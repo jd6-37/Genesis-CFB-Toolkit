@@ -141,7 +141,7 @@ export function drawPortrait(look: PortraitLook, jersey: string, trim: string): 
   // Long hair behind.
   const h = look.hair;
   if (['flow', 'locs', 'braids', 'mullet', 'locsShort'].includes(h)) {
-    const bottom = h === 'mullet' ? 41 : h === 'locsShort' ? 31 : 44;
+    const bottom = h === 'mullet' ? 41 : h === 'locsShort' ? 31 : h === 'flow' ? 39 : 44; // flow to the shoulders, no further (user, 2026-11-30)
     for (let y = 10; y < S; y++) for (let x = 0; x < S; x++) {
       const w = h === 'mullet' ? (y < 28 ? B.hw + 1 : B.nw + 2.5) : B.hw + 2.2 + Math.max(0, y - 26) * 0.25;
       const dx = (x + 0.5 - cx) / w;
@@ -509,28 +509,61 @@ export function drawPortrait(look: PortraitLook, jersey: string, trim: string): 
   }
   if (look.hat === 'visor' || look.hat === 'cap') {
     const [hc, ht] = look.hatColors ?? [jersey, trim];
-    const V = ramp(hexRgb(hc), 4, { dark: 0.2, light: 0.12 }), V2 = ramp(hexRgb(ht), 3, { dark: 0.2, light: 0.1 });
+    const V = ramp(hexRgb(hc), 4, { dark: 0.2, light: 0.12 }), V2 = ramp(hexRgb(ht), 4, { dark: 0.24, light: 0.12 });
     const cap = look.hat === 'cap';
-    // Under a cap no hair shows above the brim (user, 2026-11-30: "no hair showing outside of the hat (except if it's
-    // hanging out the bottom)"): hair there outside the crown goes back to the background.
-    if (cap) for (let y = 0; y <= 15; y++) for (let x = 0; x < S; x++) {
-      if (mask[y * S + x] === 1) continue; // the face stays; hair and its loose strands go
-      const d = Math.abs(x + 0.5 - cx), rx = B.hw + 1.2, ry = 15 - top + 2.2;
-      const w = y === 15 ? B.hw + 2.5 : rx * Math.pow(Math.max(0, 1 - Math.pow((15 - y) / ry, 2.6)), 1 / 2.6);
-      if (y < 1 || d > w || w < 3) { set(x, y, bg); mask[y * S + x] = 0; }
+    const rx = B.hw + 1.2, ry = 15 - top + 2.2;
+    const crownW = (y: number) => rx * Math.pow(Math.max(0, 1 - Math.pow((15 - y) / ry, 2.6)), 1 / 2.6);
+    // The visor's band: snug around the head from row 10 to the bill, its top front corners rounded off.
+    const BAND = 10;
+    const bandW = (y: number) => B.hw + 1.1 - (y === BAND ? 1.6 : y === BAND + 1 ? 0.5 : 0);
+    // The bill, seen from the front: it curves down toward its ends (user, 2026-11-30: "curve the bill"). Its top edge
+    // at row 15 in the middle, about two rows lower at the ends; two rows thick, the underside darker.
+    const billW = B.hw + 2.7;
+    const billTop = (d: number) => 15 + Math.pow(d / billW, 2.4) * 1.7;
+    // Hats cover the hair (user, 2026-11-30: "Visors and hats COVER the hair"): under a cap, no hair above the bill
+    // outside the crown; under a visor, no hair beside the band or above the bill's ends, and none puffing out above
+    // the band beyond the head's own outline. Hair hanging below the bill stays.
+    // Rows down to the temples (21): hair inside the head's outline gives way to the face (skin from nearer the middle
+    // of the same row); outside it, to the background, except long hair hanging down behind from below the bill.
+    const longHair = ['flow', 'locs', 'braids', 'mullet', 'locsShort'].includes(h);
+    for (let y = 0; y <= 21; y++) for (let x = 0; x < S; x++) {
+      const m = mask[y * S + x];
+      if (m === 1 || m === 5) continue; // the face and ears stay
+      if (y >= 15 && m === 0 && get(x, y).every((v, i) => v === bg[i])) continue; // the background (hair painted without a mask, e.g. an afro's edge, still goes)
+      const d = Math.abs(x + 0.5 - cx);
+      const keep = y < 15 && (cap ? y >= 1 && d <= crownW(y) && crownW(y) >= 3 : y < BAND && hwAt(y) > 0.5 && d <= hwAt(y) + 0.4);
+      if (keep) continue;
+      if (y >= billTop(Math.min(d, billW)) + 3 && longHair && d > B.hw + 1.5) continue; // hanging out from below the bill
+      if (inHead(x, y)) {
+        let sx = x;
+        for (let k = 1; k < 8; k++) { const t = Math.round(x + 0.5 - cx > 0 ? x - k : x + k); if (mask[y * S + t] === 1) { sx = t; break; } }
+        if (sx !== x) { set(x, y, get(sx, y)); mask[y * S + x] = 1; continue; }
+      }
+      set(x, y, bg); mask[y * S + x] = 0;
     }
-    for (let y = cap ? 1 : 10; y <= 14; y++) for (let x = 0; x < S; x++) {
-      const d = Math.abs(x + 0.5 - cx), rx = B.hw + 1.2, ry = 15 - top + 2.2;
-      const w = y < 15 ? rx * Math.pow(Math.max(0, 1 - Math.pow((15 - y) / ry, 2.6)), 1 / 2.6) : B.hw + 1;
-      if (d > w || w < 3) continue;
+    if (cap) for (let y = 1; y <= 17; y++) for (let x = 0; x < S; x++) { // the crown, down to where the curved bill meets it
+      const d = Math.abs(x + 0.5 - cx), w = crownW(Math.min(y, 14));
+      if (d > w || w < 3 || (y > 14 && y >= Math.round(billTop(d)))) continue;
       set(x, y, V[clamp(Math.round((0.6 - (x + 0.5 - cx) / w * 0.45 + (y < 5 ? 0.15 : 0)) * 3), 0, 3)]);
     }
-    if (cap && look.capPlain) { set(Math.floor(cx), 1, V2[2]); set(Math.floor(cx) + 1, 1, V2[1]); }
-    else if (cap) { set(Math.floor(cx), 1, V2[2]); set(Math.floor(cx) + 1, 1, V2[1]); for (let y = 3; y < 14; y++) set(Math.floor(cx), y, mix(get(Math.floor(cx), y), V[0], 0.5)); }
-    for (let x = 0; x < S; x++) { // the brim, then its shadow on the forehead
+    else for (let y = BAND; y <= 15; y++) for (let x = 0; x < S; x++) { // the visor's band, lit from the left, a sheen along its top
+      const d = Math.abs(x + 0.5 - cx), w = bandW(y);
+      if (d > w) continue;
+      const ax = (x + 0.5 - cx) / w;
+      set(x, y, V[clamp(Math.round((0.62 - ax * 0.4 + (y === BAND || y === BAND + 1 ? 0.18 : 0) - (Math.abs(ax) > 0.85 ? 0.2 : 0)) * 3), 0, 3)]);
+    }
+    if (cap) { set(Math.floor(cx), 1, V2[2]); set(Math.floor(cx) + 1, 1, V2[1]); }
+    if (cap && !look.capPlain) for (let y = 3; y < 14; y++) set(Math.floor(cx), y, mix(get(Math.floor(cx), y), V[0], 0.5));
+    for (let x = 0; x < S; x++) { // the curved bill: a lit top edge, its face, a dark underside; then its shadow on the face
       const d = Math.abs(x + 0.5 - cx);
-      if (d <= B.hw + 2.5) { set(x, 15, V2[x < cx ? 2 : 1]); if (d <= B.hw + 1.5) set(x, 16, V2[0]); }
-      if (d <= B.hw - 0.5 && inHead(x, 17)) set(x, 17, mix(get(x, 17), [0, 0, 0], 0.3));
+      if (d > billW) continue;
+      const y0 = Math.round(billTop(d)), lit = x < cx;
+      // In the hat's color (a real bill matches the crown): its top edge catching the light, then its underside.
+      set(x, y0, V[lit ? 3 : 2]);
+      set(x, y0 + 1, V[lit ? 2 : 1]);
+      if (d < billW - 0.8) set(x, y0 + 2, V[0]);
+      const ys = y0 + 3;
+      if (inHead(x, ys) && mask[ys * S + x] === 1) set(x, ys, mix(get(x, ys), [0, 0, 0], 0.28));
     }
   }
   const hwColor = (c: string | undefined, def: string) => (c === 'jersey' ? jersey : c === 'trim' ? trim : c ?? def);
