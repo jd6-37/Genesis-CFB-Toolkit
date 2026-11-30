@@ -1,15 +1,15 @@
-/* The pixel numerals: Press Start 2P's digits sit 1/8 em above the baseline with nothing below it, so in a
-   centered box (a table cell, a chip) they look high. A taller box (ascent 130%) drops them so that, centered
-   beside 14-16 px text, they stand on that text's baseline at about its capital height.
-   Beside text on a shared baseline, also move the figure down 0.125em (see .ui-num-drop in ui.css). */
+/* The pixel numerals: Press Start 2P with every glyph moved down 1/8 em (cli/pixelfont.py; OFL, renamed), so
+   its figures stand on the baseline beside text (user, 2026-11-30: "The pixel font is raised off the baseline.
+   Fix it everywhere"). The box (ascent 117.5% + descent 12.5% = 1.3 em) puts the figures where they were in a
+   centered box (a table cell, a chip). No figure needs a manual drop any more. */
 @font-face {
   font-family: 'Press Start Numerals';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2') format('woff2');
-  ascent-override: 130%;
-  descent-override: 0%;
+  src: url('./fonts/press-start-numerals.woff2') format('woff2');
+  ascent-override: 117.5%;
+  descent-override: 12.5%;
   line-gap-override: 0%;
 }
 

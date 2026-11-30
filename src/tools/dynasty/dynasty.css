@@ -167,7 +167,7 @@
 .dy-teamovr > div { background: var(--on-team-shade); border-radius: var(--radius); padding: 8px 12px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .dy-teamovr.dy-on-light > div { background: var(--on-team-tint); }
 .dy-teamovr dt { font-size: var(--fs-2); font-weight: 600; }
-.dy-teamovr dd { margin: 0; font: 400 var(--fs-num-3)/1 var(--font-num); transform: translateY(0.125em); }
+.dy-teamovr dd { margin: 0; font: 400 var(--fs-num-3)/1 var(--font-num); }
 /* From 760 px, or any short landscape screen (the Retroid Pocket Nova, 640 × 480): one row. Below desktop size
    (handhelds, tablets) a slim band, so the tabs and the page fit under it. */
 @media (min-width: 760px), (orientation: landscape) and (max-height: 699px) {
@@ -250,7 +250,7 @@
 .dy-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .dy-tile { border: 1px solid var(--rule); border-radius: var(--radius); padding: 12px 14px; }
 .dy-tile-top { display: flex; justify-content: space-between; align-items: baseline; color: var(--gray); font-size: var(--fs-2); }
-.dy-tile-top strong { font: 400 var(--fs-num-3)/1 var(--font-num); color: var(--ink); transform: translateY(0.125em); }
+.dy-tile-top strong { font: 400 var(--fs-num-3)/1 var(--font-num); color: var(--ink); }
 .dy-tile-top span { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-5); line-height: 1; color: var(--ink); }
 .dy-pips { position: relative; display: flex; gap: 2px; margin: 8px 0 6px; }
 .dy-pips span { flex: 1; height: 12px; border-radius: var(--radius); background: var(--wash); }
