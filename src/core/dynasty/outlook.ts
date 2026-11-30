@@ -30,10 +30,14 @@ export interface PlayoffPicture {
 
 /**
  * The field as the game picks it (claude.ai project notes, the 138-team season plan): CFP 12 and 24 take
- * the Power 4 champions, the best-ranked Group of 6 champion (and in CFP 12 Notre Dame in the top 12),
+ * the Power 4 champions, a Group of 6 team (CFP 12 from rc.7: the best-ranked of conferences 4-9; else the best-ranked
+ * Group of 6 champion; and in CFP 12 Notre Dame in the top 12),
  * then the best-ranked teams; seeds by rank. CFP 4 and BCS 2 take the top teams. Before the title games,
  * each conference's leader stands in for its champion ("if the season ended today").
  */
+/** The 2026 build (v2.2.0-rc.7, serial 131) from which a 12-team CFP's Group of 6 bid goes to the best-ranked Group of 6 team, champion or not (H-066). */
+export const G6_BID_SERIAL = 131;
+
 export function playoffPicture(d: Dynasty, v: SeasonView, outCount = 4): PlayoffPicture | null {
   const size = playoffSize(v);
   if (!size) return null;
@@ -48,7 +52,14 @@ export function playoffPicture(d: Dynasty, v: SeasonView, outCount = 4): Playoff
     const names = v.season.confNames;
     const leaders = names.map((_, c) => c).filter((c) => c !== INDEPENDENT && v.season.conf.includes(c)).map((c) => ({ c, t: standings(v, c)[0]?.team }));
     for (const { c, t } of leaders) if (t !== undefined && POWER4.includes(names[c])) auto.add(t);
-    const g6 = leaders.filter(({ c, t }) => t !== undefined && !POWER4.includes(names[c])).map(({ t }) => t!).sort(byRank)[0];
+    // The Group of 6 bid. CFP 12 from 2026 rc.7 (H-066; the real 2026-27 rule): the best-ranked team of conferences
+    // 4-9 (the ROM's W_CONF; 10 is the independents), champion or not. CFP 24, and CFP 12 on builds before rc.7: the
+    // best-ranked Group of 6 champion.
+    const startSerial = v.season.imports[v.season.imports.length - 1]?.elvb?.startSerial ?? v.season.romBuild?.serial;
+    const anyG6 = size === 12 && !(startSerial !== undefined && startSerial < G6_BID_SERIAL);
+    const g6 = anyG6
+      ? v.order.filter((t) => v.season.conf[t] >= 4 && v.season.conf[t] <= 9).sort(byRank)[0]
+      : leaders.filter(({ c, t }) => t !== undefined && !POWER4.includes(names[c])).map(({ t }) => t!).sort(byRank)[0];
     if (g6 !== undefined) auto.add(g6);
     const nd = d.teams.find((t) => t.school === 'Notre Dame')?.index;
     if (size === 12 && nd !== undefined && v.rank[nd] <= 12) auto.add(nd);

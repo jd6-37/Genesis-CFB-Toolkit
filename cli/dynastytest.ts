@@ -340,6 +340,21 @@ assert.equal(r1.season.imports[0].weeksDone, weeksDone(save));
   ok(`kept saves: last ${KEEP_SAVES} files, gzipped, download names, delete keeps the stats`);
 }
 // The same save again replaces the import for that week.
+// H-066: in a 12-team CFP from 2026 rc.7 (serial 131) the Group of 6 bid is the best-ranked team of conferences 4-9,
+// champion or not; a season started on an earlier build keeps the best-ranked Group of 6 champion.
+{
+  const { playoffPicture, G6_BID_SERIAL } = await import('../src/core/dynasty/outlook');
+  const { seasonView } = await import('../src/core/dynasty/derive');
+  const s = d1.seasons[d1.seasons.length - 1];
+  const at = (serial: number) => ({ ...s, imports: s.imports.map((x) => (x.elvb ? { ...x, elvb: { ...x.elvb, startSerial: serial } } : x)), romBuild: s.romBuild ? { ...s.romBuild, serial } : undefined });
+  const pic = (serial: number) => { const v = seasonView(d1, at(serial)); return { v, p: playoffPicture(d1, v) }; };
+  const now = pic(G6_BID_SERIAL), before = pic(G6_BID_SERIAL - 2);
+  if (now.p && now.p.size === 12 && !now.p.final) {
+    const g6 = now.v.order.filter((t) => now.v.season.conf[t] >= 4 && now.v.season.conf[t] <= 9)[0];
+    assert.ok(now.p.auto.has(g6), 'the best-ranked Group of 6 team gets the bid');
+    ok(`Group of 6 bid: ${d1.teams[g6].school} from rc.7${before.p && !before.p.auto.has(g6) ? ' (a champion before)' : ''}`);
+  } else ok('Group of 6 bid: no projected CFP 12 field in this save');
+}
 const d2 = importSave(d1, srm).dynasty;
 assert.equal(d2.seasons[0].imports.length, 1);
 // An older save (one result taken away) is refused.
