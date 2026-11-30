@@ -90,8 +90,8 @@ export function WeekWindow({ phase, kind, nextWeek, unspent, news, onConfirm, on
   const users = d.userTeams.length > 1 ? 'your teams' : d.teams[d.userTeams[0]]?.school ?? 'your team';
   const ask = {
     week: { title: `Advance to week ${nextWeek}?`, go: `Advance to week ${nextWeek}`, text: "Every school recruits this week's prospects. This can't be undone." },
-    sim: { title: `Sim week ${nextWeek - 1}?`, go: `Sim week ${nextWeek - 1}`, text: `The computer recruits for ${users} this week, as for every other team (your board isn't used). This can't be undone.` },
-    simRest: { title: 'Sim the rest of recruiting?', go: 'Sim the rest', text: `The computer recruits for ${users} every week that's left, up to signing day (your board isn't used). This can't be undone.` },
+    sim: { title: `Sim week ${nextWeek - 1}?`, go: `Sim week ${nextWeek - 1}`, text: `The computer recruits for ${users} this week, starting from your board: your points, pitches and offers stay, and it spends the points you have left. This can't be undone.` },
+    simRest: { title: 'Sim the rest of recruiting?', go: 'Sim the rest', text: `The computer recruits for ${users} every week that's left, up to signing day, starting from your board: your points, pitches and offers stay, and it fills the board as prospects commit elsewhere. This can't be undone.` },
     signing: { title: 'Go to signing day?', go: 'Signing day', text: "Every prospect still open signs where he's wanted most, and recruiting is over. This can't be undone." },
   }[kind];
   const after = kind === 'signing' ? 'Signing day' : kind === 'simRest' ? 'Signing day is next' : `Week ${nextWeek}`;

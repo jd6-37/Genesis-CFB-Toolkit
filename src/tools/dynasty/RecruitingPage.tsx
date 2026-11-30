@@ -57,7 +57,13 @@ function useSight(rs: RecruitingState, team: number) {
     lv,
     arch: (p: Prospect) => p.player.arch ?? archetypeOf(p.player, stats),
     /** His rating as seen, or null if his position has no such rating. */
-    seen: (p: Prospect, a: Attr) => (attrsOf(p.player.pos).includes(a) ? seenRating(p, a, attrsOf(p.player.pos), lv(p), est(p)) : null),
+    seen: (p: Prospect, a: Attr): SeenValue | null => {
+      const attrs = attrsOf(p.player.pos);
+      if (!attrs.includes(a)) return null;
+      const r = seenRating(p, a, attrs, lv(p), est(p));
+      // Once scouted, what the estimate had said (transfers are known from the start, so they have none).
+      return r.known && !isTransfer(p) ? { ...r, was: seenRating(p, a, attrs, 0, est(p)).value } : r;
+    },
     /** OVR once scouted in full (or a transfer, or your commitment), else null. */
     ovr: (p: Prospect) => (lv(p) >= 2 ? p.player.ovr : null),
     /** Gem or bust, once his OVR is known: true OVR against what his estimates add up to. */
@@ -66,10 +72,20 @@ function useSight(rs: RecruitingState, team: number) {
 }
 type Sight = ReturnType<typeof useSight>;
 
-/** A rating as seen: the true number (marked) once scouted, else the estimate (in italics, with a ~). */
-function Seen({ v }: { v: { value: number; known: boolean } | null }) {
+type SeenValue = { value: number; known: boolean; was?: number };
+/**
+ * A rating as seen: the true number (marked) once scouted, else the estimate (in italics, with a ~). A scouted rating
+ * that differs from the estimate shown before gets a small green ▲ (higher) or red ▼ (lower) after it (user, 2026-11-30).
+ */
+function Seen({ v }: { v: SeenValue | null }) {
   if (!v) return <span className="dy-dim">–</span>;
-  return v.known ? <span className="dy-r-known" title="Scouted">{v.value}</span> : <span className="dy-r-est" title="Estimate: scout him for the true number">{v.value}</span>;
+  if (!v.known) return <span className="dy-r-est" title="Estimate: scout him for the true number">{v.value}</span>;
+  const d = v.was === undefined ? 0 : v.value - v.was;
+  return (
+    <span className="dy-r-known" title={d ? `Scouted: ${d > 0 ? 'up' : 'down'} ${Math.abs(d)} from the estimate (${v.was})` : 'Scouted'}>
+      {v.value}{d > 0 && <span className="dy-r-up" aria-label={`up ${d}`}>▲</span>}{d < 0 && <span className="dy-r-down" aria-label={`down ${-d}`}>▼</span>}
+    </span>
+  );
 }
 
 /** All his ratings on the card, true or estimated. */
@@ -276,7 +292,7 @@ export function Recruiting({ actions, busy }: { actions: OffseasonActions; busy:
   const boards = () => Object.fromEntries(users.map((u) => [u, new Set(Object.keys(plans[u]?.points ?? {}).map(Number))]));
   const ask = (kind: WeekKind) => {
     setErr(null);
-    const send = kind === 'week' ? sendPlans() : undefined;
+    const send = kind !== 'signing' ? sendPlans() : undefined; // a sim starts from the board too
     if (send === null) return;
     setWw({ phase: 'confirm', kind, nextWeek: rs.week + 2, news: null, send });
   };
@@ -293,11 +309,13 @@ export function Recruiting({ actions, busy }: { actions: OffseasonActions; busy:
         setWw({ ...ww, phase: 'done', news: signingNews(rs, went, users, boards()), pending });
         return;
       }
-      const next = kind === 'week' ? recruitingWeek(d, send!) : simRecruiting(d, kind === 'sim' ? 1 : R.weeks);
+      const next = kind === 'week' ? recruitingWeek(d, send!) : simRecruiting(d, kind === 'sim' ? 1 : R.weeks, send);
       dropDraft();
       const news = weekNews(rs, next.offseason!.recruiting!, users, boards());
       await actions.commit(next);
-      setPlans((all) => Object.fromEntries(Object.entries(all).map(([u, p]) => [u, { ...p, offers: [], nil: {} }])));
+      // After a sim, the board is the one the computer left (user, 2026-11-30), so you can take over from there.
+      const left = next.offseason!.recruiting!.plans;
+      setPlans((all) => Object.fromEntries(Object.entries(all).map(([u, p]) => [u, kind === 'week' || !left[+u] ? { ...p, offers: [], nil: {} } : { points: { ...left[+u].points }, offers: [], pitches: { ...left[+u].pitches }, nil: {} }])));
       setWw({ ...ww, phase: 'done', news });
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -335,7 +353,7 @@ export function Recruiting({ actions, busy }: { actions: OffseasonActions; busy:
         <div className="dy-row dy-hub-sim">
           <Button variant="quiet" disabled={!!busy || !!ww} onClick={() => ask('sim')}>Sim week {rs.week + 1}</Button>
           {rs.week + 1 < R.weeks && <Button variant="quiet" disabled={!!busy || !!ww} onClick={() => ask('simRest')}>Sim the rest of recruiting</Button>}
-          <span className="dy-small dy-dim">The computer recruits for {users.length > 1 ? 'your teams' : d.teams[team].school} as for every other team (your board isn't used).</span>
+          <span className="dy-small dy-dim">The computer recruits for {users.length > 1 ? 'your teams' : d.teams[team].school} from your board: it keeps your points, pitches and offers, spends the points you have left, and replaces prospects who commit elsewhere.</span>
         </div>
       )}
       {err && <Note kind="error">{err}</Note>}
@@ -418,10 +436,10 @@ function BoardTab({ hub, board, commits, toProspects }: { hub: Hub; board: Prosp
                       const x = pitch ? rs.reactions?.[team]?.[p.id]?.[pitch] : undefined;
                       const offered = p.offers.includes(team) || plan.offers.includes(p.id);
                       return (
-                        <tr key={p.id} className={cur?.id === p.id ? 'ui-row-mine' : undefined}>
+                        <tr key={p.id} className={cur?.id === p.id ? 'ui-row-mine dy-row-pick' : 'dy-row-pick'} onClick={rowPick(() => pick(p.id))}>
                           <td className="ui-left"><Button variant="link" strong onClick={() => pick(p.id)}>{playerName(p.player)}</Button>{offered && <span className="dy-chip">Offered</span>}{isTransfer(p) && <span className="dy-chip">{p.player.cls} Transfer</span>}</td>
                           <td className="ui-left">{p.player.pos}</td>
-                          <td className="dy-wide">{p.stars}</td>
+                          <td className="dy-wide">{p.stars}★</td>
                           <td className="ui-left dy-wide">{stateCode(p.player.state) || '-'}</td>
                           <td className="ui-left">{i < 0 ? '-' : ordinal(i + 1)}</td>
                           <td className="ui-left dy-col-meter"><span className="dy-meter-cell"><Meter value={share(R, p, team)} label={`${playerName(p.player)}'s interest in you`} /><span>{pct(share(R, p, team))}</span></span></td>
@@ -616,7 +634,8 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
   const [state, setState] = useState('');
   const [sort, setSort] = useState('stars');
   const [asc, setAsc] = useState(false);
-  const [hide, setHide] = useState(true);
+  // Players you add stay in the list, marked On board (user, 2026-11-30); the box hides them.
+  const [hide, setHide] = useState(false);
   const [keen, setKeen] = useState(false);
   const [count, setCount] = useState(30);
   const [sel, setSel] = useState<number | null>(null);
@@ -665,8 +684,10 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
     .sort((a, b) => cmp(a, b) || b.stars - a.stars || a.player.last.localeCompare(b.player.last));
   const cur = list.find((p) => p.id === sel) ?? rs.prospects.find((p) => p.id === sel) ?? list[0];
   const reset = <T,>(f: (v: T) => void) => (v: T) => { f(v); setCount(30); };
-  // Rating columns: the position's when one is picked, else the ones (nearly) every position has.
-  const cols: Attr[] = pos ? attrsOf(pos).filter((a) => a !== 'Weight') : ['Speed', 'Quickness', 'Awareness', 'Hands'];
+  // Rating columns: the position's when one is picked, else every rating (user, 2026-11-30: "There's no column for
+  // Power or Tackle or Blocking"): all but Range and Accuracy (QBs' and kickers', shown when one of those positions
+  // is picked); a rating a prospect's position doesn't have shows a dash.
+  const cols: Attr[] = pos ? attrsOf(pos).filter((a) => a !== 'Weight') : ['Speed', 'Quickness', 'Power', 'Awareness', 'Hands', 'Blocking', 'Tackling'];
   return (
     <>
       <Split shown={shown} onBack={() => setShown(false)}
@@ -704,10 +725,10 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
                   const lead = interestRanking(p)[0];
                   const tag = discountTag(d, hub.pipes, p, team);
                   return (
-                    <tr key={p.id} className={cur?.id === p.id ? 'ui-row-mine' : undefined}>
+                    <tr key={p.id} className={cur?.id === p.id ? 'ui-row-mine dy-row-pick' : onBoard(p) ? 'dy-row-pick dy-row-muted' : 'dy-row-pick'} onClick={rowPick(() => { setSel(p.id); setShown(true); })}>
                       <td className="ui-left"><Button variant="link" strong onClick={() => { setSel(p.id); setShown(true); }}>{playerName(p.player)}</Button>{!portal && isTransfer(p) && <span className="dy-chip">{p.player.cls} Transfer</span>}<br /><span className="dy-small dy-dim">{sight.arch(p)}</span></td>
                       <td className="ui-left">{p.player.pos}</td>
-                      <td>{p.stars}</td>
+                      <td>{p.stars}★</td>
                       <td className="ui-left dy-wide">{isTransfer(p) && fromText(d, p)
                         ? <span className="dy-from">{p.from !== null && !p.fcs && <TeamMark team={p.from} size={18} />}<span><b>{fromText(d, p)}</b> ({p.player.cls})</span></span>
                         : hometownText(p.player)}{tag && <span className="dy-small dy-dim"> {tag.split(',')[0]}</span>}</td>
@@ -733,6 +754,11 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
 
 /** Stars rounded to the half: 4.56 → 4.5. */
 const halfStars = (x: number) => Math.round(x * 2) / 2;
+/** A click anywhere on a row opens the prospect, except on its own buttons and fields (user, 2026-11-30). The name stays a button for keyboards and controllers. */
+function rowPick(open: () => void) {
+  return (e: React.MouseEvent) => { if (!(e.target as HTMLElement).closest('button, a, input, select, label')) open(); };
+}
+
 /** 1-6 stars, halves shown, out of 6 (the conference list). */
 function Stars({ value }: { value: number }) {
   const h = halfStars(value), full = Math.floor(h), half = h > full;

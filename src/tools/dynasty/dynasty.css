@@ -365,7 +365,7 @@
 @media (min-width: 900px) { .dy-edit-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* Player headshots (headshot.ts): crisp pixels. */
-.dy-headshot-wrap { position: relative; display: inline-block; flex: none; vertical-align: middle; }
+.dy-headshot-wrap { position: relative; display: inline-block; flex: none; vertical-align: middle; line-height: 0; }
 .dy-hat-logo { position: absolute; left: 50%; transform: translate(-50%, -50%); display: flex; pointer-events: none; }
 /* Its own size wherever it is (team headers size their logos with !important). */
 .dy-headshot-wrap .dy-hat-logo .dy-mark, .dy-headshot-wrap .dy-hat-logo .dy-mark .sprite { height: var(--hat-logo) !important; width: auto !important; min-width: 0 !important; }
@@ -720,7 +720,9 @@
 .dy-carousel-edit select { max-width: 100%; }
 .dy-carousel-edit .ui-field { grid-template-columns: minmax(0, 1fr); flex: 1 1 220px; }
 .dy-carousel-edit .ui-field select { width: 100%; }
-.dy-teamcoach .dy-headshot { vertical-align: middle; margin-right: var(--sp-2); }
+.dy-teamcoach .dy-headshot, .dy-teamcoach .dy-headshot-wrap { vertical-align: middle; margin-right: var(--sp-2); }
+/* The hat logo centers on the wrapper, so the margin goes on the wrapper, not on the canvas inside it. */
+.dy-teamcoach .dy-headshot-wrap .dy-headshot { margin-right: 0; }
 .dy-coachlook { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin: var(--sp-3) 0; }
 .dy-coachlook .dy-row { grid-column: 1 / -1; }
 @media (min-width: 760px) { .dy-coachlook { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -1494,3 +1496,11 @@ a.cfp-row:focus-visible { outline: var(--focus-w) solid var(--focus); outline-of
 .dy-gem { color: var(--good); background: var(--good-wash); border-color: var(--good); }
 .dy-bust { color: var(--bad); background: var(--bad-wash); border-color: var(--bad); }
 .dy-minrating { display: flex; gap: var(--sp-2); align-items: end; }
+
+/* After a scouted rating: higher (▲) or lower (▼) than the estimate shown before (RecruitingPage Seen). */
+.dy-r-up, .dy-r-down { font-size: 0.6em; margin-left: 2px; vertical-align: 0.15em; font-family: var(--font-body); }
+.dy-r-up { color: var(--good); }
+.dy-r-down { color: var(--bad); }
+.dy-row-pick { cursor: pointer; }
+/* Prospects already on your board, shown in the list but muted (user, 2026-11-30). */
+.dy-row-muted td { opacity: 0.5; }
