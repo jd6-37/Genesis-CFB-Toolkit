@@ -69,7 +69,7 @@ export interface DPlayer {
   real?: import('./headshot').LookEdit;
   /** 2 = made since the headshots' new hair styles (2026-11-18): his generated look can use any style. Absent = the earlier styles, so existing players keep their hair. */
   lookV?: 2;
-  /** 1994 dynasties (redshirts.ts): he has used his redshirt year; shown as "RS SO". */
+  /** 1994 dynasties (redshirts.ts): he has used his redshirt year; shown as "SO(RS)". */
   rs?: boolean;
   /** NIL pay this season, dollars (nil.ts; NIL dynasties only). */
   nil?: number;

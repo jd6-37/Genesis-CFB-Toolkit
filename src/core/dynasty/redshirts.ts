@@ -4,7 +4,7 @@
 // in the game, so: a player who spends a whole season off the Active Roster redshirts, automatically, once in his
 // career (user: "Anybody on the 32-man backups roster is simply redshirted that year because it's not like we can
 // switch them mid-year anyway"; "the player can only redshirt once, of course"). He keeps his class for the next
-// season and shows as RS FR, RS SO … from then on. There is no SR+ year in a 1994 dynasty.
+// season and shows as FR(RS), SO(RS) … from then on. There is no SR+ year in a 1994 dynasty.
 //
 // `DPlayer.rs`: he has used his redshirt year. At the start of a dynasty the real status is used where a source
 // printed it (five schools: rosters-1994.csv's `redshirt` column); the others are estimated at the rates those
@@ -23,8 +23,8 @@ export const RS_FRESHMEN = 0.5, RS_OLDER = 0.85;
 export const hasRedshirts = (d: Dynasty): boolean => editionOf(d).id === '1994';
 export const needsRedshirts = (d: Dynasty): boolean => hasRedshirts(d) && (d.redshirts ?? 0) < REDSHIRTS_V;
 
-/** His class as shown: "RS SO" once he has redshirted. */
-export const clsLabel = (p: Pick<DPlayer, 'cls' | 'rs'>): string => (p.rs ? `RS ${p.cls}` : p.cls);
+/** His class as shown: "SO(RS)" once he has redshirted (user, 2026-12-02: "instead of RS SR it should read SR(RS)"). */
+export const clsLabel = (p: Pick<DPlayer, 'cls' | 'rs'>): string => (p.rs ? `${p.cls}(RS)` : p.cls);
 
 /** Whether he is redshirting the current season: on a team's backups all season, and not redshirted before. */
 export function redshirting(d: Dynasty, p: DPlayer): boolean {
@@ -37,7 +37,7 @@ const chance = (id: number) => { let x = Math.imul(id ^ 0x5253, 0x9e3779b1) >>> 
 
 /**
  * Gives a 1994 dynasty its redshirt data, once: the starting players' status (the lists' where known: `rows` at
- * creation; else estimated), an SR+ of an older dynasty becomes an RS SR, and players signed in the dynasty have
+ * creation; else estimated), an SR+ of an older dynasty becomes an SR(RS), and players signed in the dynasty have
  * not redshirted.
  */
 export function withRedshirts(d: Dynasty, rows?: Roster1994Row[]): Dynasty {

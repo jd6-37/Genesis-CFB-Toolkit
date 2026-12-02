@@ -289,9 +289,9 @@ const o = Off.startOffseason(d1, { seed: 21, force: true });
   const played = o.players.filter((p) => p.status === 'active' && inGame.has(p.id) && before.get(p.id)!.cls !== 'SR');
   assert.ok(played.every((p) => p.cls !== before.get(p.id)!.cls && !!p.rs === !!before.get(p.id)!.rs), 'a season on the Active Roster: up a class');
   assert.ok(!o.players.some((p) => p.cls === 'SR+') && !o.offseason!.events.some((e) => e.kind === 'returns'), 'no SR+');
-  assert.equal(RS.clsLabel({ cls: 'SO', rs: true }), 'RS SO');
+  assert.equal(RS.clsLabel({ cls: 'SO', rs: true }), 'SO(RS)');
   const old = RS.withRedshirts({ ...d1, redshirts: undefined, players: d1.players.map((p, i) => (i === 0 ? { ...p, cls: 'SR+' as const, rs: undefined } : p)) });
-  assert.ok(old.players[0].cls === 'SR' && old.players[0].rs === true, 'an older dynasty\'s SR+ becomes an RS SR');
+  assert.ok(old.players[0].cls === 'SR' && old.players[0].rs === true, 'an older dynasty\'s SR+ becomes an SR(RS)');
   ok(`redshirts: ${Math.round(share(older) * 100)}% of the older players and ${Math.round(share(fresh) * 100)}% of the freshmen start redshirted; ${sat.length} redshirt in the first season; no SR+`);
 }
 const d2 = Sim.simOffseason(o, Off.recruitTemplates(o));
