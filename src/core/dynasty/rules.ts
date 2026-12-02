@@ -184,6 +184,8 @@ export interface RuleField {
   portal?: boolean;
   /** Only used with redshirts (shown in the 1994 edition only). */
   redshirts?: boolean;
+  /** Not used with redshirts (hidden in the 1994 edition: it has no SR+). */
+  fiveYears?: boolean;
 }
 export interface RuleSection { title: string; intro: string; fields: RuleField[]; portal?: boolean;
   /** A note about long-term effects, shown in a box under the intro. */
@@ -199,7 +201,7 @@ export const RULE_SECTIONS: RuleSection[] = [
       { key: 'proSeniorBase', label: 'Seniors: OVR where going pro starts', help: 'Seniors go pro with chance (OVR − this) ÷ the scale below.', kind: 'int', min: 50, max: 99 },
       { key: 'proSeniorScale', label: 'Seniors: OVR points per 100%', help: 'Smaller means more seniors go pro.', kind: 'num', min: 1, max: 50 },
       { key: 'proSeniorMax', label: 'Seniors: most likely to go pro', help: 'The chance never goes above this.', kind: 'pct', min: 0, max: 1 },
-      { key: 'srPlusReturn', label: 'Seniors back as SR+', help: 'Chance a senior who stays in school comes back for a fifth year.', kind: 'pct', min: 0, max: 1 },
+      { key: 'srPlusReturn', label: 'Seniors back as SR+', help: 'Chance a senior who stays in school comes back for a fifth year.', kind: 'pct', min: 0, max: 1, fiveYears: true },
       { key: 'proJuniorBase', label: 'Juniors: OVR where going pro starts', help: 'Juniors go pro with chance (OVR − this) ÷ the scale below.', kind: 'int', min: 50, max: 99 },
       { key: 'proJuniorScale', label: 'Juniors: OVR points per 100%', help: 'Smaller means more juniors go pro.', kind: 'num', min: 1, max: 50 },
       { key: 'proJuniorMax', label: 'Juniors: most likely to go pro', help: 'The chance never goes above this.', kind: 'pct', min: 0, max: 1 },

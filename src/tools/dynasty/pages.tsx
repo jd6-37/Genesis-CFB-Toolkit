@@ -1122,7 +1122,7 @@ function CareerStats({ p, seasons }: { p: DPlayer; seasons: { year: number; team
                   <tr key={`${s.year}-${s.school ? 'fcs' : 'fbs'}`}>
                     <td className="ui-left">{s.year}</td>
                     <td className="ui-left">{s.school ? fcsLabel(s.school) : s.team !== null ? <TeamLink team={s.team} rank={false} size={16} /> : ''}</td>
-                    <td className="ui-text">{s.cls ?? p.years?.find((y) => y.year === s.year)?.cls ?? ''}</td>
+                    <td className="ui-text">{s.cls ?? ((y) => (y ? `${clsLabel(y)}${y.sat ? ', redshirt' : ''}` : ''))(p.years?.find((y) => y.year === s.year))}</td>
                     {t.cols.map(([k]) => <td key={k}><Num value={sum(lines, k)} /></td>)}
                   </tr>
                 ))}

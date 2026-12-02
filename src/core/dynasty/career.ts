@@ -12,6 +12,9 @@ export interface YearRecord {
   team: number;
   pos: string;
   cls: ClassYear;
+  /** 1994 dynasties (redshirts.ts): he had already redshirted; `sat`: this season was his redshirt year. */
+  rs?: boolean;
+  sat?: boolean;
   ovr: number;
   /** The ratings in RATINGS order (ratings.ts), one decimal (progress between the game's steps). */
   r: number[];
@@ -25,7 +28,7 @@ export function recordYear(players: DPlayer[], year: number): DPlayer[] {
   return players.map((p) => {
     if (p.status !== 'active' || p.team === null) return p;
     const rec: YearRecord = {
-      year, team: p.team, pos: p.pos, cls: p.cls, ovr: p.ovr,
+      year, team: p.team, pos: p.pos, cls: p.cls, ...(p.rs ? { rs: true } : {}), ovr: p.ovr,
       r: RATINGS.map((a) => Math.round((p.ratings[a] ?? 0) * 10) / 10),
     };
     const years = (p.years ?? []).filter((y) => y.year !== year);

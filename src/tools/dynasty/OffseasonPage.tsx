@@ -497,7 +497,7 @@ function SigningAndCuts({ actions, busy }: { actions: OffseasonActions; busy: st
   const [err, setErr] = useState<string | null>(null);
   const [allClass, setAllClass] = useState(false);
   const rosters = useMemo(
-    () => Object.fromEntries(d.userTeams.map((u) => [u, cutOrder(d.players.filter((p) => p.team === u && p.status === 'active'), rulesOf(d))])),
+    () => Object.fromEntries(d.userTeams.map((u) => [u, cutOrder(d.players.filter((p) => p.team === u && p.status === 'active'), rulesOf(d), hasRedshirts(d))])),
     [d],
   );
   const toggle = (u: number, id: number) => {
@@ -949,7 +949,7 @@ function ScrollTopOn({ step }: { step: string }) {
 }
 
 /** 1994 dynasties (redshirts.ts): who redshirts this season as the depth chart stands (user, 2026-12-02). */
-function RedshirtNote({ team }: { team: number }) {
+export function RedshirtNote({ team }: { team: number }) {
   const { d } = useDyn();
   if (!hasRedshirts(d)) return null;
   const rs = d.players.filter((p) => p.team === team && redshirting(d, p)).sort((a, b) => b.ovr - a.ovr);

@@ -274,6 +274,7 @@ const o = Off.startOffseason(d1, { seed: 21, force: true });
   // Redshirts (redshirts.ts; user, 2026-12-02): the starting status (real where printed, else estimated); a whole
   // season off the Active Roster is the redshirt year, once: he keeps his class; no SR+ in a 1994 dynasty.
   const RS = await import('../src/core/dynasty/redshirts');
+  const Edit = await import('../src/core/dynasty/edit');
   assert.ok(RS.hasRedshirts(d1) && !RS.needsRedshirts(d1), 'a new 1994 dynasty has its redshirt data');
   const act = d1.players.filter((p) => p.status === 'active' && p.team !== null);
   const older = act.filter((p) => p.cls !== 'FR'), fresh = act.filter((p) => p.cls === 'FR');
@@ -290,6 +291,22 @@ const o = Off.startOffseason(d1, { seed: 21, force: true });
   assert.ok(played.every((p) => p.cls !== before.get(p.id)!.cls && !!p.rs === !!before.get(p.id)!.rs), 'a season on the Active Roster: up a class');
   assert.ok(!o.players.some((p) => p.cls === 'SR+') && !o.offseason!.events.some((e) => e.kind === 'returns'), 'no SR+');
   assert.equal(RS.clsLabel({ cls: 'SO', rs: true }), 'SO(RS)');
+  // Edit player and the players CSV carry it in the class ("SO(RS)"); no SR+; the career keeps the redshirt year;
+  // a backup who hasn't redshirted is worth a season more when cutting; starting the offseason over keeps the data.
+  assert.deepEqual(RS.parseCls('so (rs)'), { cls: 'SO', rs: true });
+  const someone = d1.players.find((p) => p.status === 'active' && p.team !== null && !p.rs && p.cls === 'SO')!;
+  const csv = Edit.playersCsv(d1, someone.team!);
+  assert.ok(/,(FR|SO|JR|SR)\(RS\),/.test(csv), 'the CSV\'s class says (RS)');
+  const back = Edit.readPlayersCsv(d1, csv);
+  assert.equal(back.edits.size, 0, 'the CSV as exported changes nothing');
+  const flipped = Edit.readPlayersCsv(d1, csv.replace(`,${someone.first},${someone.last},${someone.pos},SO,`, `,${someone.first},${someone.last},${someone.pos},SO(RS),`));
+  assert.equal(flipped.edits.get(someone.id)?.rs, true, 'a class with (RS) in the CSV marks him redshirted');
+  assert.ok(Edit.editProblems(d1, someone, { cls: 'SR+' }).length > 0, 'no SR+ in a 1994 dynasty');
+  assert.ok(sat.every((p) => p.years?.some((y) => y.sat)), 'his career says which season he redshirted');
+  assert.ok(Off.keepValue({ ...someone, cls: 'SR', rs: false }, undefined, true) > Off.keepValue({ ...someone, cls: 'SR', rs: true }, undefined, true), 'a senior backup with his redshirt still to use is back for a season');
+  assert.equal(Off.keepValue({ ...someone, cls: 'SR', rs: false }), Off.keepValue({ ...someone, cls: 'SR', rs: true }), 'not in a dynasty without redshirts');
+  const mid = RS.withRedshirts({ ...o, redshirts: undefined, offseason: { ...o.offseason!, before: d1.players.map((p, i) => (i === 0 ? { ...p, cls: 'SR+' as const, rs: undefined } : p)) } });
+  assert.ok(mid.offseason!.before[0].cls === 'SR' && mid.offseason!.before[0].rs === true, 'the players kept for Start the offseason over get it too');
   const old = RS.withRedshirts({ ...d1, redshirts: undefined, players: d1.players.map((p, i) => (i === 0 ? { ...p, cls: 'SR+' as const, rs: undefined } : p)) });
   assert.ok(old.players[0].cls === 'SR' && old.players[0].rs === true, 'an older dynasty\'s SR+ becomes an SR(RS)');
   ok(`redshirts: ${Math.round(share(older) * 100)}% of the older players and ${Math.round(share(fresh) * 100)}% of the freshmen start redshirted; ${sat.length} redshirt in the first season; no SR+`);

@@ -309,7 +309,7 @@ export function startOffseason(d: Dynasty, opt: { seed?: number; force?: boolean
     // 1994 (redshirts.ts): a season off the Active Roster is his redshirt year, once: he keeps his class.
     if (redshirts && !p.rs && !inGame.has(p.id)) {
       st.train!.push({ player: p.id, leaving: p.cls, starter: false, redshirt: true });
-      return { ...p, rs: true };
+      return { ...p, rs: true, years: p.years?.map((y) => (y.year === year ? { ...y, sat: true } : y)) };
     }
     // NIL (nil.ts nilStay): a well-paid player is less likely to leave early for the pros.
     const stay = st.nil ? nilStay(p, st.nil.market) : 1;
@@ -794,9 +794,11 @@ export function fillMinimums(d: Dynasty, players: DPlayer[], tpl: RecruitTemplat
  * start count: his expected OVR next season and the one after (development by class and potential). A SR
  * or SR+ has no season left after this one: lowest of all, the better ones last.
  */
-export function keepValue(p: DPlayer, R: OffseasonRules = DEFAULT_RULES): number {
+export function keepValue(p: DPlayer, R: OffseasonRules = DEFAULT_RULES, redshirts = false): number {
   const i = CLASSES.indexOf(p.cls);
-  const left = 3 - i; // seasons after this one: FR 3, SO 2, JR 1, SR 0, SR+ -1
+  // Seasons after this one: FR 3, SO 2, JR 1, SR 0, SR+ -1; in a 1994 dynasty one more for a backup who hasn't
+  // redshirted (redshirts.ts: the coming season on the backups would be his redshirt year).
+  const left = 3 - i + (redshirts && !p.rs ? 1 : 0);
   if (left <= 0) return p.ovr - 100;
   const n1 = p.ovr + expectedGain(R, p);
   if (left === 1) return n1;
@@ -817,10 +819,10 @@ function minimumProblems(roster: DPlayer[], cut: Set<number>, R: OffseasonRules)
 }
 
 /** The order a team would cut in: backups by value (lowest first), then the Active Roster by OVR. */
-export function cutOrder(roster: DPlayer[], R: OffseasonRules = DEFAULT_RULES): { order: DPlayer[]; active: Set<number> } {
+export function cutOrder(roster: DPlayer[], R: OffseasonRules = DEFAULT_RULES, redshirts = false): { order: DPlayer[]; active: Set<number> } {
   const active = new Set(teamDepth(roster).slots.filter((x): x is number => x !== null));
   const order = [
-    ...roster.filter((p) => !active.has(p.id)).sort((a, b) => keepValue(a, R) - keepValue(b, R) || a.ovr - b.ovr || b.id - a.id),
+    ...roster.filter((p) => !active.has(p.id)).sort((a, b) => keepValue(a, R, redshirts) - keepValue(b, R, redshirts) || a.ovr - b.ovr || b.id - a.id),
     ...roster.filter((p) => active.has(p.id)).sort((a, b) => a.ovr - b.ovr || b.id - a.id),
   ];
   return { order, active };
@@ -837,7 +839,7 @@ export function suggestCuts(d: Dynasty, team: number): number[] {
   if (extra <= 0) return [];
   const cut = new Set<number>();
   const R = rulesOf(d);
-  for (const p of cutOrder(roster, R).order) {
+  for (const p of cutOrder(roster, R, hasRedshirts(d)).order) {
     if (cut.size >= extra) break;
     cut.add(p.id);
     if (minimumProblems(roster, cut, R).length) cut.delete(p.id);

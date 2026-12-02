@@ -1,5 +1,6 @@
 // Roster editing on the player and team pages (edit.ts). Mobile first: one column of fields on phones.
 
+import { clsLabel, hasRedshirts, parseCls, RS_CLASSES } from '../../core/dynasty/redshirts';
 import { Button, Check, Confirm, Field, Note, Select, SubHead } from '../../ui';
 import { useState } from 'react';
 import { applyEdits, editLock, editLook, newSkin, type PlayerEdit } from '../../core/dynasty/edit';
@@ -58,7 +59,9 @@ export function EditPlayer({ p }: { p: DPlayer }) {
         {text('first', 'First name')}
         {text('last', 'Last name')}
         <Select label="Position" value={String(val('pos'))} options={POSITIONS.map((x) => ({ value: x, label: x }))} onChange={(x) => set('pos', x)} />
-        <Select label="Class" value={String(val('cls'))} options={CLASSES.map((x) => ({ value: x, label: x }))} onChange={(x) => set('cls', x as ClassYear)} />
+        {hasRedshirts(d)
+          ? <Select label="Class" value={clsLabel({ cls: val('cls') as ClassYear, rs: !!val('rs') })} options={RS_CLASSES.map((x) => ({ value: x, label: x }))} onChange={(x) => { const k = parseCls(String(x)); setForm({ ...form, cls: k.cls as ClassYear, rs: k.rs }); }} />
+          : <Select label="Class" value={String(val('cls'))} options={CLASSES.map((x) => ({ value: x, label: x }))} onChange={(x) => set('cls', x as ClassYear)} />}
         {number('jersey', 'Number')}
         {number('heightIn', 'Height (in)')}
         {number('weight', 'Weight (lb)')}

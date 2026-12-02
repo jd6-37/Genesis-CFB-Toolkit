@@ -26,6 +26,14 @@ export const needsRedshirts = (d: Dynasty): boolean => hasRedshirts(d) && (d.red
 
 /** His class as shown: "SO(RS)" once he has redshirted (user, 2026-12-02: "instead of RS SR it should read SR(RS)"). */
 export const clsLabel = (p: Pick<DPlayer, 'cls' | 'rs'>): string => (p.rs ? `${p.cls}(RS)` : p.cls);
+/** The classes a player can have in a 1994 dynasty, as shown (Edit player, the players CSV): no SR+. */
+export const RS_CLASSES = ['FR', 'FR(RS)', 'SO', 'SO(RS)', 'JR', 'JR(RS)', 'SR', 'SR(RS)'] as const;
+/** A shown class back to the class and the redshirt flag ("so(rs)" → SO, true). */
+export function parseCls(s: string): { cls: string; rs: boolean } {
+  const t = s.toUpperCase().replace(/\s+/g, '');
+  const m = /^(.*)\(RS\)$/.exec(t);
+  return { cls: m ? m[1] : t, rs: !!m };
+}
 
 /** Whether he is redshirting the current season: on a team's backups this season, and not redshirted before. */
 export function redshirting(d: Dynasty, p: DPlayer): boolean {
@@ -43,13 +51,15 @@ const chance = (id: number) => { let x = Math.imul(id ^ 0x5253, 0x9e3779b1) >>> 
  */
 export function withRedshirts(d: Dynasty, rows?: Roster1994Row[]): Dynasty {
   if (!needsRedshirts(d)) return d;
-  const players = d.players.map((p): DPlayer => {
+  const one = (p: DPlayer): DPlayer => {
     if (p.rs !== undefined) return p.cls === 'SR+' ? { ...p, cls: 'SR', rs: true } : p;
     if (p.cls === 'SR+') return { ...p, cls: 'SR', rs: true };
     if (p.srcId == null) return p;
     const row = rows && p.srcId >= 200000 ? rows[p.srcId - 200000] : undefined;
     const rs = row?.rs === 'Y' ? true : row?.rs === 'N' ? false : chance(p.id) < (p.cls === 'FR' ? RS_FRESHMEN : RS_OLDER);
     return rs ? { ...p, rs: true } : p;
-  });
-  return { ...d, players, redshirts: REDSHIRTS_V };
+  };
+  // An offseason in progress keeps the players as they were before it (Start the offseason over): those too.
+  const offseason = d.offseason ? { ...d.offseason, before: d.offseason.before.map(one) } : d.offseason;
+  return { ...d, players: d.players.map(one), ...(offseason ? { offseason } : {}), redshirts: REDSHIRTS_V };
 }

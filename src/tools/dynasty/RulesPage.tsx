@@ -170,7 +170,7 @@ export function Rules({ actions, busy }: { actions: OffseasonActions; busy: stri
             <SubHead>{sec.title}</SubHead>
             <p className="dy-small dy-dim">{sec.intro}</p>
             {sec.warn && <Note>{sec.warn}</Note>}
-            {sec.fields.filter((f) => (portal || !f.portal) && (!f.redshirts || hasRedshirts(d))).map((f) => {
+            {sec.fields.filter((f) => (portal || !f.portal) && (!f.redshirts || hasRedshirts(d)) && (!f.fiveYears || !hasRedshirts(d))).map((f) => {
               const v = draft[f.key] as number | number[];
               const def = DEFAULT_RULES[f.key] as number | number[];
               const changed = JSON.stringify(v) !== JSON.stringify(def);
