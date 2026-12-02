@@ -3,6 +3,7 @@
 // new, a commitment or an open spot), his name and OVR under it, then the backups. Commitments only with the
 // switch (off by default).
 
+import { clsLabel } from '../../core/dynasty/redshirts';
 import { useMemo, useState } from 'react';
 import { Check, Segments } from '../../ui';
 import { depthBoard, type DepthSpot, type DepthTag } from '../../core/dynasty/depthBoard';
@@ -102,7 +103,7 @@ function Card({ s, known }: { s: DepthSpot; known: boolean }) {
             : <a href={href(`player/${p.id}`)}><span className="dy-dc-first">{p.first}</span><span className="dy-dc-last">{p.last}</span></a>}
         </span>
       )}
-      {p && <span className="dy-dc-ribbon">{s.commit ? `Commit, ${s.commit.stars}★` : TAG[s.tag]}{!s.commit && <>, {p.cls}</>}</span>}
+      {p && <span className="dy-dc-ribbon">{s.commit ? `Commit, ${s.commit.stars}★` : TAG[s.tag]}{!s.commit && <>, {clsLabel(p)}</>}</span>}
       {s.lost && s.tag !== 'returning' && <span className="dy-dc-lost">Lost #{s.lost.player.jersey} {s.lost.player.last} ({s.lost.player.ovr}), {s.lost.why.toLowerCase()}</span>}
     </div>
   );
@@ -135,7 +136,7 @@ function Row({ s, known }: { s: DepthSpot; known: boolean }) {
       <span className="dy-dc-meta">
         <b>{s.label}</b>
         <span>{s.commit ? `Commit, ${s.commit.stars}★` : TAG[s.tag]}</span>
-        {p && !s.commit && <span>{p.cls}</span>}
+        {p && !s.commit && <span>{clsLabel(p)}</span>}
       </span>
     </div>
   );
@@ -146,7 +147,7 @@ function BenchRow({ p }: { p: DPlayer }) {
     <div className="dy-dc-item dy-dc-bench">
       <span className="dy-dc-tile"><Headshot p={p} size={72} /><span className={`dy-dc-tile-ovr dy-ovr-${tier(p.ovr)}`}><small>OVR</small>{p.ovr}</span></span>
       <span className="dy-dc-who2"><a href={href(`player/${p.id}`)}><span className="dy-dc-first">{p.first}</span><b>{p.last}</b></a></span>
-      <span className="dy-dc-meta"><b>Bench</b><span>{p.cls}</span></span>
+      <span className="dy-dc-meta"><b>Bench</b><span>{clsLabel(p)}</span></span>
     </div>
   );
 }

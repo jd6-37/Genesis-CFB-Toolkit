@@ -7,6 +7,7 @@
 
 import { POT_SCALE } from './progression';
 import { editionOf } from './edition';
+import { clsLabel, hasRedshirts, parseCls } from './redshirts';
 import { shiftTeamOvrs1994 } from './teamOvr94';
 import { parseCsv, toCsv } from '../rosterSheet';
 import type { Attr } from '../rosterLayouts';
@@ -41,6 +42,8 @@ export function editLock(d: Dynasty): string | null {
 
 /** A change to one player; team null releases him. */
 export interface PlayerEdit {
+  /** 1994 dynasties (redshirts.ts): he has redshirted. */
+  rs?: boolean;
   first?: string; last?: string; pos?: string; cls?: ClassYear; jersey?: number; heightIn?: number; weight?: number;
   hometown?: string; state?: string; pot?: number; team?: number | null; ratings?: Ratings;
 }
@@ -53,6 +56,7 @@ export function editProblems(d: Dynasty, p: DPlayer | null, e: PlayerEdit): stri
   if (e.last !== undefined && !e.last.trim()) out.push(`${name}: a last name is needed.`);
   if (e.pos !== undefined && !POSITIONS.includes(e.pos)) out.push(`${name}: "${e.pos}" isn't a position (${POSITIONS.join(', ')}).`);
   if (e.cls !== undefined && !CLASSES.includes(e.cls)) out.push(`${name}: "${e.cls}" isn't a class (${CLASSES.join(', ')}).`);
+  if (e.cls === 'SR+' && hasRedshirts(d)) out.push(`${name}: a 1994 dynasty has no SR+ class (a fifth-year senior is SR(RS)).`);
   if (e.jersey !== undefined && !(Number.isInteger(e.jersey) && e.jersey >= 0 && e.jersey <= 99)) out.push(`${name}: the number must be 0-99.`);
   if (e.team !== undefined && e.team !== null && !d.teams[e.team]) out.push(`${name}: no such team.`);
   for (const [a, v] of Object.entries(e.ratings ?? {}) as [Attr, number][]) {
@@ -145,7 +149,7 @@ export function playersCsv(d: Dynasty, team?: number): string {
   const rows = d.players
     .filter((p) => p.status === 'active' && p.team !== null && (team === undefined || p.team === team))
     .sort((a, b) => a.team! - b.team! || POSITIONS.indexOf(a.pos) - POSITIONS.indexOf(b.pos) || b.ovr - a.ovr)
-    .map((p) => [p.id, d.teams[p.team!].school, p.first, p.last, p.pos, p.cls, p.jersey < 0 ? '' : p.jersey, p.heightIn, p.weight, p.hometown, p.state, p.ovr, p.pot ?? '',
+    .map((p) => [p.id, d.teams[p.team!].school, p.first, p.last, p.pos, clsLabel(p), p.jersey < 0 ? '' : p.jersey, p.heightIn, p.weight, p.hometown, p.state, p.ovr, p.pot ?? '',
       ...RATINGS.map((a) => (p.ratings[a] === undefined ? '' : Math.round(p.ratings[a]! * 10) / 10))]);
   return toCsv(CSV_HEADERS, rows);
 }
@@ -186,7 +190,8 @@ export function readPlayersCsv(d: Dynasty, text: string): CsvImport {
     if (r.every((x) => !x?.trim())) return;
     const e: PlayerEdit = {};
     const set = <K extends keyof PlayerEdit>(key: K, v: PlayerEdit[K] | undefined) => { if (v !== undefined && v !== '' && !(typeof v === 'number' && Number.isNaN(v))) e[key] = v; };
-    set('first', cell('First Name')); set('last', cell('Last Name')); set('pos', cell('Position')?.toUpperCase()); set('cls', cell('Class')?.toUpperCase() as ClassYear);
+    set('first', cell('First Name')); set('last', cell('Last Name')); set('pos', cell('Position')?.toUpperCase()); const klass = cell('Class') ? parseCls(cell('Class')!) : undefined; // "SO(RS)" in a 1994 dynasty (redshirts.ts)
+    set('cls', klass?.cls as ClassYear);
     set('jersey', num('Jersey')); set('heightIn', num('Height (in)')); set('weight', num('Weight (lb)')); set('hometown', cell('Hometown')); set('state', cell('Home State')); set('pot', num('Potential'));
     const team = cell('Team');
     if (team !== undefined) {
@@ -199,6 +204,7 @@ export function readPlayersCsv(d: Dynasty, text: string): CsvImport {
     if (Object.keys(ratings).length) e.ratings = ratings;
     const id = num('ID');
     const p = id !== undefined ? d.players[id - 1] : undefined;
+    if (hasRedshirts(d) && klass && klass.rs !== !!p?.rs) e.rs = klass.rs;
     {
       // A new number his position can't wear in the game (a number he already has is left alone).
       const pos = e.pos ?? p?.pos, team = e.team !== undefined ? e.team : p?.team;

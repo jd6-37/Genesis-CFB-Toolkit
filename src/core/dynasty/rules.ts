@@ -34,6 +34,8 @@ export interface OffseasonRules {
   growthMin: number; growthMax: number;
   /** Extra OVR for players on last season's Active Roster. */
   starterBonus: number;
+  /** 1994 dynasties (redshirts.ts): a redshirt year's growth, as a share of his class's base growth. */
+  redshirtGain: number;
   /** How fast each rating grows compared with the others (user, 2026-11-12: "SPD shouldn't be able to progress as much as AWR"). A year's OVR gain is spread by these. */
   speedPace: number; paceQuickness: number; paceRange: number; pacePower: number; paceTechnique: number; paceAwareness: number;
   /** Training focus (training.ts): the most points in one area, and how much the cap speeds an area up (and 0 slows it down). */
@@ -125,7 +127,7 @@ export interface OffseasonRules {
 
 export const DEFAULT_RULES: OffseasonRules = {
   proSeniorBase: 80, proSeniorScale: 14, proSeniorMax: 0.85, srPlusReturn: 0.3, proJuniorBase: 84, proJuniorScale: 12, proJuniorMax: 0.7,
-  baseFR: 4.88, baseSO: 3.5, baseJR: 2.46, baseSR: 1.38, baseSRPlus: 0.69, potEffect: 0.75, slowFrom: 74, slowSpan: 31, catchUp: 1.4, usageMax: 0.5, perf10: 1.5, perf5: 3, perf1: 4, perf05: 5, growthMin: 0.5, growthMax: 1.5, starterBonus: 1, speedPace: 0.5, paceQuickness: 1, paceRange: 0.8, pacePower: 1, paceTechnique: 1.2, paceAwareness: 1.4, trainingMax: 40, trainingEffect: 0.2, weightGainPct: 0.02, weightTrainingEffect: 0.5, capAwareness: 18, capSpeed: 2, capQuickness: 6, capQuickRange: 10, capOther: 14,
+  redshirtGain: 1, baseFR: 4.88, baseSO: 3.5, baseJR: 2.46, baseSR: 1.38, baseSRPlus: 0.69, potEffect: 0.75, slowFrom: 74, slowSpan: 31, catchUp: 1.4, usageMax: 0.5, perf10: 1.5, perf5: 3, perf1: 4, perf05: 5, growthMin: 0.5, growthMax: 1.5, starterBonus: 1, speedPace: 0.5, paceQuickness: 1, paceRange: 0.8, pacePower: 1, paceTechnique: 1.2, paceAwareness: 1.4, trainingMax: 40, trainingEffect: 0.2, weightGainPct: 0.02, weightTrainingEffect: 0.5, capAwareness: 18, capSpeed: 2, capQuickness: 6, capQuickRange: 10, capOther: 14,
   transferStarter: 0.01, transferDepth: 0.04, transferBackup: 0.065, transferBlocked: 0.05, transferSenior: 0.03, playingTimeCut: 0.8, playingTimeShare: 0.5, transfersPerTeam: 4, fcsPerTeam: 1, portalDown: 0.6, portalPrefer: 1.35, portalExtra: 0,
   weeks: 5, userPoints: 1000, cpuPoints: 1000, maxPerProspect: 60, boardSize: 35, scoutOvr: 10, scoutRatings: 20, offerExtra: 5, offerBoost: 1.2, noOffer: 0.6,
   commitThreshold: [40, 60, 100, 160, 230, 320], firstWeek: [1, 1, 2, 2, 3, 4], portalThreshold: 0.7, commitLead: 1.25, flipMargin: 1.5, flipChance: 0.5,
@@ -143,7 +145,10 @@ export const DEFAULT_RULES: OffseasonRules = {
 /** Each edition's own defaults (2026-11-30: the 1994 Season Edition's league grew a little slower on the same
     numbers; 4% more base growth gives it the same talent level as before over 20 seasons). */
 const EDITION_RULES: Record<string, Partial<OffseasonRules>> = {
-  '1994': { baseFR: 5.1, baseSO: 3.66, baseJR: 2.57, baseSR: 1.44, baseSRPlus: 0.72 },
+  // 2026-12-02, with redshirts (redshirts.ts): a redshirt year is worth about half a year's growth, and sophomores
+  // and juniors grow a little less, since most players now stay five years. 2 seeds × 20 seasons, seasons 11-20,
+  // before → after: OVR 76.5 → 76.5, 85+ 1,026 → 1,156, 90+ 223 → 279 (more fifth-year players at the top).
+  '1994': { baseFR: 5.1, baseSO: 3.4, baseJR: 2.2, baseSR: 1.44, baseSRPlus: 0.72, redshirtGain: 0.55 },
 };
 /** The defaults for a dynasty's edition. */
 export const defaultRules = (d?: { edition?: string }): OffseasonRules => ({ ...DEFAULT_RULES, ...(EDITION_RULES[d?.edition ?? '2026'] ?? {}) });
@@ -177,6 +182,10 @@ export interface RuleField {
   items?: string[];
   /** Only used with the transfer portal (hidden in the 1994 edition). */
   portal?: boolean;
+  /** Only used with redshirts (shown in the 1994 edition only). */
+  redshirts?: boolean;
+  /** Not used with redshirts (hidden in the 1994 edition: it has no SR+). */
+  fiveYears?: boolean;
 }
 export interface RuleSection { title: string; intro: string; fields: RuleField[]; portal?: boolean;
   /** A note about long-term effects, shown in a box under the intro. */
@@ -192,7 +201,7 @@ export const RULE_SECTIONS: RuleSection[] = [
       { key: 'proSeniorBase', label: 'Seniors: OVR where going pro starts', help: 'Seniors go pro with chance (OVR − this) ÷ the scale below.', kind: 'int', min: 50, max: 99 },
       { key: 'proSeniorScale', label: 'Seniors: OVR points per 100%', help: 'Smaller means more seniors go pro.', kind: 'num', min: 1, max: 50 },
       { key: 'proSeniorMax', label: 'Seniors: most likely to go pro', help: 'The chance never goes above this.', kind: 'pct', min: 0, max: 1 },
-      { key: 'srPlusReturn', label: 'Seniors back as SR+', help: 'Chance a senior who stays in school comes back for a fifth year.', kind: 'pct', min: 0, max: 1 },
+      { key: 'srPlusReturn', label: 'Seniors back as SR+', help: 'Chance a senior who stays in school comes back for a fifth year.', kind: 'pct', min: 0, max: 1, fiveYears: true },
       { key: 'proJuniorBase', label: 'Juniors: OVR where going pro starts', help: 'Juniors go pro with chance (OVR − this) ÷ the scale below.', kind: 'int', min: 50, max: 99 },
       { key: 'proJuniorScale', label: 'Juniors: OVR points per 100%', help: 'Smaller means more juniors go pro.', kind: 'num', min: 1, max: 50 },
       { key: 'proJuniorMax', label: 'Juniors: most likely to go pro', help: 'The chance never goes above this.', kind: 'pct', min: 0, max: 1 },
@@ -221,6 +230,7 @@ export const RULE_SECTIONS: RuleSection[] = [
       { key: 'growthMin', label: 'Worst year (× the usual growth)', help: 'Each year is random between this and the next number.', kind: 'num', min: 0, max: 3 },
       { key: 'growthMax', label: 'Best year (× the usual growth)', help: '', kind: 'num', min: 0, max: 3 },
       { key: 'starterBonus', label: 'Extra OVR for Active Roster players', help: 'Playing time helps development.', kind: 'num', min: 0, max: 10 },
+      { key: 'redshirtGain', label: 'Growth in a redshirt year', help: 'A share of the growth of his class: 1 = a full year\'s growth, 0 = none.', kind: 'num', min: 0, max: 2, redshirts: true },
       { key: 'paceAwareness', label: 'Awareness grows at', help: 'How a year\'s gain is shared out: a rating at 1.4 grows twice as fast as one at 0.7. The year\'s total OVR gain stays the same.', kind: 'num', min: 0, max: 3 },
       { key: 'paceTechnique', label: 'Hands, Blocking, Tackling and Accuracy grow at', help: 'Technique.', kind: 'num', min: 0, max: 3 },
       { key: 'pacePower', label: 'Power grows at', help: 'Strength program.', kind: 'num', min: 0, max: 3 },

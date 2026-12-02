@@ -1,6 +1,7 @@
 // Rosters (user, 2026-11-17): every player of the dynasty in one table, filterable and sortable by everything, with
 // backups and headshots switchable and impact players marked. The filters live in the address (#rosters/<query>),
 // written with replaceState so typing doesn't add history or scroll the page.
+import { clsLabel } from '../../core/dynasty/redshirts';
 import { useMemo, useState } from 'react';
 import { Button, Check, Field, PageHead, Select, Table } from '../../ui';
 import type { DPlayer } from '../../core/dynasty/model';
@@ -260,7 +261,7 @@ export function Rosters({ arg }: { arg?: string }) {
                   <td className="ui-num">{r.p.jersey < 0 ? '' : r.p.jersey}</td>
                   <td className="ui-left"><TeamLink team={r.team} mark={false} /></td>
                   <td className="ui-left dy-strong">{r.impact && <ImpactDot />}{r.slot >= 0 ? r.label : <span className="dy-dim" title="Backup">{r.p.pos}</span>}</td>
-                  <td>{r.p.cls}</td>
+                  <td>{clsLabel(r.p)}</td>
                   <td className="ui-num dy-strong">{r.p.ovr}</td>
                   {RATING_COLS.map((c) => <td key={c.key} className="ui-num">{rated(r.p, c.key) ?? ''}</td>)}
                   <td>{heightText(r.p.heightIn)}</td>

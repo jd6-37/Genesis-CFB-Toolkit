@@ -69,6 +69,8 @@ export interface DPlayer {
   real?: import('./headshot').LookEdit;
   /** 2 = made since the headshots' new hair styles (2026-11-18): his generated look can use any style. Absent = the earlier styles, so existing players keep their hair. */
   lookV?: 2;
+  /** 1994 dynasties (redshirts.ts): he has used his redshirt year; shown as "SO(RS)". */
+  rs?: boolean;
   /** NIL pay this season, dollars (nil.ts; NIL dynasties only). */
   nil?: number;
   /** The FCS school he transferred up from and his seasons there, with stats (fcs.ts; not in the dynasty's records). */
@@ -246,6 +248,8 @@ export interface Dynasty {
   realLooks?: number;
   /** The version of the real coach looks its real coaches have (realLooks.ts REAL_COACH_LOOKS_V; absent = none yet). */
   realCoachLooks?: number;
+  /** The version of the redshirt data (redshirts.ts; 1994 dynasties). */
+  redshirts?: number;
   /** Protected rivalries the user set (schedule.ts setRivalries); absent = the edition's built-in list. */
   rivalries?: import('./rivalries').Rivalry[];
   id: string;

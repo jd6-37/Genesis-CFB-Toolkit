@@ -24,6 +24,8 @@ export interface Roster1994Row {
   weight: number;
   /** FR SO JR SR or ''. */
   cls: string;
+  /** Whether he had already redshirted, where a source says so: 'Y', 'N' or '' (not printed). */
+  rs: string;
   hometown: string;
   state: string;
 }
@@ -33,9 +35,10 @@ export function parseRosters1994(text: string): Roster1994Row[] {
   const s = parseCsv(text);
   const c = (h: string) => { const k = s.headers.indexOf(h); if (k < 0) throw new Error(`The 1994 rosters file has no "${h}" column.`); return k; };
   const [school, number, first, last, pos, ht, wt, cls, town, state] = ['school', 'number', 'first', 'last', 'pos', 'height_in', 'weight', 'class', 'hometown', 'state'].map(c);
+  const rs = s.headers.indexOf('redshirt'); // since 2026-12-02; older files have none
   return s.rows.map((r, row) => ({
     row, school: r[school].trim(), number: /^\d{1,2}$/.test(r[number].trim()) ? +r[number] : null, first: r[first].trim(), last: r[last].trim(),
-    pos: r[pos].trim(), heightIn: +r[ht] || 0, weight: +r[wt] || 0, cls: r[cls].trim(), hometown: r[town].trim(), state: r[state].trim(),
+    pos: r[pos].trim(), heightIn: +r[ht] || 0, weight: +r[wt] || 0, cls: r[cls].trim(), hometown: r[town].trim(), state: r[state].trim(), rs: rs >= 0 ? (r[rs] ?? '').trim() : '',
   }));
 }
 

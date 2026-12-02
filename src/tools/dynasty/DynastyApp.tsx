@@ -1,6 +1,7 @@
 // The Dynasty section (/dynasty): a news site for the user's dynasty, kept in the browser, with its
 // own pages. Spec: docs/dynasty.md.
 import { needsRealLooks, withRealLooks } from '../../core/dynasty/realLooks';
+import { needsRedshirts, withRedshirts } from '../../core/dynasty/redshirts';
 import { freezeAwards, HEISMAN } from '../../core/dynasty/awards';
 import { HeismanCeremony } from './HeismanCeremony';
 import { downloadRom } from '../shared/downloadRom';
@@ -255,6 +256,10 @@ export default function DynastyApp({ toolkitHref }: { toolkitHref: string }) {
     if (!d) return;
     const fz = freezeAwards(d);
     if (fz.froze) void commit(fz.dynasty);
+  }, [d, commit]);
+  // A 1994 dynasty from before redshirts gets them when it's opened (redshirts.ts; user, 2026-12-02).
+  useEffect(() => {
+    if (d && needsRedshirts(d)) void commit(withRedshirts(d));
   }, [d, commit]);
 
   // The real 2026 players' looks for the portraits (H-067; user, 2026-11-30: existing dynasties too), once per

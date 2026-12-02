@@ -23,6 +23,7 @@ import { readWideSeason, wideSeasonProblems } from '../seasonWide';
 import { ratingProblems, readRating } from '../teamRatings';
 import { assignBlack, skinFor } from './appearance';
 import { randomBench, type BenchIdentity } from './bench';
+import { withRedshirts } from './redshirts';
 import { recordYear } from './career';
 import { slotPosition } from './depth';
 import { DYNASTY_EDITION, hasDynastyHooks, readNamesTable } from './dynastyArea';
@@ -83,7 +84,8 @@ export function createDynasty1994(rom: Uint8Array, rostersText: string, opt: Cre
 
   // The 1994 lists by school, and by name for the ROM's players.
   const lists = new Map<string, Roster1994Row[]>();
-  for (const row of parseRosters1994(rostersText)) lists.set(row.school, [...(lists.get(row.school) ?? []), row]);
+  const allRows = parseRosters1994(rostersText);
+  for (const row of allRows) lists.set(row.school, [...(lists.get(row.school) ?? []), row]);
   const all = [...lists.values()].flat();
   const heights = new Map<string, number[]>(), towns = new Map<string, Roster1994Row[]>();
   for (const x of all) {
@@ -140,6 +142,7 @@ export function createDynasty1994(rom: Uint8Array, rostersText: string, opt: Cre
         id: players.length + 1, first: named ? nm!.first : '', last: named ? nm!.last : '', pos, team: t.index, cls: cls ?? 'JR',
         jersey: jerseyNumber(rec.numberByte) ?? NO_NUMBER, heightIn: real?.heightIn || madeHeight(pos), weight: ratings.Weight ?? 200,
         hometown: town.hometown, state: town.state, ovr: 0, ratings, skin: 0, status: 'active', lookV: 2, srcId: 100000 + 32 * t.index + def.slot,
+        ...(real?.rs === 'Y' ? { rs: true } : real?.rs === 'N' ? { rs: false } : {}),
       };
       pl.ovr = ovrOf(pl);
       players.push(pl);
@@ -211,7 +214,8 @@ export function createDynasty1994(rom: Uint8Array, rostersText: string, opt: Cre
   // Skin tones of the real backups by their names, as for the 32 (generated ones got theirs with their names).
   const real = d.players.filter((x) => (x.srcId ?? 0) >= 200000);
   assignBlack(real, r).forEach((black, i) => { real[i].skin = skinFor(black, r); });
-  return { ...d, players: recordYear(d.players, startYear) };
+  // Redshirts (redshirts.ts): the lists' status where printed, estimated elsewhere.
+  return withRedshirts({ ...d, players: recordYear(d.players, startYear) }, allRows);
 }
 
 /** A slot position's position in the 1994 lists. */
