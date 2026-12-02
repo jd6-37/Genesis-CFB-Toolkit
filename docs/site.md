@@ -81,7 +81,7 @@ Make `src/site/insights/slug.mdx`:
 export const meta = { slug: 'slug', title: 'The title', dek: 'One or two sentences under it.', date: '2026-11-14', tag: 'Season sim', minutes: 6 }
 ```
 
-Newest first on `/insights` and the homepage (the homepage shows three). `##` headings make the "In this post" list. Facts about the game's code come from the project's notes, with the addresses where they help; say what was measured and what wasn't.
+Newest first on `/insights` and the homepage (the homepage shows three). Pictures: `<Shot>` for a game screenshot (4:3, hard pixels); `<Shot wide>` for a screenshot of the app (its own shape, smooth), with `narrow` for a phone-sized one; `<Faces dir items cols caption>` for pixel portraits with a name and two lines each (three across on a phone, `cols` from 640 px), the files under `public/media/insights/<slug>/`. Write for a first-time reader, as if this is the first public release (owner, 2026-12-02): no "until now" or before-and-after, and only the details a new reader cares about (a real challenge we solved, yes; refinements and fixes, no). `##` headings make the "In this post" list. Facts about the game's code come from the project's notes, with the addresses where they help; say what was measured and what wasn't.
 
 ## Screenshots and clips
 

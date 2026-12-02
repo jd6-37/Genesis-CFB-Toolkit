@@ -214,6 +214,15 @@ body { margin: 0; background: var(--surface); color: var(--text); font: 400 var(
 .mdx-fixed { margin: var(--sp-5) 0; padding: var(--sp-3) var(--sp-4); background: var(--surface-sunken); border-left: 6px solid var(--rule-strong); }
 .mdx-shot { margin: var(--sp-5) 0; max-width: 640px; }
 .mdx-shot-points { display: grid; gap: var(--sp-4); max-width: none; }
+.mdx-shot-narrow { max-width: 388px; }
+/* Faces: pixel portraits with a name and two lines each; three across on a phone, --faces-cols from 640 px. */
+.mdx-faces-fig { margin: var(--sp-5) 0; }
+.mdx-faces-fig figcaption { margin-top: var(--sp-3); font-size: var(--fs-2); color: var(--text-muted); }
+.mdx-faces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.mdx-faces li { display: flex; flex-direction: column; align-items: center; text-align: center; font-size: var(--fs-1); line-height: 1.3; color: var(--text-muted); }
+.mdx-faces img { display: block; width: 100%; max-width: 120px; height: auto; margin-bottom: var(--sp-2); image-rendering: pixelated; }
+.mdx-faces b { font-size: var(--fs-2); color: var(--text); }
+@media (min-width: 640px) { .mdx-faces { grid-template-columns: repeat(var(--faces-cols, 6), minmax(0, 1fr)); } }
 .mdx-shot-pic { position: relative; }
 .mdx-point {
   position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;

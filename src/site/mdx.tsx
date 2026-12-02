@@ -1,6 +1,6 @@
 // The parts the manual's and the posts' MDX files can use without importing them, and how their Markdown
 // is drawn (## is a section bar, tables get the shared look, code is a black game screen).
-import { Children, isValidElement, type ReactNode } from 'react';
+import { Children, isValidElement, type CSSProperties, type ReactNode } from 'react';
 import type { MDXComponents } from 'mdx/types';
 import { Glyph, Keys, Screen, SubHead, Tag, type GlyphKey, type KeyStep } from '../ui';
 
@@ -55,8 +55,8 @@ function Fixed({ children, label = 'Fixed' }: { children: ReactNode; label?: str
 }
 
 /** A screenshot or clip, with numbered callouts listed beside it: points are [x %, y %, text]. */
-function Shot({ src, video, alt, caption, points }: { src: string; video?: string; alt: string; caption?: ReactNode; points?: [number, number, ReactNode][] }) {
-  if (!points?.length) return <div className="mdx-shot"><Screen src={src} video={video} alt={alt} caption={caption} /></div>;
+function Shot({ src, video, alt, caption, points, wide, narrow }: { src: string; video?: string; alt: string; caption?: ReactNode; points?: [number, number, ReactNode][]; /** A picture that isn't the game's 4:3 screen (a screenshot of the app): scaled smoothly, at its own shape. */ wide?: boolean; /** A phone-sized screenshot: no wider than a phone. */ narrow?: boolean }) {
+  if (!points?.length) return <div className={`mdx-shot${narrow ? ' mdx-shot-narrow' : ''}`}><Screen src={src} video={video} alt={alt} caption={caption} wide={wide} /></div>;
   return (
     <div className="mdx-shot mdx-shot-points">
       <div className="mdx-shot-pic">
@@ -69,6 +69,26 @@ function Shot({ src, video, alt, caption, points }: { src: string; video?: strin
         {points.map(([, , text], i) => <li key={i}>{text}</li>)}
       </ol>
     </div>
+  );
+}
+
+/** Pixel portraits in a grid, each with a name and up to two lines under it (posts): three across on a phone,
+    `cols` across from 640 px. Items are [file name in `dir` without .png, name, line, line]. */
+function Faces({ dir, items, cols = 6, caption }: { dir: string; items: [string, string, string?, string?][]; cols?: number; caption?: ReactNode }) {
+  return (
+    <figure className="mdx-faces-fig">
+      <ul className="mdx-faces" style={{ '--faces-cols': cols } as CSSProperties}>
+        {items.map(([file, name, a, b]) => (
+          <li key={file}>
+            <img src={`${dir}/${file}.png`} alt={`Pixel portrait of ${name}`} width={96} height={96} loading="lazy" />
+            <b>{name}</b>
+            {a && <span>{a}</span>}
+            {b && <span>{b}</span>}
+          </li>
+        ))}
+      </ul>
+      {caption && <figcaption>{caption}</figcaption>}
+    </figure>
   );
 }
 
@@ -91,5 +111,5 @@ const Pre = ({ children }: { children?: ReactNode }) => <pre className="mdx-code
 
 export const mdxComponents: MDXComponents = {
   h2: H2, h3: H3, table: TableMd, pre: Pre,
-  Btn, New, Six, Controls, Tip, Fixed, Shot, Edition,
+  Btn, New, Six, Controls, Tip, Fixed, Shot, Faces, Edition,
 } as MDXComponents;

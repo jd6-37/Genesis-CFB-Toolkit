@@ -28,13 +28,15 @@ export interface LooksData {
 export const REAL_LOOKS_V = 2;
 
 /**
- * Jaw and neck for single players, from the owner's review of the portraits (user, 2026-12-02): the photo data has
- * neither, so the app picks them by position (`jawNeckFor`), and a few well-known players came out wrong. Keyed by
- * the 2026 team and the normalized name (`normName`); they go into the player's real look.
+ * Fixes for single players, from the owner's review of the portraits (user, 2026-12-02). Mostly jaw and neck: the
+ * photo data has neither, so the app picks them by position (`jawNeckFor`), and a few well-known players came out
+ * wrong. Also a hair color called too dark. Keyed by the 2026 team and the normalized name (`normName`); they go
+ * into the player's real look, over his row.
  */
-export const LOOK_FIXES: Record<string, Pick<LookEdit, 'jaw' | 'neck'>> = {
+export const LOOK_FIXES: Record<string, LookEdit> = {
   'Ohio State|jeremiah smith': { jaw: 'medium', neck: 'thick' },
   'Ole Miss|kewan lacy': { jaw: 'medium' },
+  'Texas|arch manning': { hairColor: 1 }, // Brown (his row says Dark brown)
   'Texas|colin simmons': { neck: 'thick' },
 };
 
