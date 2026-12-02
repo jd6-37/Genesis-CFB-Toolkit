@@ -992,7 +992,7 @@ export function Player({ id }: { id: number }) {
           <p>
             <span>{shownSlots.length ? shownSlots.map((x) => (onBench ? backupLabel(x) : rated(x).label)).join(', ') : p.pos}</span>
             {team !== null && <span className="dy-status">{bwSlots.length ? 'Active Roster' : 'Backup'}</span>}
-            <span>{clsLabel(p)}</span>
+            <span>{clsLabel(p)}{redshirting(d, p) ? ' (redshirting)' : ''}</span>
             <Experience p={p} />
             {p.recruit && <span title={`Signed in ${p.recruit.year}`}>{p.recruit.stars ? `${'★'.repeat(p.recruit.stars)} recruit` : 'Walk-on'} ({p.recruit.year})</span>}
             {p.arch && <span>{p.arch}</span>}
