@@ -1,5 +1,6 @@
 // The Dynasty's reading pages: the news front page, scores, standings, rankings, teams, players,
 // stat leaders and history.
+import { clsLabel, redshirting } from '../../core/dynasty/redshirts';
 import { WhatsNext } from './GetStarted';
 import { playerHonors, seasonAwards } from '../../core/dynasty/awards';
 import { academicGrade } from '../../core/dynasty/academics';
@@ -826,7 +827,7 @@ function ImpactBox({ team, ids }: { team: number; ids: number[] }) {
               <Headshot p={p} size={72} />
               <div>
                 <p className="dy-impactbox-name"><ImpactDot /><a href={href(`player/${id}`)}>{playerName(p)}</a></p>
-                <p className="dy-small dy-dim">{slot >= 0 ? spotLabel(slot) : p.pos}, {p.cls}, OVR {bw ? playerOvr(slot, bw) : p.ovr}</p>
+                <p className="dy-small dy-dim">{slot >= 0 ? spotLabel(slot) : p.pos}, {clsLabel(p)}{redshirting(d, p) ? ' (redshirting)' : ''}, OVR {bw ? playerOvr(slot, bw) : p.ovr}</p>
                 <dl className="dy-impactbox-r">
                   {(IMPACT_KEYS[group] ?? []).map((a) => <div key={a}><dt><abbr title={a}>{IMPACT_ABBR[a] ?? a}</abbr></dt><dd>{p.ratings[a] === undefined ? '' : shownAt(p.ratings[a]!, a, roleOfPos(p.pos))}</dd></div>)}
                 </dl>
@@ -927,7 +928,7 @@ function RosterTable({ rows: given, edit, impact = [] }: { rows: RosterRow[]; ed
               <td className="ui-num">{p.jersey < 0 ? '' : p.jersey}</td>
               <td className="ui-left"><a href={href(`player/${p.id}`)}>{playerName(p)}</a></td>
               <td className="ui-num">{ovr ?? ''}</td>
-              <td>{p.cls}</td>
+              <td>{clsLabel(p)}{redshirting(d, p) ? <span className="dy-dim"> (redshirting)</span> : null}</td>
               <td className="dy-wide">{heightText(p.heightIn)}</td>
               <td className="dy-wide ui-num">{p.weight || ''}</td>
               <td className="ui-left dy-dim dy-wide">{hometownText(p)}</td>
@@ -991,7 +992,7 @@ export function Player({ id }: { id: number }) {
           <p>
             <span>{shownSlots.length ? shownSlots.map((x) => (onBench ? backupLabel(x) : rated(x).label)).join(', ') : p.pos}</span>
             {team !== null && <span className="dy-status">{bwSlots.length ? 'Active Roster' : 'Backup'}</span>}
-            <span>{p.cls}</span>
+            <span>{clsLabel(p)}</span>
             <Experience p={p} />
             {p.recruit && <span title={`Signed in ${p.recruit.year}`}>{p.recruit.stars ? `${'★'.repeat(p.recruit.stars)} recruit` : 'Walk-on'} ({p.recruit.year})</span>}
             {p.arch && <span>{p.arch}</span>}

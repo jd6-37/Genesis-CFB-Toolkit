@@ -29,6 +29,7 @@ import { applyKits } from './kit';
 import { lastGames, makeSchedule, RELEASE_CONF_WEEKS, rivalriesOf, scheduleSet, seasonDivisions } from './schedule';
 import { writeConferences } from './conferences';
 import { editionOf, editionOfRom, hasTransfers } from './edition';
+import { hasRedshirts, withRedshirts } from './redshirts';
 import { CLASSES, rng, type ClassYear, type DPlayer, type DSeason, type Dynasty, type OffseasonEvent } from './model';
 import { playerLines, seasonView } from './derive';
 import { NO_NUMBER, assignNumbers } from './numbers';
@@ -122,7 +123,7 @@ export interface OffseasonState {
    * should happen after recruiting … just prior to the final depth chart phase"): the class they're leaving
    * and whether they were on last season's Active Roster. New signees and walk-ons aren't in it.
    */
-  train?: { player: number; leaving: DPlayer['cls']; starter: boolean }[];
+  train?: { player: number; leaving: DPlayer['cls']; starter: boolean; /** 1994: the season was his redshirt year. */ redshirt?: boolean }[];
   /** Players who enter the transfer portal (decided after the projected depth chart; Players Leaving lists them). */
   portal?: number[];
   /**
@@ -277,7 +278,8 @@ export function develop(p: DPlayer, gain: number, r: Rand, R: OffseasonRules = D
 
 /**
  * Ends the season: SR+ leave; seniors go pro, come back as SR+ or graduate; juniors may go pro; the
- * others move up a class and develop. Then the transfer portal is next.
+ * others move up a class and develop. In a 1994 dynasty there is no SR+: a player who was off the Active Roster
+ * all season and hasn't redshirted keeps his class instead (redshirts.ts). Then the transfer portal is next.
  */
 export function startOffseason(d: Dynasty, opt: { seed?: number; force?: boolean } = {}): Dynasty {
   if (d.offseason) throw new Error('The offseason has already started.');
@@ -294,7 +296,8 @@ export function startOffseason(d: Dynasty, opt: { seed?: number; force?: boolean
   if (hasNil(d)) st.nil = nextBudgets(d, st.prestige, st.seed);
   const r = stepRand(st, 1);
   const inGame = new Set(lastSeason(d).slots.flat().filter((x): x is number => x !== null));
-  const players = migratePotential(d.players).map((p0) => {
+  const redshirts = hasRedshirts(d);
+  const players = migratePotential(withRedshirts(d).players).map((p0) => {
     if (p0.status !== 'active' || p0.team === null) return p0;
     let p = p0.pot === undefined ? { ...p0, pot: givePotential(r), potScale: POT_SCALE } : p0;
     const team = p.team!;
@@ -303,11 +306,16 @@ export function startOffseason(d: Dynasty, opt: { seed?: number; force?: boolean
       return { ...p, status: kind === 'pro' ? 'pro' : 'graduated', team: null, leftYear: year };
     };
     if (p.cls === 'SR+') return leave('graduated');
+    // 1994 (redshirts.ts): a whole season off the Active Roster is his redshirt year, once: he keeps his class.
+    if (redshirts && !p.rs && !inGame.has(p.id)) {
+      st.train!.push({ player: p.id, leaving: p.cls, starter: false, redshirt: true });
+      return { ...p, rs: true };
+    }
     // NIL (nil.ts nilStay): a well-paid player is less likely to leave early for the pros.
     const stay = st.nil ? nilStay(p, st.nil.market) : 1;
     if (p.cls === 'SR') {
       if (r() < stay * clamp((p.ovr - R.proSeniorBase) / R.proSeniorScale, 0, R.proSeniorMax)) return leave('pro');
-      if (r() < R.srPlusReturn) st.events.push({ kind: 'returns', player: p.id, team, ovr: p.ovr });
+      if (!redshirts && r() < R.srPlusReturn) st.events.push({ kind: 'returns', player: p.id, team, ovr: p.ovr });
       else return leave('graduated');
     }
     if (p.cls === 'JR' && r() < stay * clamp((p.ovr - R.proJuniorBase) / R.proJuniorScale, 0, R.proJuniorMax)) return leave('pro');

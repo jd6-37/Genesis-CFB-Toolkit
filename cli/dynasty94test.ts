@@ -270,6 +270,30 @@ ok(`schedules: Week 0 and 11 weeks with a bye a week, the 1994 rivalries, ${fina
 
 // ---- the offseason and the 1995 season
 const o = Off.startOffseason(d1, { seed: 21, force: true });
+{
+  // Redshirts (redshirts.ts; user, 2026-12-02): the starting status (real where printed, else estimated); a whole
+  // season off the Active Roster is the redshirt year, once: he keeps his class; no SR+ in a 1994 dynasty.
+  const RS = await import('../src/core/dynasty/redshirts');
+  assert.ok(RS.hasRedshirts(d1) && !RS.needsRedshirts(d1), 'a new 1994 dynasty has its redshirt data');
+  const act = d1.players.filter((p) => p.status === 'active' && p.team !== null);
+  const older = act.filter((p) => p.cls !== 'FR'), fresh = act.filter((p) => p.cls === 'FR');
+  const share = (xs: typeof act) => xs.filter((p) => p.rs).length / xs.length;
+  assert.ok(share(older) > 0.75 && share(older) < 0.95, `older players redshirted ${share(older)}`);
+  assert.ok(share(fresh) > 0.35 && share(fresh) < 0.65, `freshmen redshirted ${share(fresh)}`);
+  const bg = d1.teams.find((t) => t.school === 'Bowling Green')!.index;
+  assert.ok(d1.players.some((p) => p.team === bg && p.rs === false), 'a real "not redshirted" from the lists');
+  const inGame = new Set(d1.seasons[d1.seasons.length - 1].slots.flat());
+  const before = new Map(d1.players.map((p) => [p.id, p]));
+  const sat = o.players.filter((p) => p.status === 'active' && before.get(p.id)!.status === 'active' && before.get(p.id)!.team !== null && !before.get(p.id)!.rs && !inGame.has(p.id));
+  assert.ok(sat.length > 100 && sat.every((p) => p.rs && p.cls === before.get(p.id)!.cls), 'a season on the backups: redshirted, the same class');
+  const played = o.players.filter((p) => p.status === 'active' && inGame.has(p.id) && before.get(p.id)!.cls !== 'SR');
+  assert.ok(played.every((p) => p.cls !== before.get(p.id)!.cls && !!p.rs === !!before.get(p.id)!.rs), 'a season on the Active Roster: up a class');
+  assert.ok(!o.players.some((p) => p.cls === 'SR+') && !o.offseason!.events.some((e) => e.kind === 'returns'), 'no SR+');
+  assert.equal(RS.clsLabel({ cls: 'SO', rs: true }), 'RS SO');
+  const old = RS.withRedshirts({ ...d1, redshirts: undefined, players: d1.players.map((p, i) => (i === 0 ? { ...p, cls: 'SR+' as const, rs: undefined } : p)) });
+  assert.ok(old.players[0].cls === 'SR' && old.players[0].rs === true, 'an older dynasty\'s SR+ becomes an RS SR');
+  ok(`redshirts: ${Math.round(share(older) * 100)}% of the older players and ${Math.round(share(fresh) * 100)}% of the freshmen start redshirted; ${sat.length} redshirt in the first season; no SR+`);
+}
 const d2 = Sim.simOffseason(o, Off.recruitTemplates(o));
 coachChecks(d1, ok, { seasonRom: (x) => Off.seasonRom(x, x.seasons[0], rom, 1_800_000_000_000), offseason: { at: o, finish: (x) => Sim.simOffseason(x, Off.recruitTemplates(x)) } });
 const s2 = d2.seasons[1];

@@ -1,4 +1,5 @@
 // The offseason, step by step: departures, the transfer portal, signing day, cuts, the next season.
+import { clsLabel, hasRedshirts, redshirting } from '../../core/dynasty/redshirts';
 import { fcsLabel } from '../../core/dynasty/fcs';
 import { VersionPick, type Upgrader } from './Upgrade';
 import { Button, Confirm, Field, Note, PageHead, Select, StepNav, Steps, SubHead, Table, Tabs } from '../../ui';
@@ -415,7 +416,7 @@ function Leaving({ actions, busy }: { actions: OffseasonActions; busy: string | 
                 {(all ? list : list.slice(0, 14)).map(({ p, why }) => (
                   <tr key={p.id}>
                     <td className="ui-left"><a className="dy-strong" href={href(`player/${p.id}`)}>{playerName(p)}</a></td>
-                    <td className="ui-left">{p.pos}</td><td className="ui-left">{p.cls}</td>
+                    <td className="ui-left">{p.pos}</td><td className="ui-left">{clsLabel(p)}</td>
                     <td className="ui-left dy-wide">{spotOf(p.id) ? <span className={starter(p.id) ? 'dy-strong' : undefined}>{starter(p.id) ? `Starter, ${spotOf(p.id)}` : spotOf(p.id)}</span> : <span className="dy-dim">Bench</span>}</td>
                     <td className="ui-num">{p.ovr}</td><td className="ui-left">{why}</td>
                   </tr>
@@ -442,7 +443,7 @@ function Leaving({ actions, busy }: { actions: OffseasonActions; busy: string | 
                   {holes.map((h) => (
                     <tr key={h.label}>
                       <td className="ui-left dy-strong">{h.label}</td>
-                      <td className="ui-left">{h.now ? <a href={href(`player/${h.now.id}`)}>{playerName(h.now)}</a> : <span className="dy-dim">Nobody yet</span>}{h.now && <span className="dy-small dy-dim"> {h.now.cls}</span>}</td>
+                      <td className="ui-left">{h.now ? <a href={href(`player/${h.now.id}`)}>{playerName(h.now)}</a> : <span className="dy-dim">Nobody yet</span>}{h.now && <span className="dy-small dy-dim"> {clsLabel(h.now)}</span>}</td>
                       <td className="ui-num dy-dim">{h.was!.ovr}</td><td className="ui-num">{h.now?.ovr ?? '-'}</td>
                     </tr>
                   ))}
@@ -537,7 +538,7 @@ function SigningAndCuts({ actions, busy }: { actions: OffseasonActions; busy: st
   const r = ranks.find((x) => x.team === team);
   const cls = [
     ...signed.filter((s) => s.team === team).map((s) => ({ p: pl(s.player), stars: s.stars, from: 'High school' })),
-    ...moved.filter((e) => e.to === team).map((e) => ({ p: pl(e.player), stars: 0, from: `${pl(e.player).cls} transfer from ${d.teams[e.from].school}` })),
+    ...moved.filter((e) => e.to === team).map((e) => ({ p: pl(e.player), stars: 0, from: `${clsLabel(pl(e.player))} transfer from ${d.teams[e.from].school}` })),
   ].sort((a, b) => b.p.ovr - a.p.ovr);
   const { order: roster, active } = rosters[team];
   const mine = cuts[team] ?? [];
@@ -619,7 +620,7 @@ function SigningAndCuts({ actions, busy }: { actions: OffseasonActions; busy: st
                         <input type="checkbox" checked={mine.includes(p.id)} onChange={() => toggle(team, p.id)} />
                         <span>{playerName(p)}{active.has(p.id) && <span className="dy-dim" title="Active Roster next season"> ★</span>}</span>
                         <span className="dy-dim">{p.pos}</span>
-                        <span className="dy-dim">{p.cls}</span>
+                        <span className="dy-dim">{clsLabel(p)}</span>
                         <span className="dy-ovr">{p.ovr}</span>
                       </label>
                     </li>
@@ -721,10 +722,11 @@ function SeasonSteps({ actions, step, busy }: { actions: OffseasonActions; step:
                 {LAYOUT.map((def) => {
                   const i = def.slot;
                   const p = slots[i] !== null && slots[i] !== undefined ? pl(slots[i]!) : undefined;
-                  return <tr key={def.label}><td className="ui-left dy-strong">{def.label}</td><td className="ui-left">{p ? <a href={href(`player/${p.id}`)}>{playerName(p)}</a> : <span className="dy-dim">Nobody</span>}</td><td className="ui-left">{p?.cls ?? ''}</td><td className="ui-num">{p?.ovr ?? ''}</td></tr>;
+                  return <tr key={def.label}><td className="ui-left dy-strong">{def.label}</td><td className="ui-left">{p ? <a href={href(`player/${p.id}`)}>{playerName(p)}</a> : <span className="dy-dim">Nobody</span>}</td><td className="ui-left">{p ? clsLabel(p) : ''}</td><td className="ui-num">{p?.ovr ?? ''}</td></tr>;
                 })}
               </tbody>
             </Table>
+            <RedshirtNote team={team} />
           </>
         )}
         <div className="dy-row dy-next">
@@ -799,7 +801,7 @@ function EditPlayersStep({ team, onPick }: { team: number | undefined; onPick: (
   const roster = d.players.filter((p) => p.status === 'active' && p.team === team)
     .sort((a, b) => POSITIONS.indexOf(a.pos) - POSITIONS.indexOf(b.pos) || b.ovr - a.ovr || a.id - b.id);
   const isNew = (p: DPlayer) => p.recruit?.year === season.year ? (p.recruit.stars ? 'Signed' : 'Walk-on')
-    : p.transfers?.some((x) => x.year === season.year - 1 && x.to === team) ? `${p.cls} transfer` : null;
+    : p.transfers?.some((x) => x.year === season.year - 1 && x.to === team) ? `${clsLabel(p)} transfer` : null;
   // A number may be worn once on offense and once on defense.
   const worn = new Map<string, DPlayer[]>();
   for (const p of roster) if (p.jersey >= 0) worn.set(`${sideOf(p.pos)}${p.jersey}`, [...(worn.get(`${sideOf(p.pos)}${p.jersey}`) ?? []), p]);
@@ -823,7 +825,7 @@ function EditPlayersStep({ team, onPick }: { team: number | undefined; onPick: (
         <div className="dy-editp" id="dy-editp">
           <Headshot p={sel} size={96} />
           <div>
-            <h4>{sel.jersey >= 0 ? `#${sel.jersey} ` : ''}{playerName(sel)} <span className="dy-dim">{sel.pos}, {sel.cls}, {sel.ovr} OVR</span></h4>
+            <h4>{sel.jersey >= 0 ? `#${sel.jersey} ` : ''}{playerName(sel)} <span className="dy-dim">{sel.pos}, {clsLabel(sel)}, {sel.ovr} OVR</span></h4>
             <div className="dy-edit-wrap"><EditPlayer key={sel.id} p={sel} /><EditLook key={`l${sel.id}`} p={sel} /><Button variant="quiet" href={href(`player/${sel.id}`)}>His page</Button><Button variant="link" onClick={() => setOpen(null)}>Close</Button></div>
           </div>
         </div>
@@ -838,7 +840,7 @@ function EditPlayersStep({ team, onPick }: { team: number | undefined; onPick: (
                 <td>{lock ? (p.jersey < 0 ? '' : p.jersey) : <NumberCell key={`${p.id}-${p.jersey}`} p={p} />}</td>
                 <th scope="row"><a href={href(`player/${p.id}`)}>{playerName(p)}</a></th>
                 <td>{p.pos}</td>
-                <td>{p.cls}</td>
+                <td>{clsLabel(p)}</td>
                 <td className="ui-num">{p.ovr}</td>
                 <td>{tag && <span className="dy-chip">{tag}</span>}</td>
                 <td>{!lock && <Button variant="link" label={`Edit ${playerName(p)}`} onClick={() => { setOpen(p.id); requestAnimationFrame(() => document.getElementById('dy-editp')?.scrollIntoView({ block: 'nearest' })); }}>Edit</Button>}</td>
@@ -908,7 +910,7 @@ function ProjectedDepth({ actions, busy }: { actions: OffseasonActions; busy: st
                             ...(here ? [] : [{ value: '', label: 'Open' }]),
                             ...cands.map((p) => {
                               const at = c.indexOf(p.id);
-                              return { value: p.id, label: `${playerName(p)}, ${p.cls} ${p.ovr}${at >= 0 && at !== slot ? ` (now at ${SLOT_DEF[at].label})` : ''}` };
+                              return { value: p.id, label: `${playerName(p)}, ${clsLabel(p)} ${p.ovr}${at >= 0 && at !== slot ? ` (now at ${SLOT_DEF[at].label})` : ''}` };
                             }),
                           ]}
                           onChange={(x) => { if (x !== '') pick(u, slot, Number(x)); }}
@@ -944,4 +946,20 @@ function ScrollTopOn({ step }: { step: string }) {
     if (last.current !== step) { last.current = step; window.scrollTo(0, 0); }
   }, [step]);
   return null;
+}
+
+/** 1994 dynasties (redshirts.ts): who redshirts this season as the depth chart stands (user, 2026-12-02). */
+function RedshirtNote({ team }: { team: number }) {
+  const { d } = useDyn();
+  if (!hasRedshirts(d)) return null;
+  const rs = d.players.filter((p) => p.team === team && redshirting(d, p)).sort((a, b) => b.ovr - a.ovr);
+  return (
+    <div className="dy-redshirts">
+      <SubHead level={3}>Redshirts</SubHead>
+      <p>A player who spends the whole season off the Active Roster redshirts: he sits out, keeps his class and still has all his seasons left. A player can redshirt once. Anyone on the Active Roster uses a season.</p>
+      {rs.length
+        ? <p className="dy-small">As it stands, {rs.length} {rs.length === 1 ? 'player redshirts' : 'players redshirt'} this season: {rs.map((p, i) => <span key={p.id}>{i > 0 && ', '}<a href={href(`player/${p.id}`)}>{playerName(p)}</a> <span className="dy-dim">({p.pos}, {p.cls}, {p.ovr})</span></span>)}.</p>
+        : <p className="dy-small dy-dim">Nobody redshirts this season: every backup has used his redshirt year.</p>}
+    </div>
+  );
 }

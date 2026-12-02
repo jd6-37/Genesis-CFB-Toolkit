@@ -1,4 +1,5 @@
 // Full recruiting: five weeks of points and offers for the user teams' boards, then signing day.
+import { clsLabel } from '../../core/dynasty/redshirts';
 import { Button, Check, Field, Meter, Note, Segments, Select, Stepper, SubHead, Table, Tabs } from '../../ui';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Dynasty } from '../../core/dynasty/model';
@@ -463,7 +464,7 @@ function BoardTab({ hub, board, commits, toProspects }: { hub: Hub; board: Prosp
           <SubHead>Committed to you</SubHead>
           <ul className="dy-commit-list">
             {commits.slice().sort((a, b) => b.stars - a.stars).map((p) => (
-              <li key={p.id}><Headshot p={p.player} size={40} plain /><span><span className="dy-strong">{playerName(p.player)}</span><br /><span className="dy-small dy-dim">{starText(p.stars)} {recruitPos(p.player.pos)}{fromText(d, p) ? `, ${p.player.cls} transfer from ${fromText(d, p)}` : `, ${hometownText(p.player)}`}</span></span><span className="dy-ovr">{ovrText(p, scoutLevel(rs, team, p))}</span></li>
+              <li key={p.id}><Headshot p={p.player} size={40} plain /><span><span className="dy-strong">{playerName(p.player)}</span><br /><span className="dy-small dy-dim">{starText(p.stars)} {recruitPos(p.player.pos)}{fromText(d, p) ? `, ${clsLabel(p.player)} transfer from ${fromText(d, p)}` : `, ${hometownText(p.player)}`}</span></span><span className="dy-ovr">{ovrText(p, scoutLevel(rs, team, p))}</span></li>
             ))}
           </ul>
         </>
@@ -531,7 +532,7 @@ function ProspectCard({ p, hub }: { p: Prospect; hub: Hub }) {
         <div className="dy-card-who">
           <h4>{playerName(p.player)}</h4>
           <p><b>{sight.arch(p)}</b> {recruitPos(p.player.pos)}, {p.stars} {p.stars === 1 ? 'star' : 'stars'}. {heightText(p.player.heightIn)}, {p.player.weight} lb</p>
-          <p className="dy-dim">{p.from === team ? `${p.player.cls}. Left your team for the transfer portal` : `${fromText(d, p) ? `${p.player.cls} transfer from ${fromText(d, p)}. ` : ''}${hometownText(p.player)}`}</p>
+          <p className="dy-dim">{p.from === team ? `${clsLabel(p.player)}. Left your team for the transfer portal` : `${fromText(d, p) ? `${clsLabel(p.player)} transfer from ${fromText(d, p)}. ` : ''}${hometownText(p.player)}`}</p>
         </div>
         <div className="dy-card-ovr"><span>OVR</span><b title={lv >= 2 ? undefined : 'Scout him in full to learn his OVR'}>{lv >= 2 ? p.player.ovr : '?'}</b></div>
       </div>
@@ -731,7 +732,7 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
                       <td className="ui-left">{recruitPos(p.player.pos)}</td>
                       <td>{p.stars}★</td>
                       <td className="ui-left dy-wide">{isTransfer(p) && fromText(d, p)
-                        ? <span className="dy-from">{p.from !== null && !p.fcs && <TeamMark team={p.from} size={18} />}<span><b>{fromText(d, p)}</b> ({p.player.cls})</span></span>
+                        ? <span className="dy-from">{p.from !== null && !p.fcs && <TeamMark team={p.from} size={18} />}<span><b>{fromText(d, p)}</b> ({clsLabel(p.player)})</span></span>
                         : hometownText(p.player)}{tag && <span className="dy-small dy-dim"> {tag.split(',')[0]}</span>}</td>
                       <td className="ui-num">{ovrText(p, scoutLevel(rs, team, p)) || '?'}<SurpriseTag s={sight.surprise(p)} /></td>
                       {cols.map((a) => <td key={a} className="ui-num"><Seen v={sight.seen(p, a)} /></td>)}
@@ -953,7 +954,7 @@ function ClassesTab({ team }: { team: number }) {
           {commits.length === 0 ? <p className="dy-card-pad dy-dim">No commitments yet.</p> : (
             <ul className="dy-commit-list dy-card-pad">
               {commits.map((p) => (
-                <li key={p.id}><Headshot p={p.player} size={40} plain /><span><span className="dy-strong">{playerName(p.player)}</span><br /><span className="dy-small dy-dim">{starText(p.stars)} {recruitPos(p.player.pos)}{fromText(d, p) ? `, ${p.player.cls} transfer from ${fromText(d, p)}` : `, ${hometownText(p.player)}`}</span></span><span className="dy-ovr">{ovrText(p, scoutLevel(rs, team, p))}</span></li>
+                <li key={p.id}><Headshot p={p.player} size={40} plain /><span><span className="dy-strong">{playerName(p.player)}</span><br /><span className="dy-small dy-dim">{starText(p.stars)} {recruitPos(p.player.pos)}{fromText(d, p) ? `, ${clsLabel(p.player)} transfer from ${fromText(d, p)}` : `, ${hometownText(p.player)}`}</span></span><span className="dy-ovr">{ovrText(p, scoutLevel(rs, team, p))}</span></li>
               ))}
             </ul>
           )}

@@ -1504,3 +1504,5 @@ a.cfp-row:focus-visible { outline: var(--focus-w) solid var(--focus); outline-of
 .dy-row-pick { cursor: pointer; }
 /* Prospects already on your board, shown in the list but muted (user, 2026-11-30). */
 .dy-row-muted td { opacity: 0.5; }
+/* The depth chart step's redshirt list (1994 dynasties). */
+.dy-redshirts { margin-top: var(--sp-5); max-width: 70ch; }

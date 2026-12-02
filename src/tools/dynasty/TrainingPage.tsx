@@ -1,5 +1,6 @@
 // Training results (user, 2026-11-12: "a Training Results page, roster ordered by most improved"): a team's
 // returning players after an offseason's training, biggest OVR gain first, with what each rating did.
+import { clsLabel } from '../../core/dynasty/redshirts';
 import { PageHead, Select, SubHead } from '../../ui';
 import { useMemo } from 'react';
 import { trainingResults, trainingYears, type TrainingRow } from '../../core/dynasty/career';
@@ -64,7 +65,7 @@ export function TrainingResults({ arg }: { arg?: string }) {
                 <li key={row.player.id}>
                   <div className="dy-train-who">
                     <a href={href(`player/${row.player.id}`)}>{playerName(row.player)}</a>
-                    <span className="dy-dim">{row.player.pos}, {row.before.cls} to {row.player.years?.find((y) => y.year === year)?.cls ?? row.player.cls}</span>
+                    <span className="dy-dim">{row.player.pos}, {clsLabel(row.before)} to {clsLabel({ cls: row.player.years?.find((y) => y.year === year)?.cls ?? row.player.cls, rs: row.player.rs })}</span>
                     {row.from !== null && <span className="dy-dim">from {d.teams[row.from].school}</span>}
                     <CeilingTag c={ceilingsOf(d).get(row.player.id) ?? null} />
                   </div>

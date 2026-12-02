@@ -1,6 +1,7 @@
 // The offseason's first step, the coaching carousel (carousel.ts; mockups: "Offseason step 1" and "Job offers" on
 // the coaches canvas): retirements and firings, the job offers to the coaches the user manages (a school's
 // situation in a window), the user's own changes, then the computer's hiring.
+import { clsLabel } from '../../core/dynasty/redshirts';
 import { useMemo, useState } from 'react';
 import type { Dynasty, OffseasonEvent } from '../../core/dynasty/model';
 import { coachOvr } from '../../core/dynasty/coaches';
@@ -65,7 +66,7 @@ function SchoolSheet({ team, onClose, onPick, picked }: { team: number; onClose:
       <SubHead>Top players</SubHead>
       <Table>
         <thead><tr><th className="ui-left">Pos</th><th className="ui-left">Player</th><th className="ui-left">Class</th><th>OVR</th></tr></thead>
-        <tbody>{top.map((p) => <tr key={p.id}><td className="ui-left">{p.pos}</td><td className="ui-left"><a href={href(`player/${p.id}`)}>{playerName(p)}</a></td><td className="ui-left">{p.cls}</td><td className="ui-num">{p.ovr}</td></tr>)}</tbody>
+        <tbody>{top.map((p) => <tr key={p.id}><td className="ui-left">{p.pos}</td><td className="ui-left"><a href={href(`player/${p.id}`)}>{playerName(p)}</a></td><td className="ui-left">{clsLabel(p)}</td><td className="ui-num">{p.ovr}</td></tr>)}</tbody>
       </Table>
       <SubHead>Signing classes</SubHead>
       {classes.some((c) => c.rank !== null) ? classes.map((c) => (
