@@ -878,7 +878,7 @@ export function trainPlayers(d: Dynasty, players: DPlayer[], st: OffseasonState)
     if (!p || p.id !== t.player || p.status !== 'active' || p.team === null) continue;
     // An average player's gain for his class, the year's luck and playing time; × his head coach (coachEffects.ts),
     // his potential (40-99, 70 average) and the slowdown near the top (user, 2026-11-30).
-    const gain0 = baseGainOf(R, t.leaving) * between(r, R.growthMin, R.growthMax) + (t.starter ? R.starterBonus : 0) + gauss(r);
+    const gain0 = baseGainOf(R, t.leaving) * (t.redshirt ? R.redshirtGain : 1) * between(r, R.growthMin, R.growthMax) + (t.starter ? R.starterBonus : 0) + gauss(r);
     const gain = gain0 > 0 ? gain0 * (1 + developmentBoost(headCoach(d, p.team), p.pos)) * potMultiplier(R, p.pot) * topSlow(R, p.ovr) : gain0;
     const tr = trainingOf(d, R, p.team);
     let q = develop(p, gain, r, R, tr);

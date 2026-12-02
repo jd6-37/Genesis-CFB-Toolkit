@@ -1,5 +1,6 @@
 // Offseason rules (user, 2026-11-12): every number the computer's offseason uses, behind a spoiler warning,
 // with each section's reset, a reset for everything, and rules files to move them between dynasties.
+import { hasRedshirts } from '../../core/dynasty/redshirts';
 import { Button, Check, Confirm, Modal, Note, PageHead, SubHead } from '../../ui';
 import { useRef, useState } from 'react';
 import {
@@ -169,7 +170,7 @@ export function Rules({ actions, busy }: { actions: OffseasonActions; busy: stri
             <SubHead>{sec.title}</SubHead>
             <p className="dy-small dy-dim">{sec.intro}</p>
             {sec.warn && <Note>{sec.warn}</Note>}
-            {sec.fields.filter((f) => portal || !f.portal).map((f) => {
+            {sec.fields.filter((f) => (portal || !f.portal) && (!f.redshirts || hasRedshirts(d))).map((f) => {
               const v = draft[f.key] as number | number[];
               const def = DEFAULT_RULES[f.key] as number | number[];
               const changed = JSON.stringify(v) !== JSON.stringify(def);
