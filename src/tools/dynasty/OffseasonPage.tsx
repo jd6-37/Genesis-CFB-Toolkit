@@ -956,7 +956,7 @@ function RedshirtNote({ team }: { team: number }) {
   return (
     <div className="dy-redshirts">
       <SubHead level={3}>Redshirts</SubHead>
-      <p>A player who spends the whole season off the Active Roster redshirts: he sits out, keeps his class and still has all his seasons left. A player can redshirt once. Anyone on the Active Roster uses a season.</p>
+      <p>A player who spends the season off the Active Roster redshirts: he sits out, keeps his class and still has all his seasons left. A player can redshirt once. Anyone on the Active Roster uses a season.</p>
       {rs.length
         ? <p className="dy-small">As it stands, {rs.length} {rs.length === 1 ? 'player redshirts' : 'players redshirt'} this season: {rs.map((p, i) => <span key={p.id}>{i > 0 && ', '}<a href={href(`player/${p.id}`)}>{playerName(p)}</a> <span className="dy-dim">({p.pos}, {p.cls}, {p.ovr})</span></span>)}.</p>
         : <p className="dy-small dy-dim">Nobody redshirts this season: every backup has used his redshirt year.</p>}

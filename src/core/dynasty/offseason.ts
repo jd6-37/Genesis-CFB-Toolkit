@@ -279,7 +279,7 @@ export function develop(p: DPlayer, gain: number, r: Rand, R: OffseasonRules = D
 /**
  * Ends the season: SR+ leave; seniors go pro, come back as SR+ or graduate; juniors may go pro; the
  * others move up a class and develop. In a 1994 dynasty there is no SR+: a player who was off the Active Roster
- * all season and hasn't redshirted keeps his class instead (redshirts.ts). Then the transfer portal is next.
+ * that season and hasn't redshirted keeps his class instead (redshirts.ts). Then the transfer portal is next.
  */
 export function startOffseason(d: Dynasty, opt: { seed?: number; force?: boolean } = {}): Dynasty {
   if (d.offseason) throw new Error('The offseason has already started.');
@@ -306,7 +306,7 @@ export function startOffseason(d: Dynasty, opt: { seed?: number; force?: boolean
       return { ...p, status: kind === 'pro' ? 'pro' : 'graduated', team: null, leftYear: year };
     };
     if (p.cls === 'SR+') return leave('graduated');
-    // 1994 (redshirts.ts): a whole season off the Active Roster is his redshirt year, once: he keeps his class.
+    // 1994 (redshirts.ts): a season off the Active Roster is his redshirt year, once: he keeps his class.
     if (redshirts && !p.rs && !inGame.has(p.id)) {
       st.train!.push({ player: p.id, leaving: p.cls, starter: false, redshirt: true });
       return { ...p, rs: true };

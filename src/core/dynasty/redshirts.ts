@@ -1,7 +1,8 @@
 // Redshirts, in 1994 dynasties only (user, 2026-12-02: "making red shirt a thing in the 94 dynasty app … a better
 // experience for people looking to play a dynasty set in 1994"; the 2026 edition keeps the NCAA's five-year rule
 // with SR+). The 1994 rule was five years to play four seasons, and only the 32 players of the Active Roster are
-// in the game, so: a player who spends a whole season off the Active Roster redshirts, automatically, once in his
+// in the game, so: a player who spends a season off the Active Roster redshirts (the 32 can't change during a season, so there are
+// no partial seasons: "a season", never "a whole season", in what the user reads; user, 2026-12-02), automatically, once in his
 // career (user: "Anybody on the 32-man backups roster is simply redshirted that year because it's not like we can
 // switch them mid-year anyway"; "the player can only redshirt once, of course"). He keeps his class for the next
 // season and shows as FR(RS), SO(RS) … from then on. There is no SR+ year in a 1994 dynasty.
@@ -26,7 +27,7 @@ export const needsRedshirts = (d: Dynasty): boolean => hasRedshirts(d) && (d.red
 /** His class as shown: "SO(RS)" once he has redshirted (user, 2026-12-02: "instead of RS SR it should read SR(RS)"). */
 export const clsLabel = (p: Pick<DPlayer, 'cls' | 'rs'>): string => (p.rs ? `${p.cls}(RS)` : p.cls);
 
-/** Whether he is redshirting the current season: on a team's backups all season, and not redshirted before. */
+/** Whether he is redshirting the current season: on a team's backups this season, and not redshirted before. */
 export function redshirting(d: Dynasty, p: DPlayer): boolean {
   if (!hasRedshirts(d) || d.offseason || p.rs || p.status !== 'active' || p.team === null) return false;
   const slots = d.seasons[d.seasons.length - 1]?.slots[p.team];
