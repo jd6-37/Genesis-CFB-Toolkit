@@ -1005,6 +1005,14 @@ if (user !== undefined) {
     assert.equal(lookOf(e2).hair, 'mohawk', 'a later edit wins');
     assert.equal(lookOf(editLook(r.dynasty, p0.id, { look: null }).players[p0.id - 1]).hair, q.real.hair, 'back to his real look');
   }
+  // Jaw and neck fixes for single players (user, 2026-12-02), and a later version keeps the user's changes.
+  const simmons = r.dynasty.players.find((p) => p.first === 'Colin' && p.last === 'Simmons' && p.real)!;
+  assert.equal(lookOf(simmons).neck, 'thick', 'LOOK_FIXES');
+  const older = { ...editLook(r.dynasty, simmons.id, { look: { hair: 'mohawk' } }), realLooks: 1 };
+  assert.ok(R.needsRealLooks(older));
+  const s2 = R.applyRealLooks(older, data).dynasty.players[simmons.id - 1];
+  assert.equal(lookOf(s2).hair, 'mohawk', 'a later version keeps his edit');
+  assert.equal(lookOf(s2).neck, 'thick');
   const reds = r.dynasty.players.filter((p) => p.real?.hairColor === 5).length;
   assert.ok(reds > 100, `red hair ${reds}`);
   ok(`real looks: ${r.bySlot} by slot, ${r.byName} by name, ${r.unmatched.length} left generated (of ${starters}); ${reds} red-haired`);
