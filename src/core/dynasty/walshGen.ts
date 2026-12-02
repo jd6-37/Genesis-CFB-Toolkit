@@ -690,6 +690,10 @@ const seasonSay: Gen = (c) => {
     ? pick(r, [`${cap(f.school)} beat ${oppName} in the ${last.name} to finish ${f.lastYear} at ${f.w}-${f.l}.`, `The ${f.nick} won the ${last.name} and finished ${f.w}-${f.l}.`])
     : pick(r, [`${cap(f.school)} lost the ${last.name} to ${oppName} and finished ${f.w}-${f.l}.`, `The ${f.nick} finished ${f.w}-${f.l} after a loss in the ${last.name}.`]);
   if (last && last.final) return `${cap(f.school)} reached the national title game in ${f.lastYear} and lost to ${oppName}.`;
+  // A bowls edition has no playoff: a bowl whose name isn't known is still a bowl.
+  if (last && !last.title && editionOf(L.d).postseason === 'bowls') return last.won
+    ? `${cap(f.school)} won its bowl game against ${oppName} to finish ${f.lastYear} at ${f.w}-${f.l}.`
+    : `${cap(f.school)} lost its bowl game to ${oppName} and finished ${f.lastYear} at ${f.w}-${f.l}.`;
   if (last && !last.title) return pick(r, [`${cap(f.school)} made the playoff in ${f.lastYear} and ${last.won ? 'won a game' : `lost to ${oppName}`}.`, `${f.lastYear} ended in the playoff${last.won ? '' : `, with a loss to ${oppName}`}.`]);
   if (f.wonConf && f.conf) return pick(r, [`${cap(f.school)} won the ${f.conf} in ${f.lastYear}.`, `The ${f.nick} are the defending ${f.conf} champions.`]);
   if (f.confPlace && f.conf) return pick(r, [`${cap(f.school)} finished ${ordinal(f.confPlace)} in the ${f.conf} at ${f.cw}-${f.cl}.`, `The ${f.nick} were ${f.cw}-${f.cl} in ${f.conf} play.`]);

@@ -914,7 +914,7 @@ function Manage({ d, art, list, busy, note, actions, focus, ctx, up }: {
 
           <section className="dy-panel" id="dy-m-help">
             <h2>Rules and help</h2>
-            <p>Offseason rules: every number the computer's offseason uses (departures, development, transfers, recruiting, walk-ons, prestige) and the sim settings, to change for this dynasty or move to another one. Spoilers.</p>
+            <p>Offseason rules: every number the computer's offseason uses (departures, development, {editionOf(d).transfers ? 'transfers, ' : ''}recruiting, walk-ons, prestige) and the sim settings, to change for this dynasty or move to another one. Spoilers.</p>
             <div className="dy-row">
               <Button variant="quiet" href={href('rules')}>Offseason rules</Button>
               <Button variant="quiet" href={href('guide')}>How a season works</Button>

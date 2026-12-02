@@ -218,6 +218,32 @@ const Q: Record<QuoteKey, Record<Tone, string[]>> = {
   },
 };
 
+/**
+ * 1994 dynasties (user, 2026-12-02: nothing in a 1994 dynasty that isn't of its time): lines that speak of a playoff,
+ * a "brand" or today's slang are swapped for these (the same place in the list, so every other prospect keeps his line).
+ */
+const Q_1994: Record<string, string> = {
+  "The {nick} play for titles, not bowl invitations. I want that pressure.": "The {nick} play for No. 1, not just for a bowl trip. I want that pressure.",
+  "A program that competes for the playoff every year is a program that makes you better. That's {school}.": "A program that plays on New Year's Day every year is a program that makes you better. That's {school}.",
+  "We're winning a natty. Write it down.": "We're finishing No. 1. Write it down.",
+  "I'm tryna win it all, plain and simple. {nick} up!": "I want to win it all, plain and simple. Go {nick}!",
+  "Bowl games are cool, but I want the big one. That's why I'm a {nick}.": "Any bowl is cool, but I want the one for No. 1. That's why I'm a {nick}.",
+  "The {nick} are getting a dog. Championship or bust.": "The {nick} are getting a fighter. Championship or bust.",
+  "I've seen the depth chart. We're loaded. Natty incoming.": "I've seen the depth chart. We're loaded. No. 1 is ours.",
+  "Hometown hero loading…": "Hometown kid makes good. That's the story.",
+  "Opening day, I'm out there. Bet.": "Opening day, I'm out there. Count on it.",
+  "The {nick} brand speaks for itself. I'm grateful for the opportunity.": "The {nick} name speaks for itself. I'm grateful for the opportunity.",
+  "Big brand, big stage, big plays. Let's work.": "Big name, big stage, big plays. Let's go.",
+  "That helmet just hits different.": "Nothing looks better than that helmet.",
+  "Conference play here is like a playoff game every weekend. I can't wait.": "Conference play here is like a bowl game every weekend. I can't wait.",
+  "Ball is life, but books are forever.": "Football now, books forever.",
+};
+/** The lines swapped in a 1994 dynasty (for checks). */
+export const quotes1994 = (): { from: string; to: string; found: boolean }[] => {
+  const all = new Set(Object.values(Q).flatMap((t) => [...t.pro, ...t.loose]));
+  return Object.entries(Q_1994).map(([from, to]) => ({ from, to, found: all.has(from) }));
+};
+
 const POS_WORDS: Record<string, string> = {
   QB: 'quarterback', HB: 'running back', FB: 'fullback', WR: 'receiver', TE: 'tight end', LT: 'tackle', RT: 'tackle', LG: 'guard', RG: 'guard', C: 'center',
   LE: 'defensive end', RE: 'defensive end', DT: 'defensive tackle', LOLB: 'linebacker', MLB: 'linebacker', ROLB: 'linebacker', CB: 'cornerback', FS: 'safety', SS: 'safety', K: 'kicker', P: 'punter',
@@ -233,14 +259,15 @@ export const quoteCount = () => Object.values(Q).reduce((n, t) => n + t.pro.leng
  * His quote: from his main interest's list, the professional list from Awareness 75 up, the loose one under 60, a
  * mix between; the same prospect always gets the same line.
  */
-export function commitQuote(args: { id: number; wants: Wants; awareness: number; school: string; nick: string; city: string; state: string; pos: string; homeState: boolean }): string {
+export function commitQuote(args: { id: number; wants: Wants; awareness: number; school: string; nick: string; city: string; state: string; pos: string; homeState: boolean; edition?: '2026' | '1994' }): string {
   let key = mainInterest(args.wants);
   const h = Math.abs(Math.imul(args.id ^ 0x9e3779b9, 0x85ebca6b) ^ (args.id >>> 7));
   const pro = args.awareness >= 75 || (args.awareness >= 60 && (h & 1) === 0);
   let list = Q[key][pro ? 'pro' : 'loose'];
   // "our great state of X" only when the school is in his state.
   if (key === 'home' && !args.homeState) list = list.filter((s) => !s.includes('{state}'));
-  const line = list[(h >>> 1) % list.length];
+  const picked = list[(h >>> 1) % list.length];
+  const line = args.edition === '1994' ? Q_1994[picked] ?? picked : picked;
   return line.replaceAll('{school}', args.school).replaceAll('{nick}', args.nick).replaceAll('{city}', args.city)
     .replaceAll('{state}', args.state).replaceAll('{pos}', POS_WORDS[args.pos] ?? args.pos);
 }

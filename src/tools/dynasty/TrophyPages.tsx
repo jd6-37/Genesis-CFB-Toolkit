@@ -1,6 +1,7 @@
 // Trophies (user, 2026-11-27; mockups approved: "Looks good … Build it"): the award watches (Stats → Award watch),
 // the user's trophy room, a team's rivalry trophies (Team → Rivalries) and Manage → Trophy art, where the user's own
 // pictures replace the app's pixel art.
+import { editionOf } from '../../core/dynasty/edition';
 import { BOWL_TROPHIES, bowlArt, CFP_TITLE_ART } from '../../core/dynasty/bracket';
 import { useMemo, useRef, useState } from 'react';
 import { Button, Modal, PageHead, SubHead, Table, Tag } from '../../ui';
@@ -122,11 +123,12 @@ const SHELVES: { kind: TrophyItem['kind'][]; title: string }[] = [
 export function TrophyRoomPage() {
   const { d } = useDyn();
   const room = useMemo(() => trophyRoom(d), [d]);
+  const bowls = editionOf(d).postseason === 'bowls';
   const count = (k: TrophyItem['kind']) => room.items.filter((i) => i.kind === k).length;
   if (!room.stints.length) return <Empty><p>Your trophy room fills up with what your teams win. Pick your teams in Manage.</p></Empty>;
   const totals: [number, string, string][] = [
     [count('national'), 'national title', 'national titles'], [count('conference'), 'conference title', 'conference titles'],
-    [count('postseason'), 'bowl or playoff win', 'bowl and playoff wins'], [count('rivalry'), 'rivalry trophy', 'rivalry trophies'],
+    [count('postseason'), bowls ? 'bowl win' : 'bowl or playoff win', bowls ? 'bowl wins' : 'bowl and playoff wins'], [count('rivalry'), 'rivalry trophy', 'rivalry trophies'],
     [count('player'), 'player award', 'player awards'], [count('coach'), 'coach award', 'coach awards'],
   ];
   return (
@@ -145,7 +147,9 @@ export function TrophyRoomPage() {
           </div>
         ))}
       </div>
-      {SHELVES.map((sh) => {
+      {SHELVES.map((sh0) => {
+        // A bowls edition (1994) has no playoff.
+        const sh = bowls && sh0.title === 'Bowls and the playoff' ? { ...sh0, title: 'Bowls' } : sh0;
         const xs = room.items.filter((i) => sh.kind.includes(i.kind)).slice().sort((a, b) => sh.kind.indexOf(a.kind) - sh.kind.indexOf(b.kind) || a.year - b.year);
         if (!xs.length) return null;
         return (

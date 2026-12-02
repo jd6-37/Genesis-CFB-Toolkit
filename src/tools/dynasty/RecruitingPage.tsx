@@ -837,10 +837,10 @@ function SchoolTab({ team, board }: { team: number; board: Prospect[] }) {
 
         <SubHead>Needs by position</SubHead>
         <Table figures className="dy-needs-table">
-          <thead><tr><th className="ui-left">Pos</th><th title="Players returning">Back</th><th title="Your players in the transfer portal now">In portal</th><th title="Commitments">Commits</th><th title="Prospects on your board this week">On board</th><th title="Open spots: two players for each Active Roster spot, less Back and Commits">Need</th></tr></thead>
-          <tbody>{needs.map((r) => <tr key={r.pos}><td className="ui-left">{r.pos}</td><td>{r.back}</td><td>{r.gone || ''}</td><td>{r.signed || ''}</td><td>{boardAt(r.pos) || ''}</td><td>{r.need || ''}</td></tr>)}</tbody>
+          <thead><tr><th className="ui-left">Pos</th><th title="Players returning">Back</th>{hasTransfers(d) && <th title="Your players in the transfer portal now">In portal</th>}<th title="Commitments">Commits</th><th title="Prospects on your board this week">On board</th><th title="Open spots: two players for each Active Roster spot, less Back and Commits">Need</th></tr></thead>
+          <tbody>{needs.map((r) => <tr key={r.pos}><td className="ui-left">{r.pos}</td><td>{r.back}</td>{hasTransfers(d) && <td>{r.gone || ''}</td>}<td>{r.signed || ''}</td><td>{boardAt(r.pos) || ''}</td><td>{r.need || ''}</td></tr>)}</tbody>
         </Table>
-        <p className="dy-small dy-dim">In portal: your players in the transfer portal now, not counted in Back; they leave unless they come back to you. On board: prospects on your board this week. Need: two players for each Active Roster spot, less Back and Commits.</p>
+        <p className="dy-small dy-dim">{hasTransfers(d) ? 'In portal: your players in the transfer portal now, not counted in Back; they leave unless they come back to you. ' : ''}On board: prospects on your board this week. Need: two players for each Active Roster spot, less Back and Commits.</p>
       </div>
       <aside>
         <section className="dy-card dy-card-pad">
@@ -869,7 +869,7 @@ function SchoolTab({ team, board }: { team: number; board: Prospect[] }) {
             <li>Interest grows with points, more with an offer, and with how well your school fits what he wants. Prospects rated above your prestige are harder to reach.</li>
             <li>You can have your open spots plus {R.offerExtra} offers out at one time; offers to prospects who have committed don't count. You can withdraw an offer from a prospect who hasn't committed: without it he can't commit to you or pick you at signing day.</li>
             <li>One pitch per prospect a week. He has a main interest and {R.pitchInterests > 2 ? 'minor ones' : 'a minor one'}; after the week he reacts. A pitch he doesn't care about costs you a little.</li>
-            <li>Scouting a high-school prospect costs {R.scoutOvr} points for his overall, {R.scoutRatings} more for every rating. Portal players show everything.</li>
+            <li>Scouting a high-school prospect costs {R.scoutOvr} points for his overall, {R.scoutRatings} more for every rating.{hasTransfers(d) ? ' Portal players show everything.' : ''}</li>
             <li>He commits when one school that offered has enough interest and a clear lead (the best ones not before week {R.firstWeek[4]} or {R.firstWeek[5]}). At signing day the rest choose among the schools that offered.</li>
           </ul>
         </section>
