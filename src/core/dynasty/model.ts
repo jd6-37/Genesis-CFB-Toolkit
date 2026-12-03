@@ -117,6 +117,26 @@ export interface SaveImport {
 }
 
 /** The base ROM's build a season ROM was written from (H-033), from its manifest. */
+/** One side of a bowl: who it invites (the ROM's four slot kinds, bowls94.py). Conference 10 = Independents. */
+export type BowlSide =
+  | { kind: 'champ'; conf: number }
+  | { kind: 'loser'; conf: number }
+  | { kind: 'next'; confs: number[] }
+  | { kind: 'list' };
+/** A bowl outside the top four. `first` chooses first and is the home team, unless `swap`. */
+export interface BowlRow { bowl: number; first: BowlSide; second: BowlSide; swap?: boolean; rotate?: boolean }
+/** A season's bowls (bowlSetup.ts). */
+export interface BowlSetup {
+  /** The 19 names as the game shows them (16 characters), by bowl number (Rose 0 … Las Vegas 18). */
+  names: string[];
+  /** The 15 bowls outside the top four, in the order they choose: the first before the top bowls, the rest after. */
+  rows: BowlRow[];
+  /** The top bowls (1-4): the host conferences of bowls 1-3, the pool's two champions, runner-up and conferences. */
+  top: { hosts: [number, number, number]; champs: [number, number]; runnerUp: number; confs: number[]; swap?: boolean; rotate?: boolean };
+  /** The team list a `list` side chooses from (team numbers). */
+  list: number[];
+}
+
 export interface RomBuild {
   name: string;
   serial: number;
@@ -190,6 +210,8 @@ export interface DSeason {
    * off (the conference's number of teams changed). Absent: the ROM's list (the 1994 East schools).
    */
   secEast?: number[] | null;
+  /** The season's bowls as the user set them (1994 dynasties; bowlSetup.ts); absent: the 1994 bowls. */
+  bowls?: BowlSetup;
   /** From the second season: the dynasty's schedule (schedule.ts), written into the season ROM. */
   schedule?: DSchedule;
   /** Each team's head coach this season (coaches.ts: a coach's id; null = none). Absent before the dynasty had coaches. */

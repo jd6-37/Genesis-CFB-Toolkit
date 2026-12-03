@@ -28,6 +28,7 @@ import { fineSetBytes, putFineOffsets } from './fine';
 import { applyKits } from './kit';
 import { lastGames, makeSchedule, RELEASE_CONF_WEEKS, rivalriesOf, scheduleSet, seasonDivisions } from './schedule';
 import { writeConferences } from './conferences';
+import { nextBowls } from './bowlSetup';
 import { editionOf, editionOfRom, hasTransfers } from './edition';
 import { hasRedshirts, withRedshirts } from './redshirts';
 import { CLASSES, rng, type ClassYear, type DPlayer, type DSeason, type Dynasty, type OffseasonEvent } from './model';
@@ -971,6 +972,7 @@ export function finishOffseason(d: Dynasty): Dynasty {
     confWeeks,
     ...(prev.titleGames ? { titleGames: prev.titleGames.slice() } : {}),
     ...(prev.secEast !== undefined ? { secEast: prev.secEast && prev.secEast.slice() } : {}),
+    ...(prev.bowls ? { bowls: nextBowls(prev.bowls) } : {}),
     // The next season's schedule (user, 2026-11-12: "Generate each year, and then the user can edit").
     schedule: makeSchedule({
       schools: d.teams.map((t) => t.school),
