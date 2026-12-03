@@ -539,7 +539,7 @@ function SigningAndCuts({ actions, busy }: { actions: OffseasonActions; busy: st
   }
   const r = ranks.find((x) => x.team === team);
   const cls = [
-    ...signed.filter((s) => s.team === team).map((s) => ({ p: pl(s.player), stars: s.stars, from: 'High school' })),
+    ...signed.filter((s) => s.team === team).map((s) => ({ p: pl(s.player), stars: s.stars, from: s.jc ? `Junior college (${pl(s.player).cls})` : 'High school' })),
     ...moved.filter((e) => e.to === team).map((e) => ({ p: pl(e.player), stars: 0, from: `${clsLabel(pl(e.player))} transfer from ${d.teams[e.from].school}` })),
   ].sort((a, b) => b.p.ovr - a.p.ovr);
   const { order: roster, active } = rosters[team];

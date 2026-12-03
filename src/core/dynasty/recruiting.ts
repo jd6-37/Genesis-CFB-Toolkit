@@ -30,7 +30,7 @@ import { transferFactor } from './coachEffects';
 import { headCoach, recruitingDiscount } from './coachEffects';
 import { GROUP_SIDES, POSITIONS, POS_TARGET, RECRUIT_TARGET, ROSTER_LIMIT, recruitPos, recruitStarters, STAR_POINTS, chooseTransfers, develop, drawPoolStars, fillMinimums, makeRecruit, prestige, prestigeStars, suggestCuts, type RecruitTemplates } from './offseason';
 import { SCHOOL_STATE, closeness, stateCode } from './schoolStates';
-import { hasTransfers } from './edition';
+import { hasJc, hasTransfers } from './edition';
 
 // The numbers below come from the dynasty's offseason rules (rules.ts): weeks, points, board, scouting,
 // thresholds, pitches. Defaults: 5 weeks, 1,000 points a week, 60 a prospect, a board of 35.
@@ -53,6 +53,8 @@ export interface Prospect {
   from: number | null;
   /** The FCS school he comes up from (fcs.ts): a portal player who isn't in the dynasty yet (negative ID). */
   fcs?: string;
+  /** A junior college transfer (1994 dynasties): recruited and scouted like a high-school prospect, but he arrives as a junior or a sophomore. */
+  jc?: true;
   /** How much he cares about playing time, prestige and being close to home (they add up to 1). */
   wants: Wants;
   interest: Record<number, number>;
@@ -140,6 +142,9 @@ export const isTransfer = (p: Pick<Prospect, 'id' | 'fcs'>) => p.id > 0 || !!p.f
 // A transfer's stars come from his OVR less points for fewer seasons left (user, 2026-11-29: a 75 OVR
 // high-school recruit is worth more than a 75 OVR junior transfer): SO 0, JR 2, SR 4, SR+ 6.
 const CLASS_OFF: Record<string, number> = { JR: 2, SR: 4, 'SR+': 6 };
+/** Junior college transfers: what they were as high-school recruits (1 to 4 stars), and how many arrive as juniors. */
+export const JC_STARS = [0.2, 0.45, 0.3, 0.05];
+export const JC_JUNIORS = 0.8;
 const portalStars = (p: { ovr: number; cls: string }) => {
   const ovr = p.ovr - (CLASS_OFF[p.cls] ?? 0);
   return ovr >= 85 ? 5 : ovr >= 80 ? 4 : ovr >= 74 ? 3 : ovr >= 68 ? 2 : 1;
@@ -179,7 +184,9 @@ export function startRecruiting(d: Dynasty, tpl: RecruitTemplates, portal: DPlay
   // About 1.4 prospects per open spot; positions in proportion to the country's needs.
   // Players up from FCS schools (fcs.ts; 2026: dynasties with the portal), out of the high-school share.
   const fcsCount = hasTransfers(d) ? Math.round(R.fcsPerTeam * d.teams.length) : 0;
-  const size = Math.round(totalSpots * R.poolPerSpot) - portal.length - fcsCount;
+  // Junior college transfers (1994 dynasties), out of the high-school share too.
+  const jcCount = hasJc(d) ? Math.round(totalSpots * R.poolPerSpot * R.jcShare) : 0;
+  const size = Math.round(totalSpots * R.poolPerSpot) - portal.length - fcsCount - jcCount;
   const prospects: Prospect[] = [];
   let tempId = -1;
   // Positions and stars first, then each position's archetypes: every archetype at least ARCH_MIN of the position's
@@ -209,6 +216,29 @@ export function startRecruiting(d: Dynasty, tpl: RecruitTemplates, portal: DPlay
     }
     const stars = listedStars(sl.stars, surprise);
     prospects.push({ id: tempId--, player: { ...player, team: null }, stars, surprise, from: null, wants: wants(R, r, rc, stars, undefined, rn), interest: {}, offers: [], committed: null });
+  }
+  // Junior college transfers (user, 2026-12-03): older prospects, juniors mostly and some sophomores, who were
+  // ordinary high-school recruits a year or two ago and have grown since. Rated by what they are now (like a
+  // transfer: a junior counts for a little less), scouted like any high-school prospect ("treat them just like HS
+  // recruits in terms of showing ratings"), and they care about playing time.
+  const rj = seeded(seed, 27);
+  for (let k = 0; k < jcCount; k++) {
+    let x = rj() * totalNeed, pos = POSITIONS[0];
+    for (const p of POSITIONS) if ((x -= need[p]) <= 0) { pos = p; break; }
+    let y = rj(), base = 2;
+    for (let s = 0; s < JC_STARS.length; s++) if ((y -= JC_STARS[s]) <= 0) { base = s + 1; break; }
+    const years = rj() < JC_JUNIORS ? 2 : 1;
+    let player = makeRecruit(d, tpl, rj, tempId, -1, pos, base, year - years);
+    for (let j = 0; j < years; j++) player = develop(player, expectedGain(R, { ...player, cls: (['FR', 'SO'] as const)[j] }), rj);
+    player = { ...player, team: null, cls: years === 2 ? 'JR' : 'SO', recruit: undefined };
+    const now = portalStars(player);
+    let surprise = drawSurprise(tempId, now);
+    if (surprise.kind) {
+      const d0 = player.ovr - estimatedOvr({ id: tempId, stars: now, surprise, player }, attrsOfPos(pos));
+      if (surprise.kind === 'gem' ? d0 < 2 : d0 > -2) surprise = { kind: null, ovr: 0 };
+    }
+    const stars = listedStars(now, surprise);
+    prospects.push({ id: tempId--, player, stars, surprise, jc: true, from: null, wants: wants(R, rj, rc, stars, R.portalPlayingTime + 0.5 * rj(), rn), interest: {}, offers: [], committed: null });
   }
   const rf = seeded(seed, 25);
   const fcsList = fcsSchools(d.teams.map((t) => t.school));
@@ -986,8 +1016,8 @@ export function signingDay(d: Dynasty, rs: RecruitingState, year: number): { pla
     } else if (p.committed !== null && !p.fcs) {
       const id = nextId++;
       const pay = payOf(p, p.committed);
-      players.push({ ...p.player, id, team: p.committed, recruit: { stars: p.stars, year }, ...(pay !== undefined ? { nil: pay } : {}) });
-      events.push({ kind: 'signed', player: id, team: p.committed, stars: p.stars, ovr: p.player.ovr });
+      players.push({ ...p.player, id, team: p.committed, recruit: { stars: p.stars, year, ...(p.jc ? { jc: true as const } : {}) }, ...(pay !== undefined ? { nil: pay } : {}) });
+      events.push({ kind: 'signed', player: id, team: p.committed, stars: p.stars, ovr: p.player.ovr, ...(p.jc ? { jc: true as const } : {}) });
       const c = points.get(p.committed) ?? { points: 0, signed: 0 };
       points.set(p.committed, { points: c.points + STAR_POINTS[p.stars], signed: c.signed + 1 });
     }

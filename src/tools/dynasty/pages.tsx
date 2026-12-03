@@ -550,7 +550,7 @@ function TeamNil({ team }: { team: number }) {
     const last = p.transfers?.at(-1);
     if (p.fcs) return `From ${p.fcs.school} (FCS)`;
     if (last && last.to === team && last.from !== null) return `Transfer from ${d.teams[last.from]?.school ?? '?'}`;
-    return p.recruit ? `${usesTiers(d) ? (tierOf(p.recruit.stars) ? `${tierOf(p.recruit.stars)!.name} recruit` : 'Recruit') : `${p.recruit.stars}★ recruit`}, ${p.recruit.year}` : '';
+    return p.recruit ? `${usesTiers(d) ? `${tierOf(p.recruit.stars)?.name ?? ''} ${p.recruit.jc ? 'JC transfer' : 'recruit'}`.trim().replace(/^r/, 'R') : `${p.recruit.stars}★ recruit`}, ${p.recruit.year}` : '';
   };
   return (
     <>
@@ -996,7 +996,7 @@ export function Player({ id }: { id: number }) {
             {team !== null && <span className="dy-status">{bwSlots.length ? 'Active Roster' : 'Backup'}</span>}
             <span>{clsLabel(p)}{redshirting(d, p) ? ' (redshirting)' : ''}</span>
             <Experience p={p} />
-            {p.recruit && <span title={`Signed in ${p.recruit.year}`}>{!p.recruit.stars ? 'Walk-on' : !usesTiers(d) ? `${'★'.repeat(p.recruit.stars)} recruit` : tierOf(p.recruit.stars) ? <><TierIcon stars={p.recruit.stars} size={1} name /> recruit</> : 'Recruit'} ({p.recruit.year})</span>}
+            {p.recruit && <span title={`Signed in ${p.recruit.year}`}>{!p.recruit.stars ? 'Walk-on' : !usesTiers(d) ? `${'★'.repeat(p.recruit.stars)} recruit` : tierOf(p.recruit.stars) ? <><TierIcon stars={p.recruit.stars} size={1} name /> {p.recruit.jc ? 'JC transfer' : 'recruit'}</> : p.recruit.jc ? 'JC transfer' : 'Recruit'} ({p.recruit.year})</span>}
             {p.arch && <span>{p.arch}</span>}
             <CeilingTag c={ceil} />
             <span>{heightText(p.heightIn)}, {p.weight} lb</span>

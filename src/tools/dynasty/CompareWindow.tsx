@@ -81,7 +81,7 @@ export function CompareWindow({ p, team, onClose }: { p: Prospect; team: number;
   return createPortal(
     <Modal wide title={`Compare at ${pos}`} onClose={onClose} actions={<Button variant="quiet" onClick={onClose}>Close</Button>}>
       <div className="dy-cmp-top">
-        {side(p.player, true, `${`${starShort(d, p.stars)} ${p.id > 0 || p.fcs ? `${clsLabel(p.player)} transfer` : 'prospect'}`.trim()}, ${heightText(p.player.heightIn)}, ${p.player.weight} lb`)}
+        {side(p.player, true, `${`${starShort(d, p.stars)} ${p.id > 0 || p.fcs ? `${clsLabel(p.player)} transfer` : p.jc ? `${clsLabel(p.player)} (JC) prospect` : 'prospect'}`.trim()}, ${heightText(p.player.heightIn)}, ${p.player.weight} lb`)}
         <figure className="dy-shape dy-cmp-chart">
           <svg viewBox="0 0 260 236" role="img" aria-label={`${p.player.last}'s ratings against ${other ? other.last : 'nobody'}'s`}>
             <polygon points={poly(() => 100)} className="dy-shape-rim" />

@@ -60,6 +60,8 @@ export interface OffseasonRules {
   transfersPerTeam: number;
   /** Players up from FCS schools in the portal, per FBS team (full recruiting; fcs.ts). */
   fcsPerTeam: number;
+  /** Junior college transfers as a share of the recruiting pool (1994 dynasties; 0 = none). */
+  jcShare: number;
   /** A portal player nobody signs transfers down to an FCS school at this chance (else he goes back to his team). */
   portalDown: number;
   /** How much computer schools favor transfers (experience) over high-school players of the same stars. */
@@ -128,7 +130,7 @@ export interface OffseasonRules {
 export const DEFAULT_RULES: OffseasonRules = {
   proSeniorBase: 80, proSeniorScale: 14, proSeniorMax: 0.85, srPlusReturn: 0.3, proJuniorBase: 84, proJuniorScale: 12, proJuniorMax: 0.7,
   redshirtGain: 1, baseFR: 4.88, baseSO: 3.5, baseJR: 2.46, baseSR: 1.38, baseSRPlus: 0.69, potEffect: 0.75, slowFrom: 74, slowSpan: 31, catchUp: 1.4, usageMax: 0.5, perf10: 1.5, perf5: 3, perf1: 4, perf05: 5, growthMin: 0.5, growthMax: 1.5, starterBonus: 1, speedPace: 0.5, paceQuickness: 1, paceRange: 0.8, pacePower: 1, paceTechnique: 1.2, paceAwareness: 1.4, trainingMax: 40, trainingEffect: 0.2, weightGainPct: 0.02, weightTrainingEffect: 0.5, capAwareness: 18, capSpeed: 2, capQuickness: 6, capQuickRange: 10, capOther: 14,
-  transferStarter: 0.01, transferDepth: 0.04, transferBackup: 0.065, transferBlocked: 0.05, transferSenior: 0.03, playingTimeCut: 0.8, playingTimeShare: 0.5, transfersPerTeam: 4, fcsPerTeam: 1, portalDown: 0.6, portalPrefer: 1.35, portalExtra: 0,
+  transferStarter: 0.01, transferDepth: 0.04, transferBackup: 0.065, transferBlocked: 0.05, transferSenior: 0.03, playingTimeCut: 0.8, playingTimeShare: 0.5, transfersPerTeam: 4, fcsPerTeam: 1, jcShare: 0, portalDown: 0.6, portalPrefer: 1.35, portalExtra: 0,
   weeks: 5, userPoints: 1000, cpuPoints: 1000, maxPerProspect: 60, boardSize: 35, scoutOvr: 10, scoutRatings: 20, offerExtra: 5, offerBoost: 1.2, noOffer: 0.6,
   commitThreshold: [40, 60, 100, 160, 230, 320], firstWeek: [1, 1, 2, 2, 3, 4], portalThreshold: 0.7, commitLead: 1.25, flipMargin: 1.5, flipChance: 0.5,
   topStart: [0.5, 0.45, 0.4, 0.35, 0.3], poolPerSpot: 1.4, inStateCost: 0.8, pipelineCost: 0.9, pipelineMin: 4, classMax: 25,
@@ -148,7 +150,7 @@ const EDITION_RULES: Record<string, Partial<OffseasonRules>> = {
   // 2026-12-02, with redshirts (redshirts.ts): a redshirt year is worth about half a year's growth, and sophomores
   // and juniors grow a little less, since most players now stay five years. 2 seeds × 20 seasons, seasons 11-20,
   // before → after: OVR 76.5 → 76.5, 85+ 1,026 → 1,156, 90+ 223 → 279 (more fifth-year players at the top).
-  '1994': { baseFR: 5.1, baseSO: 3.4, baseJR: 2.2, baseSR: 1.44, baseSRPlus: 0.72, redshirtGain: 0.55 },
+  '1994': { baseFR: 5.1, baseSO: 3.4, baseJR: 2.2, baseSR: 1.44, baseSRPlus: 0.72, redshirtGain: 0.55, jcShare: 0.06 },
 };
 /** The defaults for a dynasty's edition. */
 export const defaultRules = (d?: { edition?: string }): OffseasonRules => ({ ...DEFAULT_RULES, ...(EDITION_RULES[d?.edition ?? '2026'] ?? {}) });
@@ -186,6 +188,8 @@ export interface RuleField {
   redshirts?: boolean;
   /** Not used with redshirts (hidden in the 1994 edition: it has no SR+). */
   fiveYears?: boolean;
+  /** Only used with junior college transfers (shown in the 1994 edition only). */
+  jc?: boolean;
 }
 export interface RuleSection { title: string; intro: string; fields: RuleField[]; portal?: boolean;
   /** A note about long-term effects, shown in a box under the intro. */
@@ -289,6 +293,7 @@ export const RULE_SECTIONS: RuleSection[] = [
       { key: 'flipChance', label: 'Chance a flip happens that week', help: '', kind: 'pct', min: 0, max: 1 },
       { key: 'topStart', label: 'Top schools\' starting interest (× the threshold)', help: 'His five top schools, best first.', kind: 'pct', min: 0, max: 2, items: ['1st', '2nd', '3rd', '4th', '5th'] },
       { key: 'poolPerSpot', label: 'Prospects per open roster spot', help: 'The size of the high-school pool.', kind: 'num', min: 0.5, max: 5 },
+      { key: 'jcShare', label: 'Junior college transfers', help: 'Their share of the pool: older prospects who arrive as juniors (most) or sophomores.', kind: 'pct', min: 0, max: 0.5, jc: true },
       { key: 'inStateCost', label: 'In-state prospects cost (× the points)', help: '80% means in-state prospects cost a fifth less.', kind: 'pct', min: 0.1, max: 1 },
       { key: 'pipelineCost', label: 'Prospects from pipeline states cost (× the points)', help: 'A state the roster has enough players from.', kind: 'pct', min: 0.1, max: 1 },
       { key: 'pipelineMin', label: 'Players from a state for a pipeline', help: 'Counting the current roster.', kind: 'int', min: 1, max: 30 },

@@ -344,7 +344,21 @@ const d2 = Sim.simOffseason(o, Off.recruitTemplates(o));
   const WG = await import('../src/core/dynasty/walshGen');
   const reps = JSON.stringify(WG.walshReports(d2, d2.seasons[1]));
   assert.ok(!/\d-star (freshman|player|recruit)/.test(reps), 'no recruit stars in the 1994 Walsh Reports');
-  ok(`period wording: ${swaps.length} commit quotes swapped, ${said} quotes and ${off.length} offseason stories without a modern word`);
+  // Junior college transfers (user, 2026-12-03): about 6% of the pool, juniors mostly, signed like any recruit.
+  const Rec = await import('../src/core/dynasty/recruiting');
+  const pool = Rec.startRecruiting(o, Off.recruitTemplates(o), [], 11, o.seasons[o.seasons.length - 1].year + 1).prospects;
+  const jcs = pool.filter((x) => x.jc);
+  assert.ok(jcs.length / pool.length > 0.045 && jcs.length / pool.length < 0.075, `JC share of the pool: ${jcs.length} of ${pool.length}`);
+  assert.ok(jcs.every((x) => (x.player.cls === 'JR' || x.player.cls === 'SO') && x.id < 0 && !x.fcs && x.from === null && !Rec.isTransfer(x)), 'a JC transfer is a junior or a sophomore, recruited like a high-school prospect');
+  const jrs = jcs.filter((x) => x.player.cls === 'JR').length / jcs.length;
+  assert.ok(jrs > 0.68 && jrs < 0.92, `about 80% juniors: ${jrs}`);
+  const hsOvr = pool.filter((x) => !x.jc).reduce((a2, x) => a2 + x.player.ovr, 0) / (pool.length - jcs.length), jcOvr = jcs.reduce((a2, x) => a2 + x.player.ovr, 0) / jcs.length;
+  assert.ok(jcOvr > hsOvr + 2, `older and readier: JC ${jcOvr.toFixed(1)} against high school ${hsOvr.toFixed(1)}`);
+  const signedJc = d2.players.filter((x) => x.recruit?.jc);
+  assert.ok(signedJc.length > 20 && signedJc.every((x) => ['SO', 'JR'].includes(x.cls) && x.recruit!.year === d2.seasons[1].year), `signed JC transfers keep their class: ${signedJc.length}`);
+  assert.ok((d2.seasons[1].events ?? []).some((e) => e.kind === 'signed' && e.jc), 'the signing events mark them');
+  assert.equal((await import('../src/core/dynasty/rules')).defaultRules({ edition: '2026' }).jcShare, 0, 'none in a 2026 dynasty');
+  ok(`period wording: ${swaps.length} commit quotes swapped, ${said} quotes and ${off.length} offseason stories without a modern word; ${jcs.length} JC transfers in a pool of ${pool.length} (${Math.round(jrs * 100)}% juniors), ${signedJc.length} signed`);
 }
 coachChecks(d1, ok, { seasonRom: (x) => Off.seasonRom(x, x.seasons[0], rom, 1_800_000_000_000), offseason: { at: o, finish: (x) => Sim.simOffseason(x, Off.recruitTemplates(x)) } });
 const s2 = d2.seasons[1];

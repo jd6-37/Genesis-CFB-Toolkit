@@ -521,6 +521,9 @@ function opening(c: Ctx): string {
   return pick(r, pool.length ? pool : by.steady.filter(ok).length ? by.steady.filter(ok) : fallback);
 }
 
+/** "All-State freshman", "freshman", or for a junior college transfer (1994 dynasties) "junior college transfer". */
+const newcomer = (d: Dynasty, x: { p: DPlayer; stars: number }): string => (x.p.recruit?.jc ? 'junior college transfer' : rated(d, x.stars, 'freshman'));
+
 // --- the quarterback
 
 const qbSay: Gen = (c) => {
@@ -546,7 +549,7 @@ const qbSay: Gen = (c) => {
     const as = n.ref(qb, false);
     return `${walshText(transfer.from)} transfer ${as} takes over at QB${style ? ` and ${style}` : ''}.`;
   }
-  if (recruit) return `${cap(rated(c.L.d, recruit.stars, 'freshman'))} ${who} won the starting job${style ? ` and ${style}` : ''}.`;
+  if (recruit) return `${cap(newcomer(c.L.d, recruit))} ${who} won the starting job${style ? ` and ${style}` : ''}.`;
   if (f.qbNew) {
     return pick(r, [
       `${who} takes over as the starter${style ? ` and ${style}` : ''}.`,
@@ -749,9 +752,9 @@ function arrivalSay(side: 'off' | 'def'): Gen {
       const x = tr[0], from = walshText(x.from), who = n.ref(x.p);
       return pick(r, [`${from} transfer ${who} starts.`, `${from} transfer ${who} steps in as a starter.`]);
     }
-    if (rc.length && rc[0].stars >= 4) {
+    if (rc.length && (rc[0].stars >= 4 || rc[0].p.recruit?.jc)) {
       const x = rc[0], who = n.ref(x.p);
-      const fr = rated(c.L.d, x.stars, 'freshman');
+      const fr = newcomer(c.L.d, x);
       return pick(r, [`${cap(fr)} ${who} starts right away.`, `Watch for ${fr} ${who}, a starter from day one.`]);
     }
     return null;

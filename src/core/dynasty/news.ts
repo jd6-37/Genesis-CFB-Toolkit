@@ -579,7 +579,7 @@ export function offseasonStories(d: Dynasty, events: OffseasonEvent[], year: num
       const mine = d.userTeams.includes(e.team);
       const lost = e.flipFrom !== undefined && d.userTeams.includes(e.flipFrom);
       const id = `${year}-commit-${rs.week}-${q.id}`;
-      const what = `${q.from !== null ? 'transfer ' : ''}${q.stars ? starWord(d, q.stars) : ''} ${p.pos} ${p.first} ${p.last}`.replace(/\s+/g, ' ').trim();
+      const what = `${q.from !== null ? 'transfer ' : ''}${q.stars ? starWord(d, q.stars) : ''} ${q.jc ? 'JC transfer ' : ''}${p.pos} ${p.first} ${p.last}`.replace(/\s+/g, ' ').trim();
       out.push({ id, kind: 'commit', week: 0, weight: 74 - i * 3 + (mine || lost ? 12 : 0), teams: e.flipFrom !== undefined ? [e.team, e.flipFrom] : [e.team],
         headline: e.flipFrom !== undefined ? `${what} flips from ${name(e.flipFrom)} to ${name(e.team)}` : pick(id, [`${what} commits to ${name(e.team)}`, `${name(e.team)} lands ${what}`]),
         dek: `${q.from !== null ? `He leaves ${name(q.from)} after the season.` : `From ${p.hometown}${p.state && p.state !== 'Non-US' ? `, ${p.state}` : ''}.`} Week ${rs.week} of recruiting.` });
@@ -599,7 +599,7 @@ export function offseasonStories(d: Dynasty, events: OffseasonEvent[], year: num
   const top = signed.slice().sort((a, b) => b.stars - a.stars || b.ovr - a.ovr).slice(0, 3);
   top.forEach((s, i) => out.push({
     id: `${year}-recruit-${s.player}`, kind: 'leader', week: 0, weight: 70 - i * 5, teams: [s.team],
-    headline: `${rated(d, s.stars, who(s.player))} signs with ${name(s.team)}`,
+    headline: `${rated(d, s.stars, `${s.jc ? 'JC transfer ' : ''}${who(s.player)}`)} signs with ${name(s.team)}`,
     dek: `From ${pl(s.player).hometown}${pl(s.player).state && pl(s.player).state !== 'Non-US' ? `, ${pl(s.player).state}` : ''}, one of the top recruits of the ${year + 1} class.`,
   }));
   const pros = events.filter((e): e is Extract<OffseasonEvent, { kind: 'graduated' | 'pro' | 'returns' }> => e.kind === 'pro').sort((a, b) => b.ovr - a.ovr).slice(0, 3);
