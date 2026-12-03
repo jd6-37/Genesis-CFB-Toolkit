@@ -11,7 +11,7 @@
 // The bowls choose in turn and a team goes once, so an earlier bowl takes a team before a later one can.
 //
 // A season keeps its own bowls (DSeason.bowls; absent: the 1994 bowls), so history shows each season's names.
-// The editor is off until a 1994 build carries the tables' addresses (BOWL_EDITOR_FROM).
+// The editor needs a 1994 build that carries the tables (BOWL_EDITOR_FROM; bowlRom.ts writes them).
 
 import { ALLOWED, INDEPENDENT, NAME_CHARS } from '../seasonWide';
 import { BOWL_ROM_NAMES, bowlLabel } from './derive';
@@ -28,13 +28,13 @@ export const TOP_BOWLS = [1, 2, 3, 4];
 const ALLIANCE = ['East Carolina', 'Southern Miss', 'Memphis', 'Tulane', 'Louisville'];
 const ANYONE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const ch = (conf: number): BowlSide => ({ kind: 'champ', conf });
-const nx = (...confs: number[]): BowlSide => ({ kind: 'next', confs });
+const nx = (...confs: number[]): BowlSide => ({ kind: 'next', confs: confs.sort((a, b) => a - b) });
 
 /**
- * The first 1994 build (serial) whose manifest gives the bowl tables (H-073), or null while there is none: the editor
- * is off, and every season plays the 1994 bowls.
+ * The first 1994 build (serial) whose manifest gives the bowl tables (H-073): v2.2.0-rc.17. On an older build the
+ * editor is off and every season plays the 1994 bowls. (Null would switch the editor off everywhere.)
  */
-export const BOWL_EDITOR_FROM: number | null = null;
+export const BOWL_EDITOR_FROM: number | null = 142;
 
 /** The 1994 bowls (bowls94.py's SPEC and COAL; conferences by their place in the list). */
 export function defaultBowls(d: Dynasty): BowlSetup {
@@ -74,12 +74,12 @@ export const isAnyone = (s: BowlSide) => s.kind === 'next' && ANYONE.every((c) =
 export const anyone = (): BowlSide => nx(...ANYONE);
 
 const sideKey = (s: BowlSide) => (s.kind === 'next' ? `n${[...s.confs].sort((a, b) => a - b).join('.')}` : s.kind === 'list' ? 'l' : `${s.kind[0]}${s.conf}`);
-const key = (b: BowlSetup) => JSON.stringify([
-  b.names.map((n) => n.trim()), b.rows.map((r) => [r.bowl, sideKey(r.first), sideKey(r.second), !!r.swap, !!r.rotate]),
-  b.top.hosts, b.top.champs, b.top.runnerUp, [...b.top.confs].sort((x, y) => x - y), !!b.top.swap, !!b.top.rotate, b.list,
+const key = (b: BowlSetup, rotate: boolean) => JSON.stringify([
+  b.names.map((n) => n.trim()), b.rows.map((r) => [r.bowl, sideKey(r.first), sideKey(r.second), !!r.swap, rotate && !!r.rotate]),
+  b.top.hosts, b.top.champs, b.top.runnerUp, [...b.top.confs].sort((x, y) => x - y), !!b.top.swap, rotate && !!b.top.rotate, b.list,
 ]);
-/** Anything differs. */
-export const bowlsChanged = (a: BowlSetup, b: BowlSetup) => key(a) !== key(b);
+/** Anything differs. `rotate` false: the rotate boxes don't count (they are the app's own, not in the ROM). */
+export const bowlsChanged = (a: BowlSetup, b: BowlSetup, rotate = true) => key(a, rotate) !== key(b, rotate);
 /** The bowls (by number; the top four as 1) that differ between two setups, for the editor's count and outlines. */
 export function changedBowls(a: BowlSetup, b: BowlSetup): number[] {
   const out: number[] = [];
@@ -123,7 +123,8 @@ export function bowlIssues(d: Dynasty, b: BowlSetup): string[] {
 /** Whether this dynasty's bowls can be edited at all: a 1994 dynasty on a build that carries the bowl tables. */
 export function bowlEditorOn(d: Dynasty, from: number | null = BOWL_EDITOR_FROM): boolean {
   if (editionOf(d).postseason !== 'bowls' || from === null) return false;
-  const serial = d.seasons[d.seasons.length - 1].romBuild?.serial ?? d.seasons[0].romBuild?.serial;
+  // The dynasty's ROM as last seen: the newest season that recorded its build (creation, then each ROM download).
+  const serial = [...d.seasons].reverse().find((s) => s.romBuild)?.romBuild?.serial;
   return serial !== undefined && serial >= from;
 }
 

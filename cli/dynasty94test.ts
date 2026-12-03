@@ -295,8 +295,48 @@ const v = seasonView(d1, d1.seasons[0]);
   assert.equal(saved.seasons[0].bowls!.names[10], 'Outback Bowl');
   assert.equal(BS.setBowls(saved, def).seasons[0].bowls, undefined, 'back to the 1994 bowls: nothing kept');
   assert.equal(BS.setBowls(fresh, def), fresh);
-  assert.equal(BS.BOWL_EDITOR_FROM, null); assert.equal(BS.bowlEditorOn(d1), false);
-  assert.equal(BS.bowlEditorOn(d1, 1), !!d1.seasons[0].romBuild);
+  assert.equal(BS.BOWL_EDITOR_FROM, 142);
+  assert.equal(BS.bowlEditorOn(d1), (d1.seasons[0].romBuild?.serial ?? 0) >= 142, 'the editor is on from 1994 v2.2.0-rc.17');
+  assert.equal(BS.bowlEditorOn(d1, null), false); assert.equal(BS.bowlEditorOn(d1, 1), !!d1.seasons[0].romBuild);
+  assert.equal(BS.bowlEditorOn({ ...d1, seasons: [d1.seasons[0], { ...d1.seasons[0], index: 1, romBuild: undefined }] }), BS.bowlEditorOn(d1), 'a new season goes by the last build seen');
+  // The ROM's bowl tables (H-073, bowlRom.ts): the ROM's own bowls are the app's 1994 bowls; a setup written and read back.
+  const BR = await import('../src/core/dynasty/bowlRom');
+  const blk = BR.bowlBlock(rom);
+  assert.deepEqual(BR.rowLabel('Outback Bowl'), ['Outback', 'Bowl']); assert.deepEqual(BR.rowLabel('Las Vegas Bowl'), ['Las', 'Vegas']);
+  assert.deepEqual(BR.rowLabel('Independence'), ['Indepen.', '']); assert.deepEqual(BR.rowLabel('Sun Bowl'), ['Sun Bowl', '']);
+  let romNote = 'this ROM has no bowl tables (before v2.2.0-rc.17): a season with its own bowls is refused';
+  const own = { ...fresh, seasons: [{ ...fresh.seasons[0], bowls: mv }] } as typeof d1;
+  if (blk) {
+    assert.deepEqual(BR.readBowls(rom), def, "the ROM's own tables are the app's 1994 bowls");
+    const same = rom.slice(); BR.writeBowls(same, def);
+    assert.deepEqual(same, rom, 'writing the 1994 bowls changes nothing');
+    const ed = edit((b) => {
+      b.names[10] = 'Outback Bowl'; b.names[15] = 'Micron PC Bowl';
+      b.rows[2].first = { kind: 'champ', conf: 8 }; b.rows[4].swap = true; b.rows[6].second = { kind: 'next', confs: [2, 6, 10] };
+      const [r] = b.rows.splice(13, 1); b.rows.splice(1, 0, r);
+      b.top.hosts = [1, 0, 9]; b.top.champs = [5, 6]; b.top.runnerUp = 3; b.top.confs = [0, 2, 7]; b.top.swap = true;
+      b.list = [3, 9, 27, 81];
+    });
+    const wr = rom.slice(); BR.writeBowls(wr, ed);
+    assert.deepEqual(BR.readBowls(wr), ed, 'written and read back');
+    const diff: number[] = []; for (let i = 0; i < rom.length; i++) if (wr[i] !== rom[i]) diff.push(i);
+    assert.ok(diff.length > 20 && diff.every((a) => a >= blk.at + 0x20 && a < blk.at + blk.size && !(a >= blk.names - 144 && a < blk.names)), 'only the tables change: not the header, not the round names');
+    const lab = (k: number) => String.fromCharCode(...wr.subarray(blk.rown + k * 16, blk.rown + k * 16 + 16));
+    assert.equal(lab(10), 'Outback Bowl    '); assert.equal(lab(15), 'Micron  PC Bowl ');
+    assert.deepEqual(wr.subarray(blk.rown, blk.rown + 16), rom.subarray(blk.rown, blk.rown + 16), 'an unchanged name keeps its label');
+    assert.equal(wr[blk.names + 10 * 18] << 8 | wr[blk.names + 10 * 18 + 1], 0x12);
+    // The season ROM carries a season's own bowls, and leaves the tables alone otherwise.
+    const sr = Off.seasonRom(own, own.seasons[0], rom, 1_800_000_000_000);
+    assert.deepEqual(BR.readBowls(sr), mv);
+    assert.deepEqual(BR.readBowls(Off.seasonRom(fresh, fresh.seasons[0], rom, 1_800_000_000_000)), def);
+    assert.throws(() => BR.writeBowls(rom.slice(), { ...def, rows: def.rows.slice(1) }), /not valid/);
+    romNote = `the ROM's tables = the app's 1994 bowls; written, read back, ${diff.length} bytes inside the block; in the season ROM`;
+  } else {
+    assert.equal(BR.readBowls(rom), null);
+    assert.throws(() => Off.seasonRom(own, own.seasons[0], rom, 1_800_000_000_000), /can't carry them/);
+    assert.throws(() => BR.writeBowls(rom.slice(), def), /no bowl tables/);
+  }
+  ok(`bowl tables: ${romNote}`);
   ok('bowl setup: the 1994 bowls as a table, edits (names, tie-ins, order, home and visitor), rotation, the rules');
 }
 assert.ok(v.bowls && playoffSize(v) === 0, 'bowls, no playoff');
