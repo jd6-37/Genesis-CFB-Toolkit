@@ -766,6 +766,18 @@ User, 2026-11-29/30: potential is a growth multiplier, not a cap ("If a HB is to
 
 **Combined sides in recruiting (2026-11-30).** User: "combine right and left sides of positions of prospects. So, just DE, T, G, OLB"; picked: the side is decided at signing day. `recruitPos` / `RECRUIT_POSITIONS` / `RECRUIT_TARGET` / `recruitStarters` / `ratingPos` (offseason.ts): the need boxes, position filter, Pos column, Needs table, board counts, card, commit lists, Compare (both sides of your roster) and the week window show and count DE, T, G and OLB; the computer's needs, playing-time fit, portal replacements, signing-day needs and late signings count by group too. Prospects still carry a side underneath (class generation is unchanged). `assignSides` (recruiting.ts) at signing day puts each newcomer (high school, FCS, portal) at the side his new team is shorter at (POS_TARGET less the players there), best first; a tie keeps his side.
 
+## Period wording (1994 dynasties)
+
+User, 2026-12-02: "Have you also updated all of the recruiting pitches, etc to remove mentions of NIL and other things that aren't 1994 period appropriate?" NIL and the transfer portal were already off as features (`hasNil`, `hasTransfers`); this is the wording a 1994 dynasty still showed.
+
+- **Commit quotes** (`commitQuotes.ts`, `Q_1994`, `quotes1994`): 14 lines that speak of a playoff, a "brand" or today's slang ("natty", "Bet", "hits different" …) are swapped for a line of the time in a 1994 dynasty (`commitQuote({ edition })`); every other prospect keeps his line.
+- **Offseason headline** (`news.ts`): "Recruiting and signing day are next." instead of "The transfer portal and signing day are next."
+- **Walsh Reports** (`walshGen.ts`): a postseason game whose bowl name isn't known reads "won its bowl game against …", never "made the playoff".
+- **Pages:** no "In portal" column or note in the needs table, no "Portal players show everything" in How a week works, no portal sentence on the projected depth chart, "transfers" dropped from the Set up the season warning and Manage's Offseason rules line; the trophy room's shelf is "Bowls" and its count "bowl wins".
+- **Awards** needed no change: `awardsIn(year)` already gives only the awards that existed that season (1994: no Mackey, Bednarik or Ray Guy; the Bednarik comes in 1995, the other two in 2000).
+- Still to do: recruit tiers in place of stars (the "4-star freshman" of the Walsh Reports and every ★).
+- **Tests:** `test:dynasty94` (every swapped line exists; 4,800 quotes and the offseason stories without a modern word).
+
 ## Redshirts (1994 dynasties)
 
 User, 2026-12-02 (writing the guide's five-year-rule section exposed the gap): "What do you think about making red shirt a thing in the 94 dynasty app? I think that would be a better experience for people looking to play a dynasty set in 1994"; "Let's make it automatic. Anybody on the 32-man backups roster is simply redshirted that year because it's not like we can switch them mid-year anyway"; "the player can only redshirt once, of course"; in the first public release of the Dynasty app. The 2026 edition keeps the NCAA's five-year rule (SR+).

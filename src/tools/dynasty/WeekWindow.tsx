@@ -17,6 +17,7 @@ import { SCHOOL_STATE, stateCode } from '../../core/dynasty/schoolStates';
 import { commitQuote } from '../../core/dynasty/commitQuotes';
 import { fcsLabel } from '../../core/dynasty/fcs';
 import { playerName } from '../../core/dynasty/derive';
+import { editionOf } from '../../core/dynasty/edition';
 import { GROUP_COLUMNS } from '../../core/rosterLayouts';
 import { GROUP_OF_ROLE, roleOfPos, shownAt } from '../../core/dynasty/ratings';
 import { heightText, hometownText, mainColor, TeamMark, useDyn } from './ui';
@@ -176,7 +177,7 @@ function Quote({ p, team }: { p: Prospect; team: number }) {
   const text = commitQuote({
     id: p.id, wants: p.wants, awareness: shownAt(p.player.ratings.Awareness ?? 0, 'Awareness', role),
     school: t.school, nick: t.nickname, city: t.city, state: p.player.state, pos: p.player.pos,
-    homeState: !!stateCode(p.player.state) && stateCode(p.player.state) === SCHOOL_STATE[t.school],
+    homeState: !!stateCode(p.player.state) && stateCode(p.player.state) === SCHOOL_STATE[t.school], edition: editionOf(d).id,
   });
   return <blockquote className="dy-ww-quote">“{text}”</blockquote>;
 }

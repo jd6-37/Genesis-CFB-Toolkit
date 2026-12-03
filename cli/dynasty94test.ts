@@ -312,6 +312,25 @@ const o = Off.startOffseason(d1, { seed: 21, force: true });
   ok(`redshirts: ${Math.round(share(older) * 100)}% of the older players and ${Math.round(share(fresh) * 100)}% of the freshmen start redshirted; ${sat.length} redshirt in the first season; no SR+`);
 }
 const d2 = Sim.simOffseason(o, Off.recruitTemplates(o));
+{
+  // Period wording (user, 2026-12-02): a 1994 dynasty's texts don't speak of a playoff, the portal or today's slang.
+  const CQ = await import('../src/core/dynasty/commitQuotes');
+  const News = await import('../src/core/dynasty/news');
+  const MODERN = /playoff|portal|\bNIL\b|brand|natty|\bBet\b|hits different|loading…|Ball is life|tryna|getting a dog/i;
+  const swaps = CQ.quotes1994();
+  assert.ok(swaps.length >= 10 && swaps.every((x) => x.found), 'every swapped line is one of the quotes');
+  assert.ok(swaps.every((x) => !MODERN.test(x.to)), 'the 1994 lines are of their time');
+  let said = 0;
+  for (const key of ['contender', 'home', 'pt', 'prestige', 'conference', 'academics'] as const) for (let id = 1; id <= 400; id++) for (const awareness of [50, 80]) {
+    const wants = { contender: 0, home: 0, pt: 0, prestige: 0, conference: 0, academics: 0, [key]: 1 };
+    const line = CQ.commitQuote({ id, wants, awareness, school: 'Miami', nick: 'Hurricanes', city: 'Coral Gables', state: 'Florida', pos: 'QB', homeState: true, edition: '1994' });
+    assert.ok(!MODERN.test(line), `a 1994 commit quote: ${line}`);
+    said++;
+  }
+  const off = News.offseasonStories(d2, d2.seasons[1].events ?? o.offseason!.events, 1994);
+  assert.ok(off.length > 0 && off.every((x) => !MODERN.test(x.headline) && !MODERN.test(x.dek)), 'the 1994 offseason stories');
+  ok(`period wording: ${swaps.length} commit quotes swapped, ${said} quotes and ${off.length} offseason stories without a modern word`);
+}
 coachChecks(d1, ok, { seasonRom: (x) => Off.seasonRom(x, x.seasons[0], rom, 1_800_000_000_000), offseason: { at: o, finish: (x) => Sim.simOffseason(x, Off.recruitTemplates(x)) } });
 const s2 = d2.seasons[1];
 assert.equal(s2.year, 1995);

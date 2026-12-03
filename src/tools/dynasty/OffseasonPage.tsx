@@ -303,7 +303,7 @@ export function Offseason({ actions, busy, arg }: { actions: OffseasonActions; b
           {finish && (
             <Confirm
               title={`Set up the ${st.year + 1} season?`}
-              lose={['Starting the offseason over: from here the offseason is done', 'Every result of this offseason becomes final: the carousel, transfers, signing day, cuts and training']}
+              lose={['Starting the offseason over: from here the offseason is done', `Every result of this offseason becomes final: the carousel, ${hasTransfers(d) ? 'transfers, ' : ''}signing day, cuts and training`]}
               keep={['The new season\'s steps: numbers and looks, your depth chart, the conferences, your schedule and the ROM']}
               go={`Set up the ${st.year + 1} season`} stay="Not yet"
               onStay={() => setFinish(false)}

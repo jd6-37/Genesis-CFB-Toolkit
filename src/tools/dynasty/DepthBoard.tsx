@@ -3,6 +3,7 @@
 // new, a commitment or an open spot), his name and OVR under it, then the backups. Commitments only with the
 // switch (off by default).
 
+import { hasTransfers } from '../../core/dynasty/edition';
 import { clsLabel } from '../../core/dynasty/redshirts';
 import { useMemo, useState } from 'react';
 import { Check, Segments } from '../../ui';
@@ -86,7 +87,7 @@ export function DepthBoard({ team, showCommits = false }: { team: number; /** St
           })}
         </div>
       ))}
-      <p className="dy-small dy-dim">Next season's depth chart from the players you have now: the best at each spot's own position, then the depth spots and the bench. Players in the transfer portal are left out. With Show commits, a commitment takes a spot when he's the best there.</p>
+      <p className="dy-small dy-dim">Next season's depth chart from the players you have now: the best at each spot's own position, then the depth spots and the bench. {hasTransfers(d) ? 'Players in the transfer portal are left out. ' : ''}With Show commits, a commitment takes a spot when he's the best there.</p>
     </section>
   );
 }

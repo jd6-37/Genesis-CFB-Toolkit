@@ -3,6 +3,7 @@
 
 import { kickoffOf } from './schedule';
 import { fcsLabel } from './fcs';
+import { hasTransfers } from './edition';
 import { hasNil, money, NIL } from './nil';
 import { bowlOf, bowlWeek, INDEPENDENT, leaders, playerLabel, playerLines, playerName, RECORD_STATS, seasonView, standings, statValue, weekName, type SeasonView } from './derive';
 import { preseasonPoll } from './poll';
@@ -723,7 +724,7 @@ export function offseasonStories(d: Dynasty, events: OffseasonEvent[], year: num
     else if (left) out.push({
       id: `${year}-yours-left-${u}`, kind: 'yours', week: 0, weight: 80, teams: [u],
       headline: `${name(u)} loses ${left} players`,
-      dek: `${back ? `${back} seniors come back for a fifth year. ` : ''}The transfer portal and signing day are next.`,
+      dek: `${back ? `${back} seniors come back for a fifth year. ` : ''}${hasTransfers(d) ? 'The transfer portal and signing day are next.' : 'Recruiting and signing day are next.'}`,
     });
   }
   return out.sort((a, b) => b.weight - a.weight);
