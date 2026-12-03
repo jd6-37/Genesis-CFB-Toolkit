@@ -8,19 +8,21 @@ Set Play Mode to **New Season** on Game Setup to start a season, or **Continue S
 
 <Shot src="/media/manual/season-setup.png" alt="Game Setup for a new season: the Schedule and Postseason rows" />
 
-- **Schedule:** *Random* (a light Week 0 of 8 non-conference games, then 12 weeks of conference and non-conference games, made new every season) or *Real 2026* (the real 2026 schedule from Week 0; games against FCS teams are byes). If the Dynasty app wrote a season into the ROM, this row shows *Dynasty* and the season uses the Dynasty app's schedule: the real 2026 schedule (with teams that traded conferences trading games) or one the app made, with a light Week 0.
+- **Schedule:** *Real 2026* (default; the real 2026 schedule from Week 0, games against FCS schools included, so nearly every team plays 12) or *Random* (a light Week 0 of 8 non-conference games, then 12 weeks of conference and non-conference games, made new every season). If the Dynasty app wrote a season into the ROM, this row shows *Dynasty* and the season uses the Dynasty app's schedule: the real 2026 schedule (with teams that traded conferences trading games) or one the app made, with a light Week 0.
 - **Postseason:** *CFP 12* (default), *CFP 24*, *CFP 4*, *BCS 2* or *None*.
 
 </Edition>
 
 <Edition only="1994">
 
-- **Schedule:** *Random* (a light Week 0 of 4 non-conference games, then 11 weeks of conference and non-conference games, made new every season) or *Real 1994* <New /> (the real 1994 schedule of games between Division I-A teams, 573 games in Weeks 0 to 13; games against I-AA teams are byes; neutral-site games list one team as home).
+- **Schedule:** *Real 1994* <New /> (default; the real 1994 schedule in Weeks 0 to 13, games against I-AA and Division II schools included, so every team plays at least 11; neutral-site games list one team as home) or *Random* (a light Week 0 of 4 non-conference games, then 11 weeks of conference and non-conference games, made new every season).
 - **Postseason:** *Bowls* (the SEC Championship Game, then the 19 bowl games of the 1994 season) or *None*.
 - The season starts from the real 1994 preseason AP poll.
 - If the Dynasty app wrote a season into the ROM, the season uses the Dynasty app's schedule (the real 1994 schedule, or one the app made with a light Week 0) and its preseason order.
 
 </Edition>
+
+**FCS and I-AA opponents** <New />: the Real schedules have each team's games against schools outside the game's teams (2026: "UC Davis (FCS)", or "FCS Team" for a few; 1994: "Furman (AA)", or "(D2)" for a Division II school). They share one generic logo and helmet, wear their own colors, and are clearly weaker than any team in the game. A game against one counts in the team's record, never as a conference game, and a little in the poll. They can't be picked in Game Setup, and they have no record, rank or stats of their own.
 
 ## The season screens
 
@@ -55,7 +57,7 @@ In games, ranked teams show their rank ("#5 Georgia") in the score box, in the t
 
 | Postseason | Who plays |
 |---|---|
-| CFP 12 | The 2026 rules: the ACC, Big Ten, Big 12 and SEC champions, the best-ranked champion of the other conferences, Notre Dame if it's in the top 12, and the highest-ranked other teams. Seeded by rank; seeds 1 to 4 get a bye; first-round games are at the higher seed. |
+| CFP 12 | The 2026 rules: the ACC, Big Ten, Big 12 and SEC champions, the best-ranked team of the other conferences (champion or not), Notre Dame if it's in the top 12, and the highest-ranked other teams. Seeded by rank; seeds 1 to 4 get a bye; first-round games are at the higher seed. |
 | CFP 24 | The four champions above, the best-ranked other champion, and 19 more teams by rank |
 | CFP 4 | The top 4: semifinals 1 vs 4 and 2 vs 3, then the final |
 | BCS 2 | The top 2 meet in the BCS National Championship |
@@ -69,13 +71,25 @@ In games, ranked teams show their rank ("#5 Georgia") in the score box, in the t
 
 **The SEC Championship Game** <New /> (Postseason: Bowls) is played the week after the regular season, as in 1994, the only conference title game that year. The SEC leader (conference record, then overall record, then rank) is at home against the best team of the other division (East: Florida, Georgia, Kentucky, South Carolina, Tennessee, Vanderbilt; West: Alabama, Arkansas, Auburn, LSU, Mississippi State, Ole Miss). Its winner is the SEC champion and plays in the Sugar Bowl; its loser goes to the Florida Citrus Bowl if that spot is still open. The Week Schedule calls the week "SEC Championship", and Team Schedules mark the game "CG". In the Mod Toolkit and the Dynasty app a team that takes another's place in the SEC also takes its division, and dynasty schedules have every SEC team play its whole division.
 
-After the regular season and the title game, the 19 bowls of the 1994 season pick their teams by the 1994 rules: the Rose Bowl takes the Big Ten and Pac-10 champions, the Bowl Coalition fills the Orange, Sugar, Cotton and Fiesta, and the other bowls take their conference slots. A team needs 6 wins to go to a bowl. All the bowls are played in one week; each bowl's name shows on its Week Schedule row. The national champion is the No. 1 team in the final poll. A bowl's loser always ends up below the team that beat it in the final poll <New />.
+After the regular season and the title game, the 19 bowls of the 1994 season pick their teams by the 1994 rules: the Rose Bowl takes the Big Ten and Pac-10 champions, the Bowl Coalition fills the Orange, Sugar, Cotton and Fiesta, and the other bowls take their conference slots. A team needs 6 wins to go to a bowl. All the bowls are played in one week; each bowl's name shows on its Week Schedule row. A bowl can end tied. In the Dynasty app you can rename the bowls, change their tie-ins and the order they pick in, and choose which team is home. The national champion is the No. 1 team in the final poll. A bowl's loser always ends up below the team that beat it in the final poll <New />.
 
 </Edition>
 
 The Top 25 comes from each team's power rating: its wins and losses, by how much, and against whom. A loss costs a team <New />: it counts as the points the team scored minus 60, so a team with four losses rarely stays in the Top 25. A conference title game moves ranking points from the loser to the winner, the same amount as a regular-season game <New />: playing in one gains a team nothing, and teams whose conference has no title game lose no ground. Postseason games don't count in the conference standings.
 
-Playoff, title and bowl games can't end in a tie: they go to sudden-death overtime. If one of your teams wins the national title, the end-of-season celebration plays.
+<Edition only="2026">
+
+Every tied game goes to overtime (chapter 8).
+
+</Edition>
+
+<Edition only="1994">
+
+A tied bowl ends tied; a tied conference title game plays the 1994 tiebreaker (chapter 8).
+
+</Edition>
+
+If one of your teams wins the national title, the end-of-season celebration plays.
 
 ## The sim
 
