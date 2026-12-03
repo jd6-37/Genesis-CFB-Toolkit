@@ -41,7 +41,7 @@ import { POS_GROUPS } from './RostersPage';
 import { hasNil, money, payroll } from '../../core/dynasty/nil';
 import { CfpArt, CfpLink, useCfpLabel } from './CfpBracket';
 import { BowlLink } from './BowlsPage';
-import { accentOn, Empty, Headshot, ImpactDot, Locked, StoryArt, TeamLink, TeamMark, href, heightText, hometownText, inkColor, mainColor, onColor, playerOf, rankText, recordText, teamCss, useDyn, Ranked, CeilingTag, ceilingsOf } from './ui';
+import { accentOn, Empty, Headshot, ImpactDot, Locked, StoryArt, OutsideTeam, TeamLink, TeamMark, href, heightText, hometownText, inkColor, mainColor, onColor, playerOf, rankText, recordText, teamCss, useDyn, Ranked, CeilingTag, ceilingsOf } from './ui';
 
 // ---- front page
 
@@ -312,8 +312,9 @@ export function Scores({ week: asked }: { week?: number }) {
               const won = pts !== null && other !== null && pts > other;
               return (
                 <div key={k} className={`dy-game-row${won ? ' dy-won' : ''}`}>
-                  {t !== null ? <TeamLink team={t} rankAt={ranks[t] ?? 0} rankNow={!kick} /> : <span className="dy-dim">{outsideOf(g) !== null ? outsideName(d, outsideOf(g)!) : 'To be decided'}</span>}
-                  {t !== null && <span className="dy-dim dy-small">{recordText(v.records[t])}</span>}
+                  {t !== null ? <TeamLink team={t} rankAt={ranks[t] ?? 0} rankNow={!kick} /> : (outsideOf(g) !== null ? <OutsideTeam team={outsideOf(g)!} /> : <span className="dy-dim">To be decided</span>)}
+                  {/* A team outside the game's teams has no record: the empty cell keeps the points in their column. */}
+                  {t !== null ? <span className="dy-dim dy-small">{recordText(v.records[t])}</span> : <span />}
                   <span className="dy-game-pts">{pts ?? ''}</span>
                 </div>
               );
@@ -728,7 +729,7 @@ export function Team({ team, tab = 'overview' }: { team: number; tab?: TeamTab }
                   return (
                     <tr key={g.index}>
                       <td className="ui-left dy-dim">{weekName(v, g.week)}</td>
-                      <td className="ui-left">{home ? 'vs.' : 'at'} {opp !== null ? <TeamLink team={opp} /> : outsideOf(g) !== null ? outsideName(d, outsideOf(g)!) : 'To be decided'}</td>
+                      <td className="ui-left">{home ? 'vs.' : 'at'} {opp !== null ? <TeamLink team={opp} /> : outsideOf(g) !== null ? <OutsideTeam team={outsideOf(g)!} /> : 'To be decided'}</td>
                       <td>{us !== null && them !== null ? <span className={us > them ? 'dy-w' : 'dy-l'}>{us > them ? 'W' : us < them ? 'L' : 'T'} {us}-{them}</span> : ''}</td>
                     </tr>
                   );

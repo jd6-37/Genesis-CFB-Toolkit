@@ -4,6 +4,8 @@
 // save is a Genesis Plus GX (RetroArch) .srm of the 138-team edition with a season started and at least one week
 // played; the test puts its dynasty's mark (the ID block New Season copies) into it.
 import { recruitPos } from '../src/core/dynasty/offseason';
+import { outsideArtOf } from '../src/core/dynasty/art';
+import { outsideTeams } from '../src/core/dynasty/outside';
 import { kickoffRanks } from '../src/core/dynasty/kickoffRanks';
 import { hasV8 } from '../src/core/ratingsV8';
 import { fromScale, toScale } from '../src/core/dynasty/ratings';
@@ -475,7 +477,10 @@ ok(`dynasty file round trip (${(text.length / 1e6).toFixed(1)} MB)`);
 
 // ---- art
 const art = teamArt(rom);
-assert.equal(art.length, 138);
+// The 138 teams, and one more on a ROM with hidden FCS opponents: the logo they share (art.ts; rc.20 on).
+const hiddenArt = Object.keys(outsideTeams(rom)).length ? 1 : 0;
+assert.equal(art.length, 138 + hiddenArt);
+if (hiddenArt) assert.ok(outsideArtOf(art, 138)?.logo, 'the hidden opponents\' logo');
 assert.ok(art.every((a) => a.logo && a.logo.width > 0 && a.helmet && a.word));
 ok('team art from the ROM');
 

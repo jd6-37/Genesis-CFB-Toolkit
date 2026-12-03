@@ -7,6 +7,8 @@ import type { Dynasty, DPlayer } from '../../core/dynasty/model';
 import { SCHOOL_COLORS } from '../../core/dynasty/schoolColors';
 import { ceilings, type Ceiling } from '../../core/dynasty/ceiling';
 import type { SeasonView } from '../../core/dynasty/derive';
+import { outsideArtOf } from '../../core/dynasty/art';
+import { outsideName } from '../../core/dynasty/outside';
 import type { TeamArt } from '../../core/dynasty/storage';
 import type { Picture } from '../../core/render';
 import { recText } from '../../core/dynasty/derive';
@@ -117,6 +119,26 @@ export function TeamMark({ team, size = 24, kind = 'logo', exact = false }: { te
   return (
     <span className="dy-chip" style={{ width: size, height: size, background: teamCss(c), color: onColor(c), fontSize: size * 0.42 }} aria-hidden>
       {t.school.replace(/[^A-Z]/g, '').slice(0, 3) || t.school.slice(0, 2)}
+    </span>
+  );
+}
+
+/**
+ * An opponent outside the game's teams (outside.ts: an FCS / I-AA school of the first season's Real schedule): the
+ * ROM's generic logo for them, when the dynasty's art has it, and the name. No link: it has no page.
+ */
+export function OutsideTeam({ team, size = 20 }: { team: number; size?: number }) {
+  const { d, art } = useDyn();
+  const pic = outsideArtOf(art, d.teams.length)?.logo ?? null;
+  const name = outsideName(d, team);
+  return (
+    <span className="dy-team dy-team-outside">
+      {pic && (
+        <span className="dy-mark" style={{ height: size, minWidth: size }}>
+          <SpriteCanvas pic={pic} scale={size >= pic.height ? scaleFor(pic, size) : size / pic.height} label="" />
+        </span>
+      )}
+      <span>{name}</span>
     </span>
   );
 }

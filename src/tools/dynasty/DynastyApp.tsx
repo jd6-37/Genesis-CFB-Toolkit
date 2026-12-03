@@ -290,7 +290,8 @@ export default function DynastyApp({ toolkitHref }: { toolkitHref: string }) {
   const refreshArt = useCallback(async (rom: Uint8Array) => {
     if (!d) return;
     const pics = teamArt(rom);
-    if (pics.length !== d.teams.length) return;
+    // The teams' art, and after it the hidden opponents' shared logo when the ROM has them (art.ts).
+    if (pics.length < d.teams.length || pics.length > d.teams.length + 1) return;
     await saveArt(d.id, pics);
     setArt(pics);
   }, [d]);
