@@ -9,7 +9,8 @@
 //
 // Decisions (user, 2026-11-30): existing dynasties get the looks too; "for this time, imported look wins" (the first
 // time a dynasty gets them, earlier Edit appearance changes to those players are dropped; later edits win as usual);
-// red hair is its own color (Red), from the rows noted reddish / red / auburn.
+// red hair is its own color (Red), from the rows noted reddish / red / auburn. A later version of the data
+// (REAL_LOOKS_V) replaces the real looks and keeps the user's changes.
 import type { Dynasty, DPlayer } from './model';
 import type { LookEdit } from './headshot';
 import type { CoachLookEdit } from './coachLook';
@@ -23,8 +24,21 @@ export interface LooksData {
   teams: Record<string, LookRow[]>;
 }
 
-/** The version of the looks a dynasty has (Dynasty.realLooks); bump when the data is re-delivered. */
-export const REAL_LOOKS_V = 1;
+/** The version of the looks a dynasty has (Dynasty.realLooks); bump when the data is re-delivered or LOOK_FIXES changes. */
+export const REAL_LOOKS_V = 2;
+
+/**
+ * Fixes for single players, from the owner's review of the portraits (user, 2026-12-02). Mostly jaw and neck: the
+ * photo data has neither, so the app picks them by position (`jawNeckFor`), and a few well-known players came out
+ * wrong. Also a hair color called too dark. Keyed by the 2026 team and the normalized name (`normName`); they go
+ * into the player's real look, over his row.
+ */
+export const LOOK_FIXES: Record<string, LookEdit> = {
+  'Ohio State|jeremiah smith': { jaw: 'medium', neck: 'thick' },
+  'Ole Miss|kewan lacy': { jaw: 'medium' },
+  'Texas|arch manning': { hairColor: 1 }, // Brown (his row says Dark brown)
+  'Texas|colin simmons': { neck: 'thick' },
+};
 
 /** A name for matching: lower case, letters only, without Jr./Sr./II-V. */
 export function normName(s: string): string {
@@ -64,6 +78,7 @@ export function applyRealLooks(d: Dynasty, data: LooksData): { dynasty: Dynasty;
   first?.slots.forEach((slots, team) => slots.forEach((id, slot) => { if (id != null && !at.has(id)) at.set(id, { team, slot }); }));
   let bySlot = 0, byName = 0;
   const unmatched: string[] = [];
+  const again = (d.realLooks ?? 0) > 0;
   const players = d.players.map((p): DPlayer => {
     if (p.srcId == null) return p;
     const team = at.get(p.id)?.team ?? p.transfers?.[0]?.from ?? p.team;
@@ -74,9 +89,12 @@ export function applyRealLooks(d: Dynasty, data: LooksData): { dynasty: Dynasty;
     if (t && s) { row = t.slot.get(s.slot); if (row && row[1] !== normName(`${p.first} ${p.last}`) && t.name.has(normName(`${p.first} ${p.last}`))) row = t.name.get(normName(`${p.first} ${p.last}`)); if (row) bySlot++; }
     if (!row && t) { row = t.name.get(normName(`${p.first} ${p.last}`)); if (row) byName++; }
     if (!row) { unmatched.push(`${d.teams[team].school}|${p.first} ${p.last}`); return p; }
+    const real = { ...rowLook(row), ...LOOK_FIXES[`${d.teams[team].school}|${row[1]}`] };
+    // A later version of the looks keeps the user's own changes.
+    if (again) return { ...p, real, skin: fourOf(row[2]) };
     const { look, ...rest } = p;
-    void look; // "For this time, imported look wins" (user, 2026-11-30)
-    return { ...rest, real: rowLook(row), skin: fourOf(row[2]) };
+    void look; // "For this time, imported look wins" (user, 2026-11-30): the first time only
+    return { ...rest, real, skin: fourOf(row[2]) };
   });
   return { dynasty: { ...d, players, realLooks: REAL_LOOKS_V }, bySlot, byName, unmatched };
 }
