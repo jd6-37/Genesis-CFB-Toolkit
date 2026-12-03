@@ -61,6 +61,13 @@ export function trophyRoom(d: Dynasty): TrophyRoom {
         items.push({ kind: 'conference', year, team: t, title: `${s.confNames[c]} champions`, note: `${recText(rec)}`, art: 'conference' });
       }
       for (const g of v.games) {
+        // A tied bowl (1994: no overtime in the bowls): both teams take the bowl's trophy home (user, 2026-12-03, after
+        // the 1990 Independence Bowl, where both did).
+        if (g.visitor !== null && g.home !== null && g.vs !== null && g.vs === g.hs && (g.visitor === t || g.home === t)) {
+          const tiedBowl = v.bowls ? bowlOf(v, g) : null;
+          if (tiedBowl) items.push({ kind: 'postseason', year, team: t, title: tiedBowl, note: `tied ${school(g.visitor === t ? g.home : g.visitor)} ${g.vs}-${g.hs}`, art: bowlArt(tiedBowl) });
+          continue;
+        }
         if (g.visitor === null || g.home === null || !won(g, t)) continue;
         const opp = g.visitor === t ? g.home : g.visitor;
         const score = `${Math.max(g.vs!, g.hs!)}-${Math.min(g.vs!, g.hs!)}`;

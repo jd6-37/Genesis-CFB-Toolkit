@@ -341,7 +341,7 @@ const v = seasonView(d1, d1.seasons[0]);
 }
 {
   // A tied bowl (1994 v2.2.0-rc.9 on: no overtime in the bowls): the tie is in both records, the bowl has its
-  // story, nobody "beat" anybody, and no bowl trophy is handed out.
+  // story, nobody "beat" anybody, and both teams take the bowl's trophy.
   const D = await import('../src/core/dynasty/derive');
   const { trophyRoom } = await import('../src/core/dynasty/trophyRoom');
   const played = v.games.filter((g) => g.week === bowlWeek(v) && g.vs !== null && g.hs !== null && g.vs !== g.hs);
@@ -371,7 +371,9 @@ const v = seasonView(d1, d1.seasons[0]);
     const bowlName = bowlOf(vt, vt.games.find((x) => x.index === g.index)!);
     const mine = (x: typeof dt) => trophyRoom({ ...x, userTeams: [a, b] }).items.filter((i) => i.kind === 'postseason' && i.title === bowlName);
     assert.equal(mine(d1).length, 1, "the bowl's winner has its trophy");
-    assert.equal(mine(dt).length, 0, 'no bowl trophy for a tie');
+    assert.match(mine(d1)[0].note ?? '', /^beat /);
+    assert.deepEqual(mine(dt).map((i) => i.team).sort((x, y) => x - y), [a, b].sort((x, y) => x - y), 'both teams take the trophy of a tied bowl');
+    assert.ok(mine(dt).every((i) => /^tied .+ \d+-\d+$/.test(i.note ?? '')));
     note = `${bowlName} tied: ${dt.teams[a].school} ${D.recText(vt.records[a])}, ${dt.teams[b].school} ${D.recText(vt.records[b])}; "${tie.headline}"`;
   }
   ok(`a tied bowl: ${note}`);
