@@ -2,6 +2,7 @@
 // the side column, the playoff picture (1994: the bowl games), the national leaders and your conference in a band across the page
 // below; in the offseason, your commitments and the class rankings in the side column.
 
+import { BowlCard } from './BowlsPage';
 import { usesTiers } from '../../core/dynasty/recruitTier';
 import { TierIcon } from './RecruitTier';
 import { hasNil, money } from '../../core/dynasty/nil';
@@ -32,6 +33,7 @@ export function SeasonMore() {
   return (
     <div className="dy-front-more">
       <Playoff />
+      <BowlCard />
       <Bowls />
       <NationalLeaders />
       <YourConferences />

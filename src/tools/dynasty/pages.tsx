@@ -40,6 +40,7 @@ import { UniformsBox } from './UniformsBox';
 import { POS_GROUPS } from './RostersPage';
 import { hasNil, money, payroll } from '../../core/dynasty/nil';
 import { CfpArt, CfpLink, useCfpLabel } from './CfpBracket';
+import { BowlLink } from './BowlsPage';
 import { accentOn, Empty, Headshot, ImpactDot, Locked, StoryArt, TeamLink, TeamMark, href, heightText, hometownText, inkColor, mainColor, onColor, playerOf, rankText, recordText, teamCss, useDyn, Ranked, CeilingTag, ceilingsOf } from './ui';
 
 // ---- front page
@@ -297,7 +298,7 @@ export function Scores({ week: asked }: { week?: number }) {
   const ranks = kick ?? v.rank;
   return (
     <section>
-      <div className="cfp-scoreshead"><PageHead title="Scores" actions={<CfpLink />} /></div>
+      <div className="cfp-scoreshead"><PageHead title="Scores" actions={<><CfpLink /><BowlLink /></>} /></div>
       {/* Weeks as tabs (L1 / R1 on a controller; user, 2026-11-22). */}
       <Tabs
         label="Weeks" value={String(week)} onChange={(x) => (window.location.hash = href(`scores/${x}`))}

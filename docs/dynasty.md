@@ -792,6 +792,23 @@ Recruiting stars are a later invention, and in 1994 there was far less to read a
 - School and coach prestige keep their stars (the app's own scale).
 - **Stories:** `Dynasty/Recruit ratings (1994)`. **Tests:** `test:dynasty94` (the names per level, 2026 unchanged, no recruit stars in the 1994 offseason stories or Walsh Reports).
 
+## Bowl picture (1994 dynasties)
+
+The 1994 version of the playoff picture (user, 2026-12-02: bowl projections during the season): where the 19 bowls would send their invitations as things stand, and the real lineup once the game has set its bowl week.
+
+- **The rule** (`bowls.ts`, `bowlPicture(d, v)`): a port of the 1994 ROM's own invitations (BOWLSET in the claude.ai project's `claude/tools/bowls94.py`), the way `playoffPicture` mirrors the 2026 ROM, so the projection after the regular season is what the game then does.
+  - 6 wins and one invitation at most. A conference's champion is its title game's winner, else the first of its standings; if he can't go, the conference's best-ranked team that can.
+  - Rose: the Big Ten and Pac-10 champions.
+  - The Bowl Coalition: the Big Eight, SEC and SWC champions host the Orange, Sugar and Cotton. The pool of five: the ACC and Big East champions, Notre Dame, then the best-ranked teams left of the SEC, ACC, Big Eight, SWC and Big East and the Pac-10's runner-up. No. 1 and No. 2 both in the pool meet in the Fiesta; else Notre Dame goes to the Fiesta against the pool's fourth, or the pool's last two do. The best-ranked host gets the best-ranked pool team left, and so on.
+  - Then the other 14 bowls in the ROM's order (`SPEC`), each slot the best-ranked team left of its conferences; the Florida Citrus takes the SEC title game's loser, the Liberty one of the five independents of the coming Conference USA.
+  - An empty slot takes the best-ranked 6-win team of any conference; once none is left, the best-ranked team whatever its record, and as in the ROM the record no longer counts for the slots after it.
+  - Conferences are the ROM's by their place in the list (0 SEC … 9 Big West, 10 Independents), so an edited conference keeps its bowls.
+  - **During the season** a team "has 6 wins" when it has them, or is at .500 or better and can still get there (the app's own reading of "as things stand"; after the regular season it is the ROM's rule exactly).
+  - `final` once the save's bowl week has its 19 games: the picture is then the save's lineup. No picture in a 2026 dynasty, with Postseason "None", or before a season's first import.
+- **Shown** (`BowlsPage.tsx`): `BowlCard` in the home page's side column (your teams' bowls, or "No bowl as things stand (3-4)"; the Rose, Orange, Sugar, Cotton and Fiesta; "All 19 bowls"), `BowlsPage` at `#scores/bowls` (all 19 with ranks and records, your rows marked, results once played), `BowlLink` beside the Scores title ("Bowl picture", then "Bowls").
+- **Checked against the game:** on a save of a 1994 season with the bowl week set and nothing played, the projection is the 19 games the ROM set. `npm run test:dynasty94 -- ROM SAVE.srm PRE_BOWLS.srm` runs that check (the third argument is optional).
+- **Stories:** `Dynasty/Bowl picture (1994)` (the 2026 sample shown as a 1994 season).
+
 ## Junior college transfers (1994 dynasties)
 
 2026 has the transfer portal for older players; 1994 had junior colleges. User, 2026-12-03: no junior college names ("Just put 'JR (JC)' for his class and you can still have hometown"), "6% sounds okay", "treat them just like HS recruits in terms of showing ratings", "80/20 sounds okay", no made-up junior college stats.
