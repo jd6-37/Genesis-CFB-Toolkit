@@ -810,6 +810,26 @@ The 1994 version of the playoff picture (user, 2026-12-02: bowl projections duri
 - **Checked against the game:** on a save of a 1994 season with the bowl week set and nothing played, the projection is the 19 games the ROM set. `npm run test:dynasty94 -- ROM SAVE.srm PRE_BOWLS.srm` runs that check (the third argument is optional).
 - **Stories:** `Dynasty/Bowl picture (1994)` (the 2026 sample shown as a 1994 season).
 
+## Kickers' ratings (checked 2026-12-03)
+
+The ROM lane's field-goal notes named the wrong column for a kicker's accuracy, so the apps' columns were checked against the game's code (original ROM and 1994 v2.2.0-rc.17, the same in both):
+
+- The loader at 0x06FB0C puts a roster record's six nibbles into the player's bytes $44 (Weight), $45, $46, $49, $47 and $48, in that order. The field-goal routine at 0x073F4E adds $45 to the kick's power and takes the direction error from 0x18 − $48.
+- So for a kicker the second nibble (the apps' **Quickness**, shown as "Kick distance") is the leg, and the sixth (the apps' **Accuracy**) is the accuracy. The fifth (**Range**) is not read for kicks. The apps' labels, the CFB 27 conversion (Kick Power → Quickness, Kick Accuracy → Accuracy), the kicker OVR and the "Accurate" recruit type were right; nothing in them changed.
+- One fix: the Walsh Report's "strong-legged kicker" line read Range; it now reads Quickness.
+
+## Ties (1994 dynasties)
+
+The 1994 game has no overtime in the regular season, and from v2.2.0-rc.9 a bowl can end tied too (the conference title game plays a tiebreaker). Checked and fixed 2026-12-03 (the ROM lane's rc.9 note; user: "proceed with tied bowls check"), by tying a bowl in a test save:
+
+- **Records** (`TeamRecord.t`, `ct`; `recText`, `confRecText` in `derive.ts`; `recordText` in `ui.tsx`): a tie counted as nothing before, so a 9-2-1 team read "9-2". Ties are now counted and shown wherever a record shows ("9-2-1"; "9-2" without ties): standings, team and coach pages, stories, the trophy room, awards and the Walsh Reports. A tie ends a winning or losing streak.
+- **Stories** (`news.ts`): a tied bowl has its own story ("The Sugar Bowl ends in a tie: Florida 10, Miami 10"); before, it had none. The national champion's line no longer says he "beat" the team he tied.
+- **Walsh Reports** (`walshGen.ts`): "tied Florida in the Sugar Bowl" where it said "lost the Sugar Bowl"; last season's record with its ties.
+- **Trophy room** (`trophyRoom.ts`): both teams take the trophy of a tied bowl, with the note "tied Florida 10-10" (user, 2026-12-03: "yes on awarding trophies to ties"; in the 1990 Independence Bowl, Maryland 34, Louisiana Tech 34, both teams got one). A tied rivalry game still moves no rivalry trophy.
+- **Standings** stay ordered by wins minus losses, in conference and then overall, then the ranking: a tie neither helps nor hurts (user: "sounds good"). Not checked: how the game itself orders tied teams.
+- Coaches: a tie is neither a win nor a postseason win for XP and goals (unchanged); their records count it.
+- Test: `test:dynasty94` ("a tied bowl"), when the save has bowls played.
+
 ## Bowl editor (1994 dynasties)
 
 User, 2026-12-03: real conference history by year was looked at and dropped (10 conference slots; the schools that joined later are not in the game); instead "give the user full control" inside the ROM's limits: "let's build the bowl editor … we can change the name of a bowl, and we can change the tie-ins". Mockups approved the same day ("Layout seems fine"; "pick" replaced by "Chooses 1st"; the rotate box: "sounds good. Let's do it"). Teams are never added to or removed from the game, and the conferences stay at 10 + Independents.

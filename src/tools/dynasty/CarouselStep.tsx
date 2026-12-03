@@ -10,7 +10,7 @@ import { finishCarousel, fireCoach, goalsFor, openings, placeCoach } from '../..
 import { CarouselResults } from './CarouselResults';
 import { academicGrade } from '../../core/dynasty/academics';
 import { prestigeStars } from '../../core/dynasty/offseason';
-import { seasonView, playerName } from '../../core/dynasty/derive';
+import { seasonView, playerName, recText } from '../../core/dynasty/derive';
 import { MAX_PRESTIGE } from '../../core/dynasty/prestige';
 import { Button, Check, Modal, Select, SubHead, Table } from '../../ui';
 import { CoachLink } from './CoachPages';
@@ -57,7 +57,7 @@ function SchoolSheet({ team, onClose, onPick, picked }: { team: number; onClose:
     >
       <Table words>
         <tbody>
-          <tr><th>{s.year}</th><td>{v.save ? `${rec.w}-${rec.l}${v.rank[team] <= 25 ? `, final rank ${v.rank[team]}` : ''}` : 'No results imported'}</td></tr>
+          <tr><th>{s.year}</th><td>{v.save ? `${recText(rec)}${v.rank[team] <= 25 ? `, final rank ${v.rank[team]}` : ''}` : 'No results imported'}</td></tr>
           {ovr && <tr><th>OFF / DEF</th><td>{ovr.off} / {ovr.def}</td></tr>}
           <tr><th>Returning starters</th><td>{returning} of 32</td></tr>
           <tr><th>Players drafted</th><td>{drafted} in the last {draftYears} {draftYears === 1 ? 'offseason' : 'offseasons'}{nowPros ? ` (${nowPros} this one)` : ''}</td></tr>

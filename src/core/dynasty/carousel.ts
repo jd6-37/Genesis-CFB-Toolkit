@@ -6,7 +6,7 @@
 // Goals, results and the hot seat are read from the dynasty (the seasons, their coaches and results); only the
 // carousel's decisions are kept (OffseasonState.carousel, then the coaches themselves).
 import { COACH_RATINGS, coachAge, coachOvr, coachYearOf, type CoachRating, type CoachRatings, type DCoach } from './coaches';
-import { INDEPENDENT, leaders, playerLines, seasonView, standings, type SeasonView, type StatCategory } from './derive';
+import { INDEPENDENT, leaders, playerLines, seasonView, standings, type SeasonView, type StatCategory, recText } from './derive';
 import { rng, type DPlayer, type Dynasty, type OffseasonEvent } from './model';
 import { protectedPairs, rivalriesOf } from './schedule';
 import { seasonPrestige, MAX_PRESTIGE } from './prestige';
@@ -47,14 +47,14 @@ export function goalsFor(d: Dynasty, seasonIndex: number, team: number): Goal[] 
 
 /** Regular-season wins and losses. */
 export function regularRecord(v: SeasonView, team: number) {
-  let w = 0, l = 0;
+  let w = 0, l = 0, t = 0;
   for (const g of v.games) {
     if (g.week > v.lastRegularWeek || g.vs === null || g.hs === null || g.visitor === null || g.home === null) continue;
     if (g.visitor !== team && g.home !== team) continue;
     const us = g.home === team ? g.hs : g.vs, them = g.home === team ? g.vs : g.hs;
-    if (us > them) w++; else if (us < them) l++;
+    if (us > them) w++; else if (us < them) l++; else t++;
   }
-  return { w, l };
+  return { w, l, t };
 }
 
 /** Postseason wins (title games, bowls, playoff games). */
@@ -89,7 +89,7 @@ function classRankBefore(d: Dynasty, seasonIndex: number, team: number): number 
 export function goalResults(d: Dynasty, seasonIndex: number, team: number, v = seasonView(d, d.seasons[seasonIndex])): GoalResult[] {
   const rec = regularRecord(v, team);
   return goalsFor(d, seasonIndex, team).map((g) => {
-    if (g.kind === 'wins') return { ...g, met: v.done ? rec.w >= g.n! : null, result: `${rec.w}-${rec.l}` };
+    if (g.kind === 'wins') return { ...g, met: v.done ? rec.w >= g.n! : null, result: `${recText(rec)}` };
     if (g.kind === 'rival') {
       const games = v.games.filter((x) => x.vs !== null && x.hs !== null && ((x.home === team && x.visitor === g.rival) || (x.visitor === team && x.home === g.rival)));
       const won = games.some((x) => (x.home === team ? x.hs! > x.vs! : x.vs! > x.hs!));

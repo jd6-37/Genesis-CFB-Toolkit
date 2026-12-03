@@ -11,8 +11,7 @@ import { Button, Check, Modal, Note, Num, PageHead, Segments, Select, SubHead, T
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   champions, leaders, playerLines, playerName, seasonView, standings, statValue, teamHistory, weekName,
-  INDEPENDENT, type PlayerLine, type StatCategory,
-} from '../../core/dynasty/derive';
+  INDEPENDENT, type PlayerLine, type StatCategory, confRecText } from '../../core/dynasty/derive';
 import { editionOf } from '../../core/dynasty/edition';
 import { impactLock, ownImpact, teamImpact } from '../../core/dynasty/impact';
 import { offseasonStories, stories, type Story } from '../../core/dynasty/news';
@@ -348,7 +347,7 @@ export function Standings() {
           <tr key={r.team} className={d.userTeams.includes(r.team) ? 'ui-row-mine' : undefined}>
             <td>{from + i + 1}</td>
             <td className="ui-left"><TeamLink team={r.team} /></td>
-            {open !== INDEPENDENT && <td>{r.cw}-{r.cl}</td>}
+            {open !== INDEPENDENT && <td>{confRecText(r)}</td>}
             <td>{recordText(r)}</td>
             <td className="dy-stand-more">{r.pf}</td>
             <td className="dy-stand-more">{r.pa}</td>

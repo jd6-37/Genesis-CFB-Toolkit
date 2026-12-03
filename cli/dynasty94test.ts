@@ -339,6 +339,45 @@ const v = seasonView(d1, d1.seasons[0]);
   ok(`bowl tables: ${romNote}`);
   ok('bowl setup: the 1994 bowls as a table, edits (names, tie-ins, order, home and visitor), rotation, the rules');
 }
+{
+  // A tied bowl (1994 v2.2.0-rc.9 on: no overtime in the bowls): the tie is in both records, the bowl has its
+  // story, nobody "beat" anybody, and both teams take the bowl's trophy.
+  const D = await import('../src/core/dynasty/derive');
+  const { trophyRoom } = await import('../src/core/dynasty/trophyRoom');
+  const played = v.games.filter((g) => g.week === bowlWeek(v) && g.vs !== null && g.hs !== null && g.vs !== g.hs);
+  let note = 'not checked (this save has no bowl played yet)';
+  if (played.length) {
+    const g = played.find((x) => x.visitor === v.champion || x.home === v.champion) ?? played[0];
+    const pat = [g.vs!, g.visitor!, g.hs!, g.home!];
+    const hits: number[] = [];
+    for (let a = 1; a + 6 < srm.length; a += 2) if (pat.every((b, i) => srm[a + 2 * i] === b)) hits.push(a);
+    assert.ok(hits.length >= 1, 'the bowl game in the save');
+    const tiedSrm = srm.slice(); tiedSrm[hits[hits.length - 1] + 4] = g.vs!;
+    const dt = importSave(d0, tiedSrm).dynasty, vt = seasonView(dt, dt.seasons[0]);
+    const [a, b] = [g.visitor!, g.home!];
+    for (const t of [a, b]) {
+      assert.equal(vt.records[t].t, 1, 'the tie is in the record');
+      assert.equal(vt.records[t].w + vt.records[t].l, v.records[t].w + v.records[t].l - 1);
+      assert.match(D.recText(vt.records[t]), /^\d+-\d+-1$/);
+    }
+    assert.equal(D.recText({ w: 9, l: 2, t: 0 }), '9-2'); assert.equal(D.recText({ w: 9, l: 2 }), '9-2'); assert.equal(D.confRecText({ cw: 5, cl: 2, ct: 1 }), '5-2-1');
+    const st = stories(dt, vt);
+    const bowlSt = st.filter((x) => x.id.endsWith('-bowl'));
+    assert.equal(bowlSt.length, 19); assert.equal(new Set(bowlSt.map((x) => x.id)).size, 19);
+    const tie = bowlSt.find((x) => x.teams?.includes(a) && x.teams?.includes(b))!;
+    assert.match(tie.headline, /tie/); assert.match(tie.dek, /tied \d+-\d+\./); assert.ok(!/beat|wins|takes/.test(tie.headline + tie.dek));
+    const champ = st.find((x) => x.kind === 'champion');
+    if (champ && (vt.champion === a || vt.champion === b)) { assert.match(champ.dek, / tied /); assert.ok(!/ beat /.test(champ.dek), 'the champion did not beat anyone in a tie'); }
+    const bowlName = bowlOf(vt, vt.games.find((x) => x.index === g.index)!);
+    const mine = (x: typeof dt) => trophyRoom({ ...x, userTeams: [a, b] }).items.filter((i) => i.kind === 'postseason' && i.title === bowlName);
+    assert.equal(mine(d1).length, 1, "the bowl's winner has its trophy");
+    assert.match(mine(d1)[0].note ?? '', /^beat /);
+    assert.deepEqual(mine(dt).map((i) => i.team).sort((x, y) => x - y), [a, b].sort((x, y) => x - y), 'both teams take the trophy of a tied bowl');
+    assert.ok(mine(dt).every((i) => /^tied .+ \d+-\d+$/.test(i.note ?? '')));
+    note = `${bowlName} tied: ${dt.teams[a].school} ${D.recText(vt.records[a])}, ${dt.teams[b].school} ${D.recText(vt.records[b])}; "${tie.headline}"`;
+  }
+  ok(`a tied bowl: ${note}`);
+}
 assert.ok(v.bowls && playoffSize(v) === 0, 'bowls, no playoff');
 assert.equal(weekName(v, 0), 'Week 0'); // Week 0 first, always (user, 2026-11-26)
 const post = v.weeks - 1 - v.lastRegularWeek; // 1: the bowls; 2: the SEC Championship Game, then the bowls (test31 on)

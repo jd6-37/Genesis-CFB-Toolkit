@@ -6,7 +6,7 @@
 // (who have no stats) from their OVR, defense from tackles, sacks and interceptions, kickers from field goals,
 // punters from their average. The best scores make the teams; the Heisman goes by the Heisman watch formula.
 
-import { INDEPENDENT, playerLines, seasonView, statValue, type PlayerLine, type SeasonView } from './derive';
+import { INDEPENDENT, playerLines, seasonView, statValue, type PlayerLine, type SeasonView, recText } from './derive';
 import type { DSeason, Dynasty } from './model';
 import { playerOvr, roleOfSlot } from './ovr';
 import { heismanLine, heismanWatch } from './outlook';
@@ -428,11 +428,11 @@ export function coachWatch(v: SeasonView, key: 'bryant' | 'afca', pre: number[] 
     let score: number, line: string;
     if (key === 'bryant') {
       score = 3 * r.w - 3 * r.l + Math.max(0, 26 - rank) * 0.8 + 4 * post[team];
-      line = `${r.w}-${r.l}${rank <= 25 ? `, Ranked #${rank}` : ''}${post[team] ? `, ${post[team]} postseason ${post[team] === 1 ? 'win' : 'wins'}` : ''}`;
+      line = `${recText(r)}${rank <= 25 ? `, Ranked #${rank}` : ''}${post[team] ? `, ${post[team]} postseason ${post[team] === 1 ? 'win' : 'wins'}` : ''}`;
     } else {
       const climb = pre ? Math.max(-30, Math.min(60, (pre[team] || 70) - (v.rank[team] || 70))) : 0;
       score = 2 * r.w - 2 * r.l + climb / 2;
-      line = `${r.w}-${r.l}${!pre ? '' : pre[team] && pre[team] <= 25 ? `, ranked #${pre[team]} before the season` : ', unranked before the season'}${rank <= 25 ? `, Ranked #${rank} now` : ''}`;
+      line = `${recText(r)}${!pre ? '' : pre[team] && pre[team] <= 25 ? `, ranked #${pre[team]} before the season` : ', unranked before the season'}${rank <= 25 ? `, Ranked #${rank} now` : ''}`;
     }
     return { team, coach: v.season.coach?.[team] ?? null, score, line };
   });

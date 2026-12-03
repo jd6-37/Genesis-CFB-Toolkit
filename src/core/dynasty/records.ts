@@ -1,7 +1,7 @@
 // The records book (user, 2026-11-12): career and single-season player records and team records,
 // league-wide or for one school, across every season of the dynasty. Pure functions.
 import type { Dynasty } from './model';
-import { playerLines, RECORD_STATS, seasonView, statValue, type SeasonView } from './derive';
+import { playerLines, RECORD_STATS, seasonView, statValue, type SeasonView, recText } from './derive';
 
 export interface CareerEntry { player: number; team: number; value: number; first: number; last: number }
 
@@ -35,7 +35,7 @@ export function teamRecords(d: Dynasty, team?: number, n = 5): TeamRecordList[] 
     const year = v.season.year;
     for (const r of v.records) {
       if (!mine(r.team) || r.w + r.l === 0) continue;
-      wins.push({ team: r.team, year, value: r.w, note: `${r.w}-${r.l}` });
+      wins.push({ team: r.team, year, value: r.w, note: `${recText(r)}` });
       pts.push({ team: r.team, year, value: r.pf, note: `${(r.pf / (r.w + r.l)).toFixed(1)} a game` });
       if (v.done) allowed.push({ team: r.team, year, value: r.pa, note: `${(r.pa / (r.w + r.l)).toFixed(1)} a game` });
     }

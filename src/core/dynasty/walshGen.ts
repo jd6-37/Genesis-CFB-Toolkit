@@ -28,7 +28,7 @@ import { fcsLabel } from './fcs';
 import { groupOf, moneyWords, NIL } from './nil';
 import type { DPlayer, DSeason, Dynasty, OffseasonEvent, BwSlot } from './model';
 import { rng } from './model';
-import { seasonView, playerLines, standings, bowlOf, INDEPENDENT, type SeasonView, type PlayerLine } from './derive';
+import { seasonView, playerLines, standings, bowlOf, INDEPENDENT, type SeasonView, type PlayerLine, recText } from './derive';
 import { seasonAwards, type SeasonAwards } from './awards';
 import { preseasonPoll, returningStarters, type PollEntry } from './poll';
 import { editionOf } from './edition';
@@ -59,7 +59,7 @@ const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eig
 const word = (n: number) => WORDS[n] ?? String(n);
 const plural = (n: number, one: string, many = `${one}s`) => `${word(n)} ${n === 1 ? one : many}`;
 /** "a 9-3" / "an 11-3" / "an 8-4". */
-const aRec = (w: number, l: number) => `${/^(8|11|18)/.test(String(w)) ? 'an' : 'a'} ${w}-${l}`;
+const aRec = (w: number, l: number, t = 0) => `${/^(8|11|18)/.test(String(w)) ? 'an' : 'a'} ${w}-${l}${t ? `-${t}` : ''}`;
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
 type Rand = () => number;
@@ -123,7 +123,9 @@ const TRAITS: TraitDef[] = [
   { key: 'recHands', slots: REC, attr: 'Hands', side: 'off' },
   { key: 'olSize', slots: OL, attr: 'Weight', side: 'off' },
   { key: 'olBlock', slots: OL, attr: 'Blocking', side: 'off' },
-  { key: 'kLeg', slots: [15], attr: 'Range', side: 'off' },
+  // The kicker's leg is his Quickness: the kick routines take distance from that rating (the loader at 0x06FB0C puts
+  // the record's second nibble into $45, which 0x073F4E adds to the kick's power). His Range is not read for kicks.
+  { key: 'kLeg', slots: [15], attr: 'Quickness', side: 'off' },
   { key: 'dlRush', slots: DE, attr: 'Speed', side: 'def' },
   { key: 'dlPower', slots: DL, attr: 'Power', side: 'def' },
   { key: 'lbSpeed', slots: LB, attr: 'Speed', side: 'def' },
@@ -223,12 +225,12 @@ interface Facts {
   edition: '2026' | '1994';
   rank: number | null; // preseason poll, 1-25
   firstVotes: number;
-  w: number; l: number; cw: number; cl: number;
+  w: number; l: number; t: number; cw: number; cl: number;
   pf: number; pa: number; games: number;
   confPlace: number | null;
   lastFinal: number | null; // last season's final poll place, 1-25
   champion: boolean;
-  post: { name: string | null; won: boolean; opp: number; title: boolean; final: boolean }[];
+  post: { name: string | null; won: boolean; tied?: boolean; opp: number; title: boolean; final: boolean }[];
   wonConf: boolean;
   offRet: number; defRet: number;
   gone: { p: DPlayer; why: 'graduated' | 'pro' | 'transfer'; to: number | null; starter: boolean; side: 'off' | 'def' | null; line: string | null }[];
@@ -258,7 +260,7 @@ function factsOf(L: WalshLeague, T: number): Facts {
   const team = d.teams[T];
   const ed = editionOf(d).id;
   const P = (id: number | null | undefined) => (id ? d.players[id - 1] : null);
-  const rec = vPrev.records[T] ?? { w: 0, l: 0, cw: 0, cl: 0, pf: 0, pa: 0 };
+  const rec = vPrev.records[T] ?? { w: 0, l: 0, t: 0, cw: 0, cl: 0, pf: 0, pa: 0 };
   const games = rec.w + rec.l;
   const confIx = season.conf[T];
   const conf = confIx === INDEPENDENT || confIx === undefined ? null : season.confNames[confIx] ?? null;
@@ -281,7 +283,7 @@ function factsOf(L: WalshLeague, T: number): Facts {
       const theirs = g.home === T ? g.vs : g.hs;
       const opp = (g.home === T ? g.visitor : g.home) ?? -1;
       const title = g.week === vPrev.lastRegularWeek + 1 && !!(vPrev.season.titleGames ?? []).some((x) => x & 1) && g.week < lastWeek;
-      post.push({ name: vPrev.bowls ? bowlOf(vPrev, g) : null, won: mine > theirs, opp, title, final: g.week === lastWeek && !vPrev.bowls });
+      post.push({ name: vPrev.bowls ? bowlOf(vPrev, g) : null, won: mine > theirs, tied: mine === theirs, opp, title, final: g.week === lastWeek && !vPrev.bowls });
     }
   }
   const wonConf = post.some((g) => g.title && g.won) || (confPlace === 1 && !post.some((g) => g.title));
@@ -369,7 +371,7 @@ function factsOf(L: WalshLeague, T: number): Facts {
     T, school: walshText(team.school), nick: walshText(team.nickname || team.school), city: walshText((team.city || '').split(',')[0] || team.school),
     conf: conf ? walshText(conf) : null, year: season.year, lastYear: prev.year, edition: ed,
     rank, firstVotes: pe?.firstVotes ?? 0,
-    w: rec.w, l: rec.l, cw: rec.cw, cl: rec.cl, pf: rec.pf, pa: rec.pa, games,
+    w: rec.w, l: rec.l, t: rec.t ?? 0, cw: rec.cw, cl: rec.cl, pf: rec.pf, pa: rec.pa, games,
     confPlace, lastFinal, champion: L.imported && vPrev.champion === T, post, wonConf,
     offRet, defRet, gone, inTransfers, recruits, classRank: classEv?.rank ?? null,
     qb, qbNew, hb: P(season.slots[T][1]), wr: best(WR), te: P(season.slots[T][13]), defStar,
@@ -460,10 +462,10 @@ const S = (s: string | null) => (s ? cap(walshText(s)).replace(/\s+([.,!?])/g, '
 function opening(c: Ctx): string {
   const { f, r } = c;
   const T = f.school, N = f.nick, Y = f.year, LY = f.lastYear;
-  const rec = `${f.w}-${f.l}`;
+  const rec = recText(f);
   const rk = f.rank !== null ? `No. ${f.rank}` : null;
   const lastPost = f.post[f.post.length - 1];
-  const bowlBit = lastPost?.name ? ` and ${lastPost.won ? 'won' : 'lost'} the ${lastPost.name}` : '';
+  const bowlBit = lastPost?.name ? (lastPost.tied ? ` and tied in the ${lastPost.name}` : ` and ${lastPost.won ? 'won' : 'lost'} the ${lastPost.name}`) : '';
   const by: Record<Theme, string[]> = {
     champion: [
       `${T} is the defending national champion, and the voters start it at ${rk ?? 'the top'} again.`,
@@ -478,12 +480,12 @@ function opening(c: Ctx): string {
     ],
     rising: [
       `${T} is on the way up. After going ${rec} in ${LY}, the ${N} open ${Y} ranked ${rk}.`,
-      `The voters like what ${T} has coming back: ${rk} in the preseason poll after ${aRec(f.w, f.l)} season.`,
+      `The voters like what ${T} has coming back: ${rk} in the preseason poll after ${aRec(f.w, f.l, f.t)} season.`,
       `${T} starts ${Y} ranked ${rk}, its best start in a while.`,
     ],
     falling: [
       `${T} finished ${LY} ranked No. ${f.lastFinal}, but the voters aren't as sure about ${Y}${rk ? `: ${rk} in the preseason poll` : ' and left the ' + N + ' out of the preseason Top 25'}.`,
-      `After ${aRec(f.w, f.l)} season, ${T} starts ${Y} with a lot to replace${rk ? ` and a ${rk} ranking` : ', unranked'}.`,
+      `After ${aRec(f.w, f.l, f.t)} season, ${T} starts ${Y} with a lot to replace${rk ? ` and a ${rk} ranking` : ', unranked'}.`,
     ],
     rebuild: [
       ...(c.L.lostStarters[f.T] >= top(c.L.lostStarters, 0.1) ? [`Few teams lost more than ${T}.`, `${T} lost as many starters as anyone in the country.`] : []),
@@ -501,18 +503,18 @@ function opening(c: Ctx): string {
     ],
     steady: [
       `${T} went ${rec} in ${LY}${f.confPlace ? ` and finished ${ordinal(f.confPlace)} in the ${f.conf ?? 'conference'}` : ''}.`,
-      `${T} is coming off ${aRec(f.w, f.l)} season${rk ? ` and starts ${Y} ranked ${rk}` : ''}.`,
-      `After ${aRec(f.w, f.l)} season, ${T} returns ${plural(f.offRet + f.defRet, 'starter')}.`,
+      `${T} is coming off ${aRec(f.w, f.l, f.t)} season${rk ? ` and starts ${Y} ranked ${rk}` : ''}.`,
+      `After ${aRec(f.w, f.l, f.t)} season, ${T} returns ${plural(f.offRet + f.defRet, 'starter')}.`,
       `${T} brings back ${plural(f.offRet, 'starter')} on offense from a team that went ${rec}.`,
     ],
     longshot: f.w < f.l ? [
       `${T} went ${rec} in ${LY}, and the ${N} are trying to climb back.`,
       `It was a hard ${LY} for ${T} at ${rec}.`,
-      `${T} is looking for a breakthrough after ${aRec(f.w, f.l)} season.`,
+      `${T} is looking for a breakthrough after ${aRec(f.w, f.l, f.t)} season.`,
     ] : [
       `${T} went ${rec} in ${LY} and starts ${Y} outside the Top 25.`,
-      `The voters left ${T} out of the preseason Top 25 after ${aRec(f.w, f.l)} season.`,
-      `${T} is looking to build on ${aRec(f.w, f.l)} season.`,
+      `The voters left ${T} out of the preseason Top 25 after ${aRec(f.w, f.l, f.t)} season.`,
+      `${T} is looking to build on ${aRec(f.w, f.l, f.t)} season.`,
     ],
   };
   const ok = (s: string) => !s.includes('null') && !(f.games === 0 && /\d+-\d+/.test(s));
@@ -689,15 +691,19 @@ const seasonSay: Gen = (c) => {
   if (!f.games) return null;
   const last = f.post[f.post.length - 1];
   const oppName = last ? walshText(L.d.teams[last.opp]?.school ?? '') : '';
-  if (f.champion) return pick(r, [`The ${f.nick} finished ${f.w}-${f.l} and won the national title in ${f.lastYear}.`]);
+  if (f.champion) return pick(r, [`The ${f.nick} finished ${recText(f)} and won the national title in ${f.lastYear}.`]);
+  // A bowl can end in a tie (1994: no overtime in the bowls).
+  if (last?.tied) return last.name
+    ? pick(r, [`${cap(f.school)} tied ${oppName} in the ${last.name} and finished ${f.lastYear} at ${recText(f)}.`, `The ${f.nick} finished ${recText(f)} after a tie in the ${last.name}.`])
+    : `${cap(f.school)} tied ${oppName} in its last game and finished ${f.lastYear} at ${recText(f)}.`;
   if (last?.name) return last.won
-    ? pick(r, [`${cap(f.school)} beat ${oppName} in the ${last.name} to finish ${f.lastYear} at ${f.w}-${f.l}.`, `The ${f.nick} won the ${last.name} and finished ${f.w}-${f.l}.`])
-    : pick(r, [`${cap(f.school)} lost the ${last.name} to ${oppName} and finished ${f.w}-${f.l}.`, `The ${f.nick} finished ${f.w}-${f.l} after a loss in the ${last.name}.`]);
+    ? pick(r, [`${cap(f.school)} beat ${oppName} in the ${last.name} to finish ${f.lastYear} at ${recText(f)}.`, `The ${f.nick} won the ${last.name} and finished ${recText(f)}.`])
+    : pick(r, [`${cap(f.school)} lost the ${last.name} to ${oppName} and finished ${recText(f)}.`, `The ${f.nick} finished ${recText(f)} after a loss in the ${last.name}.`]);
   if (last && last.final) return `${cap(f.school)} reached the national title game in ${f.lastYear} and lost to ${oppName}.`;
   // A bowls edition has no playoff: a bowl whose name isn't known is still a bowl.
   if (last && !last.title && editionOf(L.d).postseason === 'bowls') return last.won
-    ? `${cap(f.school)} won its bowl game against ${oppName} to finish ${f.lastYear} at ${f.w}-${f.l}.`
-    : `${cap(f.school)} lost its bowl game to ${oppName} and finished ${f.lastYear} at ${f.w}-${f.l}.`;
+    ? `${cap(f.school)} won its bowl game against ${oppName} to finish ${f.lastYear} at ${recText(f)}.`
+    : `${cap(f.school)} lost its bowl game to ${oppName} and finished ${f.lastYear} at ${recText(f)}.`;
   if (last && !last.title) return pick(r, [`${cap(f.school)} made the playoff in ${f.lastYear} and ${last.won ? 'won a game' : `lost to ${oppName}`}.`, `${f.lastYear} ended in the playoff${last.won ? '' : `, with a loss to ${oppName}`}.`]);
   if (f.wonConf && f.conf) return pick(r, [`${cap(f.school)} won the ${f.conf} in ${f.lastYear}.`, `The ${f.nick} are the defending ${f.conf} champions.`]);
   if (f.confPlace && f.conf) return pick(r, [`${cap(f.school)} finished ${ordinal(f.confPlace)} in the ${f.conf} at ${f.cw}-${f.cl}.`, `The ${f.nick} were ${f.cw}-${f.cl} in ${f.conf} play.`]);
