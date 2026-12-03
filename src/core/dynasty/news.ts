@@ -5,7 +5,7 @@ import { kickoffOf } from './schedule';
 import { fcsLabel } from './fcs';
 import { hasTransfers } from './edition';
 import { hasNil, money, NIL } from './nil';
-import { bowlOf, bowlWeek, INDEPENDENT, leaders, playerLabel, playerLines, playerName, RECORD_STATS, seasonView, standings, statValue, weekName, type SeasonView } from './derive';
+import { bowlOf, bowlWeek, INDEPENDENT, leaders, playerLabel, playerLines, playerName, RECORD_STATS, seasonView, standings, statValue, weekName, type SeasonView, recText } from './derive';
 import { preseasonPoll } from './poll';
 import { rivalryOf } from './rivalries';
 import { fromBase64, type Dynasty, type OffseasonEvent } from './model';
@@ -94,7 +94,21 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
   const post = week > v.lastRegularWeek;
 
   for (const g of weekGames as (SaveGame & { visitor: number; home: number; vs: number; hs: number })[]) {
-    if (g.vs === g.hs) continue;
+    if (g.vs === g.hs) {
+      // A tied bowl (1994: no overtime in the bowls) is still the bowl's story; other ties have none.
+      const bowl = v.bowls ? bowlOf(v, g) : null;
+      if (bowl) {
+        const [a, b] = pre[g.home] <= pre[g.visitor] ? [g.home, g.visitor] : [g.visitor, g.home];
+        const ra = pre[a] <= 25 ? pre[a] : 0, rb = pre[b] <= 25 ? pre[b] : 0;
+        const id = `${year}-${week}-${g.index}`;
+        out.push({
+          id: `${id}-bowl`, kind: 'title', week, game: g.index, weight: 36 + (26 - Math.min(26, ra || 26)) + (26 - Math.min(26, rb || 26)) / 2, teams: [a, b],
+          headline: pick(id, [`${rk(ra)}${name(a)} and ${rk(rb)}${name(b)} tie in the ${bowl}`, `The ${bowl} ends in a tie: ${name(a)} ${g.hs}, ${name(b)} ${g.vs}`]),
+          dek: `${rk(ra)}${name(a)} and ${rk(rb)}${name(b)} tied ${g.vs}-${g.hs}. ${name(a)} finishes ${recText(v.records[a])}, ${name(b)} ${recText(v.records[b])}.`,
+        });
+      }
+      continue;
+    }
     const [w, l, ws, ls] = g.vs > g.hs ? [g.visitor, g.home, g.vs, g.hs] : [g.home, g.visitor, g.hs, g.vs];
     const rw = pre[w] <= 25 ? pre[w] : 0;
     const rl = pre[l] <= 25 ? pre[l] : 0;
@@ -106,7 +120,7 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
       out.push({
         id: `${id}-bowl`, kind: 'title', week, game: g.index, weight: 36 + (26 - Math.min(26, rw || 26)) + (26 - Math.min(26, rl || 26)) / 2, teams: [w, l],
         headline: pick(id, [`${rk(rw)}${name(w)} wins the ${bowl}`, `${rk(rw)}${name(w)} takes the ${bowl} over ${rk(rl)}${name(l)}`]),
-        dek: `${rk(rw)}${name(w)} beat ${rk(rl)}${name(l)} ${ws}-${ls} to finish ${v.records[w].w}-${v.records[w].l}.`,
+        dek: `${rk(rw)}${name(w)} beat ${rk(rl)}${name(l)} ${ws}-${ls} to finish ${recText(v.records[w])}.`,
       });
       continue;
     }
@@ -114,7 +128,7 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
       out.push({
         id: `${id}-champ`, kind: 'champion', week, game: g.index, weight: 100, teams: [w, l],
         headline: `${rk(rw)}${name(w)} wins the ${year} national championship`,
-        dek: `${full(w)} beat ${rk(rl)}${name(l)} ${ws}-${ls} to finish ${v.records[w].w}-${v.records[w].l}.`,
+        dek: `${full(w)} beat ${rk(rl)}${name(l)} ${ws}-${ls} to finish ${recText(v.records[w])}.`,
       });
       continue;
     }
@@ -132,7 +146,7 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
       out.push({
         id: `${id}-upset`, kind: 'upset', week, game: g.index, weight: 60 + (26 - rl), teams: [w, l],
         headline: pick(id, [`${rk(rw)}${name(w)} stuns ${rk(rl)}${name(l)}, ${ws}-${ls}`, `Upset: ${rk(rw)}${name(w)} knocks off ${rk(rl)}${name(l)} ${ws}-${ls}`, `${rk(rl)}${name(l)} falls to ${rk(rw)}${name(w)}, ${ws}-${ls}`]),
-        dek: pick(id + 'd', [`${full(w)} took down ${rk(rl)}${name(l)} ${where} in ${wk}.`, `${full(w)} (${v.records[w].w}-${v.records[w].l}) pulled the upset ${where} in ${wk}.`, `${name(l)} drops to ${v.records[l].w}-${v.records[l].l} after the loss ${w === g.home ? 'on the road' : 'at home'}.`]),
+        dek: pick(id + 'd', [`${full(w)} took down ${rk(rl)}${name(l)} ${where} in ${wk}.`, `${full(w)} (${recText(v.records[w])}) pulled the upset ${where} in ${wk}.`, `${name(l)} drops to ${recText(v.records[l])} after the loss ${w === g.home ? 'on the road' : 'at home'}.`]),
       });
     } else if (rw && rl) {
       // "Holds off" only for a close game, "rolls past" only for a big win (user, 2026-11-26).
@@ -144,7 +158,7 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
           : m >= 21
             ? [`${rk(rw)}${name(w)} rolls past ${rk(rl)}${name(l)}, ${ws}-${ls}`, `${rk(rw)}${name(w)} routs ${rk(rl)}${name(l)} ${ws}-${ls}`, `${rk(rw)}${name(w)} dominates the Top 25 clash with ${rk(rl)}${name(l)}, ${ws}-${ls}`]
             : [`${rk(rw)}${name(w)} beats ${rk(rl)}${name(l)} ${ws}-${ls}`, `${rk(rw)}${name(w)} takes down ${rk(rl)}${name(l)}, ${ws}-${ls}`, `${rk(rw)}${name(w)} wins the Top 25 clash with ${rk(rl)}${name(l)}, ${ws}-${ls}`]),
-        dek: pick(id + 'd', [`A Top 25 matchup in ${wk} goes to ${name(w)} ${where}.`, `${name(w)} improves to ${v.records[w].w}-${v.records[w].l} with the win ${where}.`, `${name(l)} had no answer ${w === g.home ? 'on the road' : 'at home'} in ${wk}.`]),
+        dek: pick(id + 'd', [`A Top 25 matchup in ${wk} goes to ${name(w)} ${where}.`, `${name(w)} improves to ${recText(v.records[w])} with the win ${where}.`, `${name(l)} had no answer ${w === g.home ? 'on the road' : 'at home'} in ${wk}.`]),
       });
     } else if (rw && ws - ls >= 35) {
       out.push({
@@ -163,7 +177,7 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
         headline: won
           ? pick(id, [`${rk(rw)}${name(u)} beats ${rk(rl)}${name(l)} ${ws}-${ls}`, `${rk(rw)}${name(u)} takes care of ${rk(rl)}${name(l)}, ${ws}-${ls}`, `${rk(rw)}${name(u)} gets past ${rk(rl)}${name(l)} ${ws}-${ls}`])
           : pick(id, [`${rk(rl)}${name(u)} falls to ${rk(rw)}${name(w)} ${ws}-${ls}`, `${rk(rw)}${name(w)} beats ${rk(rl)}${name(u)} ${ws}-${ls}`, `${rk(rl)}${name(u)} comes up short against ${rk(rw)}${name(w)}, ${ws}-${ls}`]),
-        dek: `${name(u)} is ${v.records[u].w}-${v.records[u].l} after ${wk}.`,
+        dek: `${name(u)} is ${recText(v.records[u])} after ${wk}.`,
       });
     }
   }
@@ -175,7 +189,7 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
     out.push({
       id: `${year}-${week}-no1`, kind: 'number1', week, weight: 58, teams: [one],
       headline: `${name(one)} takes over No. 1`,
-      dek: `${full(one)} (${v.records[one].w}-${v.records[one].l}) moves past ${name(wasOne)} at the top of the poll.`,
+      dek: `${full(one)} (${recText(v.records[one])}) moves past ${name(wasOne)} at the top of the poll.`,
     });
   }
   // Your teams in and out of the Top 25 (user, 2026-11-27: "a news headline for when a user controlled team breaks into
@@ -189,7 +203,7 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
         const mine = g.visitor === u ? g.vs : g.hs, theirs = g.visitor === u ? g.hs : g.vs, opp = g.visitor === u ? g.home! : g.visitor!;
         return `${mine > theirs ? 'beat' : mine < theirs ? 'lost to' : 'tied'} ${name(opp)} ${Math.max(mine, theirs)}-${Math.min(mine, theirs)}`;
       })() : null;
-      const rec = `${v.records[u].w}-${v.records[u].l}`;
+      const rec = `${recText(v.records[u])}`;
       const id = `${year}-${week}-top25-${u}`;
       out.push(now <= 25
         ? { id, kind: 'yours', week, weight: 64, teams: [u], poll: { was, now },
@@ -228,14 +242,17 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
     if (v.champion !== null) {
       const c = v.champion;
       const g = bw.find((x) => x.vs !== null && (x.visitor === c || x.home === c));
-      const won = g && ((g.home === c) === (g.hs! > g.vs!));
+      const tied = !!g && g.hs === g.vs;
+      const won = g && !tied && ((g.home === c) === (g.hs! > g.vs!));
       const opp = g ? (g.home === c ? g.visitor! : g.home!) : null;
       out.push({
         id: `${year}-champ`, kind: 'champion', week: v.weeks - 1, weight: 100, teams: opp === null ? [c] : [c, opp],
         headline: `${name(c)} finishes No. 1: the ${year} national champion`,
         dek: g && won && opp !== null
-          ? `${full(c)} beat ${name(opp)} ${Math.max(g.vs!, g.hs!)}-${Math.min(g.vs!, g.hs!)} in the ${bowlOf(v, g)} and finish ${v.records[c].w}-${v.records[c].l}, first in the final poll.`
-          : `${full(c)} finish ${v.records[c].w}-${v.records[c].l} and first in the final poll.`,
+          ? `${full(c)} beat ${name(opp)} ${Math.max(g.vs!, g.hs!)}-${Math.min(g.vs!, g.hs!)} in the ${bowlOf(v, g)} and finish ${recText(v.records[c])}, first in the final poll.`
+          : g && tied && opp !== null
+            ? `${full(c)} tied ${name(opp)} ${g.vs}-${g.hs} in the ${bowlOf(v, g)} and finish ${recText(v.records[c])}, first in the final poll.`
+            : `${full(c)} finish ${recText(v.records[c])} and first in the final poll.`,
       });
     }
   }
@@ -295,7 +312,7 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
     const wonBefore = before(rl, true);
     if (wonBefore >= 6) out.push({ id: `${id}-snapped`, kind: 'streak', week, game: g.index, weight: 34 + wonBefore, teams: [w, l],
       headline: pick(id, [`${rk(pre[w])}${name(w)} ends ${rk(pre[l])}${name(l)}'s ${wonBefore}-game winning streak`, `${rk(pre[l])}${name(l)}'s ${wonBefore}-game run ends at ${rk(pre[w])}${name(w)}`]),
-      dek: `${name(l)} drops to ${v.records[l].w}-${v.records[l].l}.` });
+      dek: `${name(l)} drops to ${recText(v.records[l])}.` });
   }
 
   // Rivalry games of the week (rivalries.ts; user, 2026-11-12: more stories).
@@ -308,7 +325,7 @@ export function stories(d: Dynasty, v: SeasonView = seasonView(d, d.seasons[d.se
     const mine = d.userTeams.includes(w) || d.userTeams.includes(l);
     out.push({ id, kind: 'rivalry', week, game: g.index, weight: 44 + (mine ? 14 : 0) + (pre[w] <= 25 || pre[l] <= 25 ? 6 : 0), teams: [w, l],
       headline: pick(id, [`${name(w)} takes ${rivalry}, ${ws}-${ls}`, `${rivalry[0].toUpperCase()}${rivalry.slice(1)} goes to ${name(w)}`, `${name(w)} beats ${name(l)} in ${rivalry}`]),
-      dek: `${full(w)} ${ws}, ${full(l)} ${ls}. ${name(w)} is ${v.records[w].w}-${v.records[w].l}, ${name(l)} ${v.records[l].w}-${v.records[l].l}.` });
+      dek: `${full(w)} ${ws}, ${full(l)} ${ls}. ${name(w)} is ${recText(v.records[w])}, ${name(l)} ${recText(v.records[l])}.` });
   }
 
   // The season's named opening game (user, 2026-11-26: "highlight these kickoff games in the headlines … Call them by
@@ -548,7 +565,7 @@ export function hotSeatStories(d: Dynasty, v: SeasonView, week: number, wk: stri
     found.push({ team, behind, heat, story: {
       id, kind: mine ? 'yours' : 'race', week, weight: (mine ? 66 : 40) + Math.min(10, behind * 2) + (heat - 40) / 5, teams: [team],
       headline: pick(id, [`${c.name}'s seat gets hotter at ${name}`, `Pressure mounts on ${c.name} at ${name}`, `Is ${c.name}'s time at ${name} running out?`]),
-      dek: `${name} is ${rec.w}-${rec.l} after ${wk}, behind the ${goal} wins ${name} expects this season.`,
+      dek: `${name} is ${recText(rec)} after ${wk}, behind the ${goal} wins ${name} expects this season.`,
     } });
   });
   return found.sort((a, b) => Number(d.userTeams.includes(b.team)) - Number(d.userTeams.includes(a.team)) || b.behind - a.behind || b.heat - a.heat).slice(0, 3).map((x) => x.story);

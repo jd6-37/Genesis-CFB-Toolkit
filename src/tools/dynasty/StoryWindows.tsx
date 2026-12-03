@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Button, Modal, Table } from '../../ui';
 import type { Story } from '../../core/dynasty/news';
 import type { SaveGame } from '../../core/dynasty/save';
-import { bowlOf, bowlWeek, leaders, playerLines, playerName, standings, statValue, weekName } from '../../core/dynasty/derive';
+import { bowlOf, bowlWeek, leaders, playerLines, playerName, standings, statValue, weekName, recText, confRecText } from '../../core/dynasty/derive';
 import { kickoffRanks } from '../../core/dynasty/kickoffRanks';
 import { kickoffOf } from '../../core/dynasty/schedule';
 import { rivalryOf } from '../../core/dynasty/rivalries';
@@ -264,7 +264,7 @@ function RaceWindow({ s, onClose }: { s: Story; onClose: () => void }) {
           {standings(v, c).map((r) => (
             <tr key={r.team} className={d.userTeams.includes(r.team) ? 'dy-side-mine' : ''}>
               <td className="ui-left"><TeamLink team={r.team} size={16} /></td>
-              <td>{r.cw}-{r.cl}</td><td>{r.w}-{r.l}</td>
+              <td>{confRecText(r)}</td><td>{recText(r)}</td>
             </tr>
           ))}
         </tbody>

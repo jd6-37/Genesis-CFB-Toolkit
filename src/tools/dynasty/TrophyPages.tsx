@@ -8,7 +8,7 @@ import { Button, Modal, PageHead, SubHead, Table, Tag } from '../../ui';
 import { COACH_AWARDS, HEISMAN, POSITION_AWARDS, awardWatch, awardsIn, candidates, coachWatch, type Candidate } from '../../core/dynasty/awards';
 import { heismanWatch } from '../../core/dynasty/outlook';
 import { kickoffRanks } from '../../core/dynasty/kickoffRanks';
-import { playerTag } from '../../core/dynasty/derive';
+import { playerTag, recText } from '../../core/dynasty/derive';
 import { TROPHIES, isSide, realSeries, trophiesOf, type RivalryTrophy } from '../../core/dynasty/trophies';
 import { trophyRoom, type TrophyItem } from '../../core/dynasty/trophyRoom';
 import { meetings } from '../../core/dynasty/series';
@@ -142,7 +142,7 @@ export function TrophyRoomPage() {
             <TeamMark team={s.team} size={32} />
             <div>
               <p className="dy-room-stint-name"><TeamLink team={s.team} rank={false} mark={false} /> <span className="dy-dim">{s.from === s.to ? s.from : `${s.from}-${s.to}`}</span></p>
-              <p className="dy-small">{s.w}-{s.l}{s.national ? `, ${s.national} national title${s.national > 1 ? 's' : ''}` : ''}{s.conference ? `, ${s.conference} conference title${s.conference > 1 ? 's' : ''}` : ''}</p>
+              <p className="dy-small">{recText(s)}{s.national ? `, ${s.national} national title${s.national > 1 ? 's' : ''}` : ''}{s.conference ? `, ${s.conference} conference title${s.conference > 1 ? 's' : ''}` : ''}</p>
             </div>
           </div>
         ))}

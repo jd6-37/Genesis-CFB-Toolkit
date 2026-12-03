@@ -9,6 +9,7 @@ import { ceilings, type Ceiling } from '../../core/dynasty/ceiling';
 import type { SeasonView } from '../../core/dynasty/derive';
 import type { TeamArt } from '../../core/dynasty/storage';
 import type { Picture } from '../../core/render';
+import { recText } from '../../core/dynasty/derive';
 
 export interface DynCtx {
   d: Dynasty;
@@ -93,7 +94,7 @@ export function inkColor(d: Dynasty, t: number, dark = false): string {
 
 export const playerOf = (d: Dynasty, id: number | null): DPlayer | undefined => (id ? d.players[id - 1] : undefined);
 
-export const recordText = (r: { w: number; l: number }) => `${r.w}-${r.l}`;
+export const recordText = recText;
 export const rankText = (v: SeasonView, t: number) => (v.save && v.rank[t] <= 25 ? `${v.rank[t]}` : '');
 
 const scaleFor = (pic: Picture, height: number) => Math.max(1, Math.floor(height / pic.height)) || 1;

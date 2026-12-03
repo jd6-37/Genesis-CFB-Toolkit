@@ -26,10 +26,18 @@ export interface SeasonView {
   bowls: boolean;
 }
 
+/** A record as text: "9-2", or "9-2-1" with ties. */
+export const recText = (r: { w: number; l: number; t?: number }) => (r.t ? `${r.w}-${r.l}-${r.t}` : `${r.w}-${r.l}`);
+/** A conference record as text. */
+export const confRecText = (r: { cw: number; cl: number; ct?: number }) => (r.ct ? `${r.cw}-${r.cl}-${r.ct}` : `${r.cw}-${r.cl}`);
+
 export interface TeamRecord {
   team: number;
   w: number;
   l: number;
+  /** Ties (1994: no overtime in the regular season or the bowls), and those in conference games. */
+  t: number;
+  ct: number;
   cw: number;
   cl: number;
   pf: number;
@@ -49,12 +57,18 @@ export function seasonView(d: Dynasty, season: DSeason): SeasonView {
   const { order, rank } = s ? ranksFromPower(s.power) : { order: d.teams.map((t) => t.index), rank: d.teams.map(() => 0) };
   let currentWeek = weeks;
   for (const g of games) if (g.vs === null && g.week < currentWeek) currentWeek = g.week;
-  const records: TeamRecord[] = Array.from({ length: n }, (_, team) => ({ team, w: 0, l: 0, cw: 0, cl: 0, pf: 0, pa: 0, streak: 0 }));
+  const records: TeamRecord[] = Array.from({ length: n }, (_, team) => ({ team, w: 0, l: 0, t: 0, ct: 0, cw: 0, cl: 0, pf: 0, pa: 0, streak: 0 }));
   for (const g of games) {
     if (g.vs === null || g.visitor === null || g.home === null || g.hs === null) continue;
     const v = records[g.visitor], h = records[g.home];
     v.pf += g.vs; v.pa += g.hs; h.pf += g.hs; h.pa += g.vs;
-    if (g.vs === g.hs) continue;
+    if (g.vs === g.hs) {
+      // A tie: in the record, and it ends a streak either way.
+      v.t++; h.t++; v.streak = 0; h.streak = 0;
+      const c = season.conf[v.team];
+      if (g.week <= (s?.lastRegularWeek ?? 99) && c !== INDEPENDENT && c === season.conf[h.team]) { v.ct++; h.ct++; }
+      continue;
+    }
     const [win, loss] = g.vs > g.hs ? [v, h] : [h, v];
     win.w++; loss.l++;
     win.streak = win.streak > 0 ? win.streak + 1 : 1;

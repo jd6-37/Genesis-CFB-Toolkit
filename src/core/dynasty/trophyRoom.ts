@@ -3,7 +3,7 @@
 // controlled teams, and then control another team for a few years"). Everything a team won in the seasons the user
 // controlled it (DSeason.userTeams), and the coach awards of the coaches the user managed (DSeason.userCoaches).
 import { bowlArt, bracketOf, CFP_TITLE_ART } from './bracket';
-import { bowlOf, bowlWeek, INDEPENDENT, seasonView, standings, weekName, type SeasonView } from './derive';
+import { bowlOf, bowlWeek, INDEPENDENT, seasonView, standings, weekName, type SeasonView, recText } from './derive';
 import { userCoachesOf, userTeamsOf, type DSeason, type Dynasty } from './model';
 import { HEISMAN, POSITION_AWARDS, COACH_AWARDS, seasonAwards } from './awards';
 import { trophyOf } from './trophies';
@@ -20,7 +20,7 @@ export interface TrophyItem {
   player?: number;
   coach?: number | null;
 }
-export interface Stint { team: number; from: number; to: number; w: number; l: number; national: number; conference: number }
+export interface Stint { team: number; from: number; to: number; w: number; l: number; t: number; national: number; conference: number }
 export interface TrophyRoom { stints: Stint[]; items: TrophyItem[] }
 
 /** A conference's champion: its title game's winner, else (once the regular season is over) its standings leader. */
@@ -54,11 +54,11 @@ export function trophyRoom(d: Dynasty): TrophyRoom {
       const br = v.bowls ? null : bracketOf(d, v);
       const cfp = br !== null && br.size !== 2;
       if (v.done && v.champion === t) {
-        items.push({ kind: 'national', year, team: t, title: cfp ? 'CFP National Championship' : br ? 'BCS National Championship' : 'National champions', note: `${rec.w}-${rec.l}`, art: cfp ? CFP_TITLE_ART : 'national' });
+        items.push({ kind: 'national', year, team: t, title: cfp ? 'CFP National Championship' : br ? 'BCS National Championship' : 'National champions', note: `${recText(rec)}`, art: cfp ? CFP_TITLE_ART : 'national' });
       }
       const c = s.conf[t];
       if (confChampion(v, c) === t && (v.done || v.games.some((g) => g.week > (v.save?.season?.lastRegularWeek ?? 99) && g.vs !== null))) {
-        items.push({ kind: 'conference', year, team: t, title: `${s.confNames[c]} champions`, note: `${rec.w}-${rec.l}`, art: 'conference' });
+        items.push({ kind: 'conference', year, team: t, title: `${s.confNames[c]} champions`, note: `${recText(rec)}`, art: 'conference' });
       }
       for (const g of v.games) {
         if (g.visitor === null || g.home === null || !won(g, t)) continue;
@@ -92,7 +92,7 @@ export function trophyRoom(d: Dynasty): TrophyRoom {
     for (const c of aw.coach) {
       if (c.team < 0 || !(users.includes(c.team) || (c.coach !== null && mine.includes(c.coach)))) continue;
       const r = v.records[c.team];
-      items.push({ kind: 'coach', year, team: c.team, title: c.label, note: `${r.w}-${r.l} at ${school(c.team)}`, art: COACH_AWARDS.find((x) => x.key === c.key)!.art, coach: c.coach });
+      items.push({ kind: 'coach', year, team: c.team, title: c.label, note: `${recText(r)} at ${school(c.team)}`, art: COACH_AWARDS.find((x) => x.key === c.key)!.art, coach: c.coach });
     }
   }
   // Stints: the runs of seasons each team was the user's.
@@ -102,9 +102,9 @@ export function trophyRoom(d: Dynasty): TrophyRoom {
     let cur: Stint | null = null;
     for (const { s, v, users } of perSeason) {
       if (!users.includes(t)) { if (cur) { stints.push(cur); cur = null; } continue; }
-      cur ??= { team: t, from: s.year, to: s.year, w: 0, l: 0, national: 0, conference: 0 };
+      cur ??= { team: t, from: s.year, to: s.year, w: 0, l: 0, t: 0, national: 0, conference: 0 };
       cur.to = s.year;
-      cur.w += v.records[t].w; cur.l += v.records[t].l;
+      cur.w += v.records[t].w; cur.l += v.records[t].l; cur.t += v.records[t].t;
     }
     if (cur) stints.push(cur);
   }

@@ -239,7 +239,7 @@ export const coachOf = (d: Dynasty, team: number): DCoach | undefined => {
 export const seasonCoach = (d: Dynasty, seasonIndex: number, team: number): number | null => d.seasons[seasonIndex]?.coach?.[team] ?? null;
 
 /** A dynasty season of a head coach (from the dynasty's own results). */
-export interface CoachSeasonDyn { year: number; team: number; w: number; l: number; rank: number; champion: boolean; done: boolean }
+export interface CoachSeasonDyn { year: number; team: number; w: number; l: number; t: number; rank: number; champion: boolean; done: boolean }
 
 export function dynastySeasons(d: Dynasty, coach: number): CoachSeasonDyn[] {
   const out: CoachSeasonDyn[] = [];
@@ -248,7 +248,7 @@ export function dynastySeasons(d: Dynasty, coach: number): CoachSeasonDyn[] {
     if (team < 0) continue;
     const v = seasonView(d, s);
     const r = v.records[team];
-    out.push({ year: s.year, team, w: r.w, l: r.l, rank: v.rank[team], champion: v.champion === team, done: v.done });
+    out.push({ year: s.year, team, w: r.w, l: r.l, t: r.t, rank: v.rank[team], champion: v.champion === team, done: v.done });
   }
   return out;
 }
@@ -257,7 +257,7 @@ export function dynastySeasons(d: Dynasty, coach: number): CoachSeasonDyn[] {
 export function coachRecord(d: Dynasty, c: DCoach): { w: number; l: number; t: number } {
   let w = 0, l = 0, t = 0;
   for (const r of c.irl) if (r.role === 'HC' && r.w !== undefined && r.l !== undefined) { w += r.w; l += r.l; t += r.t ?? 0; }
-  for (const s of dynastySeasons(d, c.id)) { w += s.w; l += s.l; }
+  for (const s of dynastySeasons(d, c.id)) { w += s.w; l += s.l; t += s.t; }
   return { w, l, t };
 }
 

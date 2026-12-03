@@ -16,6 +16,7 @@ import type { CoachRating, CoachRatings } from '../../core/dynasty/coaches';
 import type { Dynasty } from '../../core/dynasty/model';
 import { simNudges } from '../../core/dynasty/coachEffects';
 import { href, inkColor, Locked, mainColor, onColor, TeamLink, TeamMark, teamCss, useDyn } from './ui';
+import { recText } from '../../core/dynasty/derive';
 
 const ordinal = (n: number) => {
   const t = n % 100, u = n % 10;
@@ -65,7 +66,7 @@ export function CoachLink({ coach }: { coach: DCoach }) {
   return <a href={href(`coach/${coach.id}`)}>{coach.name}</a>;
 }
 
-const recordText = (r: { w: number; l: number; t: number }) => (r.w + r.l + r.t ? `${r.w}-${r.l}${r.t ? `-${r.t}` : ''}` : '');
+const recordText = (r: { w: number; l: number; t: number }) => (r.w + r.l + r.t ? recText(r) : '');
 
 /** What he does now, for lists: the school he coaches, or his pool note. */
 function jobText(d: ReturnType<typeof useDyn>['d'], c: DCoach) {
@@ -306,7 +307,7 @@ export function Coach({ id }: { id: number }) {
                 <td className="ui-left ui-num">{s.year}</td>
                 <td className="ui-left"><TeamLink team={s.team} rank={false} /></td>
                 <td className="ui-left">Head coach</td>
-                <td className="ui-num">{s.w + s.l ? `${s.w}-${s.l}` : ''}</td>
+                <td className="ui-num">{s.w + s.l + s.t ? recText(s) : ''}</td>
                 <td className="ui-left">{[s.champion ? 'National champions' : '', s.done && s.rank <= 25 ? `Final rank ${s.rank}` : '', !s.done && s.w + s.l ? 'In progress' : ''].filter(Boolean).join(', ')}</td>
                 <td className="ui-left"><Tag tone="ink">Dynasty</Tag></td>
               </tr>
@@ -316,7 +317,7 @@ export function Coach({ id }: { id: number }) {
                 <td className="ui-left ui-num">{s.year}</td>
                 <td className="ui-left">{s.school}</td>
                 <td className="ui-left">{s.role === 'HC' ? 'Head coach' : s.role === 'OC' ? 'Offensive coordinator' : s.role === 'DC' ? 'Defensive coordinator' : s.role}</td>
-                <td className="ui-num">{s.w !== undefined && s.l !== undefined ? `${s.w}-${s.l}${s.t ? `-${s.t}` : ''}` : ''}</td>
+                <td className="ui-num">{s.w !== undefined && s.l !== undefined ? recText({ w: s.w, l: s.l, t: s.t }) : ''}</td>
                 <td className="ui-left">{[s.conf ? 'Conference champions' : '', s.post ?? ''].filter(Boolean).join(', ')}</td>
                 <td className="ui-left">{s.src ? <a href={`https://en.wikipedia.org/wiki/${encodeURIComponent(s.src).replace(/%2F/g, '/')}`} target="_blank" rel="noreferrer" title="Open the Wikipedia page"><Tag>IRL</Tag></a> : <Tag>IRL</Tag>}</td>
               </tr>
