@@ -15,7 +15,9 @@ import { createDynasty1994 } from '../src/core/dynasty/create1994';
 import { withCoaches } from '../src/core/dynasty/coaches';
 import { confSetupOf, losesRealSchedule, setConferences } from '../src/core/dynasty/conferences';
 import { coachChanges, fillOpenJobs, openJobs, realScheduleNow, setupFire, setupHire, setupLock, setupSchedule, setupSwap, startSetup } from '../src/core/dynasty/setup';
-import { readRealSchedule } from '../src/core/dynasty/schedule';
+import { readRealSchedule, scheduleSet } from '../src/core/dynasty/schedule';
+import { entryOf, readManifest, seasonBaseProblem } from '../src/core/manifest';
+import { seasonView } from '../src/core/dynasty/derive';
 import { seasonRom } from '../src/core/dynasty/offseason';
 import { readImpactTable } from '../src/core/dynasty/impact';
 import { scheduleAddress } from '../src/core/dynasty/dynastyArea';
@@ -45,6 +47,27 @@ for (const path of [p26, p94].filter(Boolean)) {
   const opps = (dd: Dynasty, t: number) => dd.seasons[0].schedule!.games.filter((x) => x.visitor === t || x.home === t).map((x) => (x.home === t ? x.visitor : x.home)).sort().join();
   const coachA = d.seasons[0].coach![a];
   ok(`${is94 ? '1994' : '2026'}: the real schedule (${real.games.length} games, 14 weeks) for the first season`);
+  {
+    // The games against hidden opponents (FCS / I-AA; rc.20 on, H-075): as many as the ROM's FCS1 block says, each
+    // with a name, and the schedule set for the ROM has every pair of the ROM's own table.
+    const fcs = entryOf(readManifest(rom), 'FCS1');
+    if (fcs) {
+      const hidden = (rom[fcs.address + 0x14] << 8) | rom[fcs.address + 0x15], tab = u32(rom, fcs.address + 0xc);
+      assert.equal(real.outside?.length, hidden, 'games against hidden teams');
+      assert.ok(real.outside!.every((x) => x.team < d.teams.length && d.outside?.[x.opp]), 'each has a season team and a named opponent');
+      const pairs = (b: Uint8Array, at: number) => {
+        const out: string[] = [];
+        let i = at + 1;
+        for (let w = 0; w < b[at]; w++) { const k = b[i++]; for (let j = 0; j < k; j++, i += 2) out.push(`${w}:${b[i]}-${b[i + 1]}`); }
+        return out.sort();
+      };
+      assert.deepEqual(pairs(scheduleSet(s0.schedule!), 4), pairs(rom, tab), 'the schedule set = the ROM\'s real table');
+      const v0 = seasonView(d, s0);
+      assert.equal(v0.games.filter((g) => g.outside !== undefined).length, hidden);
+      assert.ok(v0.games.every((g, i) => g.index === i && (i === 0 || g.week >= v0.games[i - 1].week)));
+      ok(`${hidden} games against hidden opponents (${Object.keys(d.outside!).length} named), in the schedule set and the season's games`);
+    }
+  }
 
   // A swap keeps the real schedule: A plays B's games and B plays A's.
   const c = confSetupOf(d, d.seasons[0]);
@@ -89,6 +112,8 @@ for (const path of [p26, p94].filter(Boolean)) {
   ok('coaches: fire, hire from the pool, swap, open jobs filled');
 
   // The season-1 ROM.
+  assert.equal(seasonBaseProblem(readManifest(rom)), null, 'not one of the builds that can\'t start a dynasty season (rc.18 to rc.22)');
+  assert.match(seasonBaseProblem({ ...readManifest(rom)!, serial: is94 ? 150 : 153 }) ?? '', /rc\.23 or later/);
   e = { ...e, coachSim: true };
   const out = seasonRom(e, e.seasons[0], rom);
   const at = scheduleAddress(out)!;

@@ -65,6 +65,11 @@ export interface SaveGame {
   hs: number | null;
   /** Unplayed and set to HOLD (a user's game). */
   hold: boolean;
+  /**
+   * The team number of a hidden opponent (outside.ts: an FCS / I-AA school of the Real schedule), on the side that
+   * is null here. The game counts for the season team on the other side.
+   */
+  outside?: number;
 }
 
 export interface SaveSeason {
@@ -159,6 +164,8 @@ export function readDynastySave(file: Uint8Array): DynastySave {
           vs: played ? vs : null,
           hs: played ? hs : null,
           hold: vs === 0xfe,
+          // A team byte past the season teams and below the engine's "to be decided" (254): a hidden opponent.
+          ...((v >= TEAMS && v < 254) !== (h >= TEAMS && h < 254) && (v < TEAMS || h < TEAMS) ? { outside: v < TEAMS ? h : v } : {}),
         });
       }
     }

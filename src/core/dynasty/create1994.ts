@@ -15,6 +15,7 @@
 //     players in the lists, else mostly from towns in the school's state.
 //   - Starting prestige: the 1994 preseason AP poll, then the teams' OVRs (prestige.ts).
 import { newerRomMessage, readManifest } from '../manifest';
+import { outsideTeams } from './outside';
 import { parseBw95 } from '../bw95';
 import { GROUP_ATTRS, GROUP_COLUMNS, type Group } from '../rosterLayouts';
 import { hasOlPatch, OL_PATCH } from '../rosterOlPatch';
@@ -169,6 +170,7 @@ export function createDynasty1994(rom: Uint8Array, rostersText: string, opt: Cre
   const startYear = opt.startYear ?? EDITIONS['1994'].startYear;
   const base: Dynasty = {
     ...DYNASTY_FILE,
+    ...(Object.keys(outsideTeams(rom)).length ? { outside: outsideTeams(rom) } : {}),
     edition: '1994',
     id: opt.id ?? `d${Date.now().toString(36)}${Math.floor(r() * 1e6).toString(36)}`,
     name: opt.name.trim() || 'My Dynasty',

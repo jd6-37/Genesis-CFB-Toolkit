@@ -50,7 +50,11 @@ export function seasonView(d: Dynasty, season: DSeason): SeasonView {
   const save = latestSave(season);
   const s = save?.season ?? null;
   // Before the first import of a season with a dynasty schedule, its games (unplayed).
-  const games: SaveGame[] = s?.games ?? (season.schedule?.games ?? []).map((g, index) => ({ index, week: g.week, visitor: g.visitor, home: g.home, vs: null, hs: null, hold: false }));
+  const sched = season.schedule;
+  const own: SaveGame[] = (sched?.games ?? []).map((g, index) => ({ index, week: g.week, visitor: g.visitor, home: g.home, vs: null, hs: null, hold: false }));
+  // The real schedule's games against hidden opponents (outside.ts), each in its week.
+  const out: SaveGame[] = (sched?.outside ?? []).map((g) => ({ index: 0, week: g.week, visitor: g.home ? null : g.team, home: g.home ? g.team : null, vs: null, hs: null, hold: false, outside: g.opp }));
+  const games: SaveGame[] = s?.games ?? (out.length ? [...own, ...out].sort((a, b) => a.week - b.week).map((g, index) => ({ ...g, index })) : own);
   const weeks = s?.weeks ?? (season.schedule ? weeksOf(season.schedule) : 0);
   const bowls = editionOf(d).postseason === 'bowls';
   const n = d.teams.length;
@@ -59,7 +63,17 @@ export function seasonView(d: Dynasty, season: DSeason): SeasonView {
   for (const g of games) if (g.vs === null && g.week < currentWeek) currentWeek = g.week;
   const records: TeamRecord[] = Array.from({ length: n }, (_, team) => ({ team, w: 0, l: 0, t: 0, ct: 0, cw: 0, cl: 0, pf: 0, pa: 0, streak: 0 }));
   for (const g of games) {
-    if (g.vs === null || g.visitor === null || g.home === null || g.hs === null) continue;
+    if (g.vs === null || g.hs === null) continue;
+    if ((g.visitor === null) !== (g.home === null) && g.outside !== undefined) {
+      // Against a hidden opponent (outside.ts): in the season team's record, never a conference game.
+      const r = records[(g.visitor ?? g.home)!], us = g.visitor === null ? g.hs : g.vs, them = g.visitor === null ? g.vs : g.hs;
+      r.pf += us; r.pa += them;
+      if (us === them) { r.t++; r.streak = 0; }
+      else if (us > them) { r.w++; r.streak = r.streak > 0 ? r.streak + 1 : 1; }
+      else { r.l++; r.streak = r.streak < 0 ? r.streak - 1 : -1; }
+      continue;
+    }
+    if (g.visitor === null || g.home === null) continue;
     const v = records[g.visitor], h = records[g.home];
     v.pf += g.vs; v.pa += g.hs; h.pf += g.hs; h.pa += g.vs;
     if (g.vs === g.hs) {

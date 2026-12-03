@@ -1,6 +1,7 @@
 // The records book (user, 2026-11-12): career and single-season player records and team records,
 // league-wide or for one school, across every season of the dynasty. Pure functions.
 import type { Dynasty } from './model';
+import { isOpenSlot, outsideName } from './outside';
 import { playerLines, RECORD_STATS, seasonView, statValue, type SeasonView, recText } from './derive';
 
 export interface CareerEntry { player: number; team: number; value: number; first: number; last: number }
@@ -40,10 +41,10 @@ export function teamRecords(d: Dynasty, team?: number, n = 5): TeamRecordList[] 
       if (v.done) allowed.push({ team: r.team, year, value: r.pa, note: `${(r.pa / (r.w + r.l)).toFixed(1)} a game` });
     }
     for (const g of v.games) {
-      if (g.vs === null || g.hs === null || g.visitor === null || g.home === null) continue;
+      if (g.vs === null || g.hs === null || isOpenSlot(g)) continue;
       for (const [t, us, them, opp] of [[g.visitor, g.vs, g.hs, g.home], [g.home, g.hs, g.vs, g.visitor]] as const) {
-        if (!mine(t)) continue;
-        const vs = `${score(us, them)} vs. ${d.teams[opp].school}`;
+        if (t === null || !mine(t)) continue;
+        const vs = `${score(us, them)} vs. ${opp !== null ? d.teams[opp].school : outsideName(d, g.outside!)}`;
         game.push({ team: t, year, value: us, note: vs });
         if (us > them) margin.push({ team: t, year, value: us - them, note: vs });
       }

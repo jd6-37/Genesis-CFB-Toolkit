@@ -15,7 +15,7 @@
 // Pure functions: each returns a new dynasty. Randomness is seeded, so the same choices give the
 // same offseason. The players before the offseason are kept so it can be started over.
 
-import { entryOf, newerRomMessage, readManifest } from '../manifest';
+import { entryOf, newerRomMessage, readManifest, seasonBaseProblem } from '../manifest';
 import { impactTable } from './impact';
 import { writeDynastySim, writeDynastyStats } from './seasonSim';
 import { creditCoachXp, startCarousel, xpCost } from './carousel';
@@ -1046,6 +1046,9 @@ export function seasonRom(d: Dynasty, season: DSeason, rom: Uint8Array, now = Da
   // H-033: a ROM whose manifest has a required entry this app doesn't know is newer than the app.
   const newer = newerRomMessage(readManifest(rom));
   if (newer) throw new Error(newer);
+  // H-078: v2.2.0-rc.18 to rc.22 can't start a season with a dynasty schedule.
+  const faulty = seasonBaseProblem(readManifest(rom));
+  if (faulty) throw new Error(faulty);
   const records: Uint8Array[] = [];
   const ovr: { off: number; def: number }[] = [];
   const nudges = simNudges(d, season.coach);

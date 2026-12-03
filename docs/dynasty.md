@@ -745,11 +745,16 @@ User: a step before the coaching carousel to spend the XP of the coaches with "I
 
 ## Hidden FCS / I-AA opponents (v2.2.0-rc.20 on)
 
-From v2.2.0-rc.20 the ROM's Real schedule has each team's games against schools outside the season teams. Those schools are hidden teams: team-table entries after the historic teams (2026: 170-253, 1994: 139-174 and 253), named in the manifest's `FCS1` block (claude.ai project handoff H-075).
+From v2.2.0-rc.20 the ROM's Real schedule has each team's games against schools outside the season teams. Those schools are hidden teams: team-table entries after the historic teams (2026: 170-253, 1994: 139-174 and 253), named in the manifest's `FCS1` block (claude.ai project handoff H-075). Code: `src/core/dynasty/outside.ts`.
 
 - **No tool lists them.** `setupTeamsOf` (`src/core/wide.ts`) is the manifest's Game Setup count (season and historic teams), not the team table's.
-- **The Real schedule** is read from the table the `FCS1` block points at (`readRealSchedule`, `src/core/dynasty/schedule.ts`). A dynasty's schedule is season teams only: the games against hidden teams are left out, so a team has a bye in that week.
-- **Not done yet:** a first season played on the plain ROM with the Real schedule has games against hidden teams in its save. The save reader reads a hidden team as no team, so such a game is in no record or schedule page.
+- **Only the first season has them** (user, 2026-12-03: the 2026 and 1994 starting schedules have the FCS / I-AA games; the schedules the app makes for later seasons never do). `readRealSchedule` reads the table the `FCS1` block points at; the games against hidden teams are the schedule's `outside` list (team, opponent's number, week, home or away). They move with their team when conferences are swapped in setup, and `scheduleSet` writes them into the season-one ROM's schedule as the ROM's own table has them.
+- **In a save** a hidden team's byte in the game list (past the season teams, below 254) is read as a game with one side `null` and `outside` = the hidden team's number. A slot still to be decided (a bowl, a playoff game) has no `outside`.
+- **Records:** a game against a hidden opponent counts in the season team's wins, losses, ties and points, never as a conference game; it counts toward a coach's regular-season goals, points allowed, and the team's records. The hidden team has no record, page or rank.
+- **Names:** the dynasty keeps the ROM's names (`Dynasty.outside`, "Furman (AA)", "UC Davis (FCS)"), set when it is made and when its ROM is upgraded. A dynasty without them shows "I-AA opponent" / "FCS opponent".
+- **Pages:** the Scores page and a team's schedule show the opponent with the ROM's generic logo for these schools and its name, without a link (`OutsideTeam`, `src/tools/dynasty/ui.tsx`); the result and next-game lines show the name. The logo is one more entry in the dynasty's art, after its teams (`teamArt`, `outsideArtOf` in `art.ts`): all hidden teams share it. A dynasty whose logos were loaded from an older ROM shows the name alone until its logos are updated from a ROM. The stories, the big games list and the series records are about games between season teams and leave these out.
+- **Checked in the emulator (2026-12-03, v2.2.0-rc.23 of both editions):** a Real schedule season played on the plain ROM and imported (43 such games in 1994, 127 in 2026; every team's record has every game it played); a season-one ROM built by the app with the outside games, played and imported (every regular-season game is the schedule's).
+- **v2.2.0-rc.18 to rc.22 can't be a dynasty's ROM for a season:** on them New Season with a dynasty schedule ends in a black screen (handoff H-078, fixed in rc.23). `seasonRom` refuses them (`seasonBaseProblem`, `src/core/manifest.ts`), and they are not in `KNOWN_BUILDS`.
 
 ## Walsh Report text areas
 
