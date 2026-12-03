@@ -16,7 +16,7 @@ import { withCoaches } from '../src/core/dynasty/coaches';
 import { confSetupOf, losesRealSchedule, setConferences } from '../src/core/dynasty/conferences';
 import { coachChanges, fillOpenJobs, openJobs, realScheduleNow, setupFire, setupHire, setupLock, setupSchedule, setupSwap, startSetup } from '../src/core/dynasty/setup';
 import { readRealSchedule, scheduleSet } from '../src/core/dynasty/schedule';
-import { entryOf, readManifest } from '../src/core/manifest';
+import { entryOf, readManifest, seasonBaseProblem } from '../src/core/manifest';
 import { seasonView } from '../src/core/dynasty/derive';
 import { seasonRom } from '../src/core/dynasty/offseason';
 import { readImpactTable } from '../src/core/dynasty/impact';
@@ -112,6 +112,8 @@ for (const path of [p26, p94].filter(Boolean)) {
   ok('coaches: fire, hire from the pool, swap, open jobs filled');
 
   // The season-1 ROM.
+  assert.equal(seasonBaseProblem(readManifest(rom)), null, 'not one of the builds that can\'t start a dynasty season (rc.18 to rc.22)');
+  assert.match(seasonBaseProblem({ ...readManifest(rom)!, serial: is94 ? 150 : 153 }) ?? '', /rc\.23 or later/);
   e = { ...e, coachSim: true };
   const out = seasonRom(e, e.seasons[0], rom);
   const at = scheduleAddress(out)!;
