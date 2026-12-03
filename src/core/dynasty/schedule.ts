@@ -10,6 +10,7 @@
 // conferences in a week both teams are free; the season finales go in the last week.
 
 import { INDEPENDENT, seasonView } from './derive';
+import { entryOf, readManifest } from '../manifest';
 import type { EditionId } from './edition';
 import { canonicalSchool, defaultRivalries, type Rivalry } from './rivalries';
 
@@ -513,23 +514,40 @@ export function checkSchedule(s: DSchedule, schools: string[], conf: number[], e
 // ---- the real schedule (setup, user 2026-11-20: "a simple team swap … and then still be able to use the real 2026
 // schedules (tulane and kentucky just swap schedules)")
 
-/** The ROM's real schedule (REALTAB, read by REALGEN's `lea REALTAB(pc),a2` at 0x211528), or null if it isn't there. */
-export function readRealSchedule(rom: Uint8Array, teams: number): DSchedule | null {
-  const at = 0x211528;
-  if (rom.length < at + 4 || rom[at] !== 0x45 || rom[at + 1] !== 0xfa) return null;
-  const tab = at + 2 + ((rom[at + 2] << 24) >> 16 | rom[at + 3]);
+/**
+ * The ROM's real schedule (REALTAB), or null if it isn't there: the table the manifest's FCS1 block points at (rc.20
+ * on; claude.ai project handoff H-075), else the one REALGEN's `lea REALTAB(pc),a2` at 0x211528 reads. From rc.20 the
+ * table also has each team's games against schools outside the season teams (hidden FCS / I-AA teams, numbers from the
+ * FCS1 block's first hidden team on). A dynasty's schedule is season teams only, so those games are left out here
+ * (`outside` counts them).
+ */
+export function readRealSchedule(rom: Uint8Array, teams: number): (DSchedule & { outside: number }) | null {
+  let tab = -1, hidden = 256;
+  const fcs = entryOf(readManifest(rom), 'FCS1');
+  if (fcs && fcs.address + 0x16 <= rom.length && String.fromCharCode(...rom.subarray(fcs.address, fcs.address + 4)) === 'FCS1') {
+    hidden = (rom[fcs.address + 6] << 8) | rom[fcs.address + 7];
+    tab = ((rom[fcs.address + 0xc] << 24) >>> 0) + (rom[fcs.address + 0xd] << 16) + (rom[fcs.address + 0xe] << 8) + rom[fcs.address + 0xf];
+  } else {
+    const at = 0x211528;
+    if (rom.length < at + 4 || rom[at] !== 0x45 || rom[at + 1] !== 0xfa) return null;
+    tab = at + 2 + ((rom[at + 2] << 24) >> 16 | rom[at + 3]);
+  }
+  if (tab <= 0 || tab >= rom.length) return null;
   const weeks = rom[tab];
   if (!(weeks >= 1 && weeks <= 14)) return null;
   const games: SchedGame[] = [];
-  let i = tab + 1;
+  let i = tab + 1, outside = 0;
   for (let w = 0; w < weeks; w++) {
     const n = rom[i++];
     for (let k = 0; k < n; k++, i += 2) {
-      if (rom[i] >= teams || rom[i + 1] >= teams || i + 1 >= rom.length) return null;
+      if (i + 1 >= rom.length) return null;
+      const out = (t: number) => t >= hidden && t <= 253;
+      if (out(rom[i]) !== out(rom[i + 1])) { outside++; continue; }
+      if (rom[i] >= teams || rom[i + 1] >= teams) return null;
       games.push({ week: w, visitor: rom[i], home: rom[i + 1] });
     }
   }
-  return { games, weeks, seed: 0, real: true };
+  return { games, weeks, seed: 0, real: true, outside };
 }
 
 /**

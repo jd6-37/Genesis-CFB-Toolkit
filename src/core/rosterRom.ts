@@ -5,7 +5,7 @@ import {
   type Attr, type Game, type GameInfo, type SlotDef,
 } from './rosterLayouts';
 import { isWideBw95 } from './romfile';
-import { seasonTeamCount, wideLayoutProblems, wideTeamCount } from './wide';
+import { seasonTeamCount, setupTeamsOf, wideLayoutProblems } from './wide';
 
 export interface Player {
   /** Jersey number byte as stored (BCD). Use jerseyNumber() to read it. */
@@ -92,7 +92,7 @@ export function openRosterRom(input: Uint8Array, inPlace = false, allTeams = fal
     const p = wideLayoutProblems(data);
     if (p.length) throw new Error(`This 4 MB Bill Walsh '95 ROM isn't laid out like the 2026 or 1994 Season Edition: ${p.join('; ')}.`);
   }
-  const count = wide ? (allTeams ? wideTeamCount(data) : seasonTeamCount(data)) : info.teamCount;
+  const count = wide ? (allTeams ? setupTeamsOf(data) : seasonTeamCount(data)) : info.teamCount;
   for (let i = 0; i < count; i++) {
     const block = u32(data, info.teamTable + 4 * i);
     if (block < 0x200 || block + 0x20 > data.length) throw new Error(`Team table entry ${i} is invalid.`);

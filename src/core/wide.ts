@@ -59,8 +59,21 @@ export function seasonTeamCount(d: Uint8Array): number {
   return k > 36 && k <= n ? k : n;
 }
 
-/** Every team Game Setup offers (season teams, then the historic teams): the team table's count. */
-export const setupTeamsOf = (d: Uint8Array) => (isWide(d) ? wideTeamCount(d) : 36);
+/** The manifest ("ELV1" at 0x2DFF00, src/core/manifest.ts): the word at +0x2E is the number of teams Game Setup offers. */
+const MANIFEST = 0x2dff00;
+
+/**
+ * Every team Game Setup offers (season teams, then the historic teams). The team table also has the hidden
+ * FCS / I-AA opponents of the Real schedule after them (rc.20 on; claude.ai project handoff H-075), which no tool
+ * lists: the count is the manifest's, and the team table's on a ROM without one.
+ */
+export function setupTeamsOf(d: Uint8Array): number {
+  if (!isWide(d)) return 36;
+  const n = wideTeamCount(d);
+  if (String.fromCharCode(...d.subarray(MANIFEST, MANIFEST + 4)) !== 'ELV1') return n;
+  const k = (d[MANIFEST + 0x2e] << 8) | d[MANIFEST + 0x2f];
+  return k >= teamsOf(d) && k <= n ? k : n;
+}
 
 // The tools ask this for every team and bit, and no tool rewrites the team table or the tables checked
 // above, so the answer is kept per buffer.
