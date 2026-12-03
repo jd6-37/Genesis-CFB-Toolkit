@@ -1514,3 +1514,13 @@ button.dy-tier { min-width: 44px; min-height: 44px; cursor: pointer; }
 .dy-tier-named { font-weight: 700; }
 .dy-tier-tip { position: absolute; left: 50%; bottom: calc(100% - var(--sp-1)); transform: translateX(-50%); z-index: 5; padding: var(--sp-1) var(--sp-2); background: var(--bar); color: var(--on-bar); font: 700 var(--fs-1)/1.4 var(--font-body); white-space: nowrap; }
 .dy .ui-table th.dy-tier-col, .dy .ui-table td.dy-tier-col { text-align: center; }
+
+/* The bowl picture (1994 dynasties, BowlsPage.tsx): the bowl's name over its two teams. */
+.dy-bowls { list-style: none; margin: 0 0 var(--sp-2); padding: 0; }
+.dy-bowls li { display: grid; gap: var(--sp-1); padding: var(--sp-2) 0; border-bottom: 2px solid var(--rule); font-size: var(--fs-3); }
+.dy-bowls li > span { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.dy-bowls li:last-child { border-bottom: 0; }
+.dy-bowl-name { font-size: var(--fs-2); font-weight: 700; color: var(--gray); }
+.dy-bowls-mine li { padding: var(--sp-2) var(--sp-3); border: 2px solid var(--rule-strong); margin-bottom: var(--sp-2); }
+.dy-bowls-mine li:last-child { border-bottom: 2px solid var(--rule-strong); }
+.dy-bowl-side { display: inline-flex; align-items: center; gap: var(--sp-2); }

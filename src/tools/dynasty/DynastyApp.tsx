@@ -1,5 +1,6 @@
 // The Dynasty section (/dynasty): a news site for the user's dynasty, kept in the browser, with its
 // own pages. Spec: docs/dynasty.md.
+import { BowlsPage } from './BowlsPage';
 import { needsRealLooks, withRealLooks } from '../../core/dynasty/realLooks';
 import { needsRedshirts, withRedshirts } from '../../core/dynasty/redshirts';
 import { freezeAwards, HEISMAN } from '../../core/dynasty/awards';
@@ -526,7 +527,7 @@ export default function DynastyApp({ toolkitHref }: { toolkitHref: string }) {
     if (page === 'start') return <GetStarted actions={startActions} busy={!!busy} />;
     if (page === 'manage' || !ctx) return <Manage d={d} art={art} list={list} busy={busy} note={note} actions={actions} focus={focus} ctx={ctx} up={up} />;
     switch (page) {
-      case 'scores': return arg === 'bracket' ? <CfpBracket /> : <Scores week={num} />;
+      case 'scores': return arg === 'bracket' ? <CfpBracket /> : arg === 'bowls' ? <BowlsPage /> : <Scores week={num} />;
       case 'standings': return <Standings />;
       case 'rankings': return <Rankings />;
       case 'teams': return <Teams />;

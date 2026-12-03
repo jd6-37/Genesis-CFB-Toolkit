@@ -43,9 +43,9 @@ import * as Off from '../src/core/dynasty/offseason';
 import * as Rec from '../src/core/dynasty/recruiting';
 import * as Sim from '../src/core/dynasty/sim';
 
-const [romPath, savePath] = process.argv.slice(2);
+const [romPath, savePath, preBowlsPath] = process.argv.slice(2);
 if (!romPath || !savePath) {
-  console.error('usage: tsx cli/dynasty94test.ts ELEVATED_1994 SAVE.srm');
+  console.error('usage: tsx cli/dynasty94test.ts ELEVATED_1994 SAVE.srm [PRE_BOWLS.srm]   (PRE_BOWLS: the same season, bowl week set and not played)');
   process.exit(2);
 }
 const rom = (await openRom(basename(romPath), new Uint8Array(readFileSync(romPath)))).data;
@@ -195,6 +195,29 @@ const imp = importSave(d0, srm);
 assert.equal(imp.warning, undefined);
 const d1 = imp.dynasty;
 const v = seasonView(d1, d1.seasons[0]);
+{
+  // The bowl picture (user, 2026-12-02): the app's projection is the ROM's own invitation rule (bowls94.py).
+  const Bowls = await import('../src/core/dynasty/bowls');
+  const filled = (p: NonNullable<ReturnType<typeof Bowls.bowlPicture>>) => { const all = p.games.flatMap((g) => [g.home, g.visitor]).filter((t): t is number => t !== null); return all.length === 38 && new Set(all).size === 38; };
+  const pic = Bowls.bowlPicture(d1, v);
+  assert.ok(pic && filled(pic), 'all 19 bowls filled, no team twice');
+  assert.equal(Bowls.bowlPicture({ ...d1, edition: '2026' } as typeof d1, { ...v, bowls: false }), null, 'no bowl picture without bowls');
+  let strict = 'not checked against a pre-bowls save (give one as the third argument)';
+  if (preBowlsPath) {
+    const dp = importSave(d0, new Uint8Array(readFileSync(preBowlsPath))).dynasty, vp = seasonView(dp, dp.seasons[0]);
+    const real = Bowls.bowlPicture(dp, vp)!, proj = Bowls.bowlPicture(dp, vp, true)!;
+    assert.ok(real.final && !proj.early && vp.games.filter((g) => g.week === vp.weeks - 1).every((g) => g.vs === null), 'the pre-bowls save: bowl week set, no bowl played');
+    const diff = real.games.flatMap((g, k) => (g.home !== proj.games[k].home || g.visitor !== proj.games[k].visitor ? [g.bowl] : []));
+    assert.deepEqual(diff, [], 'the projection after the regular season is the lineup the game set');
+    assert.ok(real.games.every((g) => Bowls.bowlOfTeam(real, g.home!) === real.games.indexOf(g)));
+    strict = 'the projection after the regular season = the 19 games the ROM set';
+  }
+  // During the season: a projection with every bowl filled, changing as the weeks go.
+  const mid = { ...v, games: v.games.map((g) => (g.week >= 6 ? { ...g, vs: null, hs: null } : g)) };
+  const early = Bowls.bowlPicture(d1, { ...mid, currentWeek: 6 }, true)!;
+  assert.ok(early.early && filled(early), 'a projection mid-season fills every bowl');
+  ok(`bowl picture: ${pic.final ? 'the save\'s lineup' : 'a projection'}; ${strict}`);
+}
 assert.ok(v.bowls && playoffSize(v) === 0, 'bowls, no playoff');
 assert.equal(weekName(v, 0), 'Week 0'); // Week 0 first, always (user, 2026-11-26)
 const post = v.weeks - 1 - v.lastRegularWeek; // 1: the bowls; 2: the SEC Championship Game, then the bowls (test31 on)
