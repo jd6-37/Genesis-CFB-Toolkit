@@ -634,9 +634,10 @@ if (tr) { const x = experienceOf(tr, y26, o5.startYear); assert.ok(x.label === '
 ok(`experience: 1L/2L for starting players, HS for recruits${tr ? ', TR for transfers' : ''}`);
 const walkons = o5.players.filter((p) => p.recruit?.stars === 0);
 const diamonds = walkons.filter((p) => (p.pot ?? 0) >= Off.DIAMOND_POT[0]);
-assert.ok(diamonds.length > 0 && diamonds.length < walkons.length * 0.08, `a few walk-ons are diamonds in the rough (${diamonds.length} of ${walkons.length})`);
+// Potential isn't by stars (2026-12-03): about 7% of walk-ons reach 85 by the draw (70 ± 10), and the diamonds (3%) on top.
+assert.ok(diamonds.length > walkons.length * 0.03 && diamonds.length < walkons.length * 0.2, `walk-ons with 85+ potential: the draw's share and the diamonds (${diamonds.length} of ${walkons.length})`);
 assert.ok(o5.players.filter((p) => p.recruit && p.recruit.stars > 0).every((p) => p.recruit!.year === o5.seasons[1].year), 'recruits keep their stars and class year');
-ok(`walk-ons: ${diamonds.length} of ${walkons.length} are diamonds in the rough; recruits keep their stars`);
+ok(`walk-ons: ${diamonds.length} of ${walkons.length} with 85+ potential; recruits keep their stars`);
 // Jersey numbers (numbers.ts): returning players keep theirs, new players pick best first from where their
 // position wears its numbers, nobody new shares one, and only computer teams' veterans may move to a single digit.
 {

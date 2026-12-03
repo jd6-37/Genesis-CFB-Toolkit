@@ -635,9 +635,6 @@ const STAR_BAND: Record<number, [number, number]> = { 5: [0.99, 1], 4: [0.9, 0.9
  * (247Sports composites: ~35 five-stars and ~350-400 four-stars a year among about 3,000 FBS signees).
  */
 export const POOL_STARS = [0.08, 0.27, 0.53, 0.11, 0.011]; // 1★ … 5★
-/** Potential range by stars (walk-ons 0). */
-// With the real star mix (2026-11-22) fewer recruits are blue chips, so each star level has a little more room to grow:
-// the league's supply of potential (and of 90+ ceilings) stays about where the earlier mix had it.
 /**
  * A diamond in the rough (user, 2026-11-12: "a few rare ones would be cool"): a walk-on with the potential
  * of a top recruit. He starts as weak as any walk-on and grows fast (development is a share of his room).
@@ -696,7 +693,7 @@ export function makeRecruit(d: Dynasty, tpl: RecruitTemplates, r: Rand, id: numb
       : clamp(Math.round((v - drop + 3 * gauss(r)) * 10) / 10, 0, 100);
   }
   const ovr = ovrOf({ pos, ratings });
-  const pot = stars === 0 && r() < R.diamondChance ? Math.round(between(r, R.diamondPotMin, R.diamondPotMax)) : drawPotential(r, stars);
+  const pot = stars === 0 && r() < R.diamondChance ? Math.round(between(r, R.diamondPotMin, R.diamondPotMax)) : drawPotential(r);
   const town = pick(r, tpl.towns);
   // White or Black by the position's share; names that fit, never a real player's full name.
   const black = r() < blackShare(pos);

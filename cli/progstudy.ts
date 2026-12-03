@@ -35,7 +35,12 @@ for (let seed = 1; seed <= Number(seedsArg); seed++) {
     }
     d = sim.runOffseason(d, seed * 7919 + k, {});
     const ovr = d.players.filter((p) => p.status === 'active').map((p) => p.ovr);
-    rows.push({ seed, season: k + 1, ovrMean: +mean(ovr).toFixed(2), ovrSd: +sd(ovr).toFixed(2), ovr85: ovr.filter((o) => o >= 85).length, ovr90: ovr.filter((o) => o >= 90).length });
+    // Where the talent is: 85+ players at the schools with 5 or 6 prestige stars (user, 2026-12-03: potential no longer by stars).
+    const pres = d.seasons[d.seasons.length - 1].prestige ?? [];
+    const top = new Set(pres.map((x, t) => ((x ?? 0) >= 5 ? t : -1)).filter((t) => t >= 0));
+    const act = d.players.filter((p) => p.status === 'active');
+    const ovr85Top = act.filter((p) => p.ovr >= 85 && p.team !== null && top.has(p.team)).length;
+    rows.push({ seed, season: k + 1, ovrMean: +mean(ovr).toFixed(2), ovrSd: +sd(ovr).toFixed(2), ovr85: ovr.filter((o) => o >= 85).length, ovr90: ovr.filter((o) => o >= 90).length, topSchools: top.size, ovr85Top });
     console.error(`seed ${seed} season ${k + 1}: ovr ${rows.at(-1).ovrMean}±${rows.at(-1).ovrSd} 85+ ${rows.at(-1).ovr85} 90+ ${rows.at(-1).ovr90}`);
   }
 }
@@ -61,6 +66,7 @@ const report = [
   line('end OVR', careers.map((c) => c.end)),
 ];
 const late = rows.filter((r) => r.season > Number(seasonsArg) / 2);
+report.push(`second half: 85+ at 5-6 star schools ${mean(late.map((r) => r.ovr85Top)).toFixed(0)} (${mean(late.map((r) => r.topSchools)).toFixed(1)} schools)`);
 report.push(`league, second half: ovr ${mean(late.map((r) => r.ovrMean)).toFixed(2)} ± ${mean(late.map((r) => r.ovrSd)).toFixed(2)}, 85+ ${mean(late.map((r) => r.ovr85)).toFixed(0)}, 90+ ${mean(late.map((r) => r.ovr90)).toFixed(0)}`);
 console.log(report.join('\n'));
 if (out) writeFileSync(out, JSON.stringify({ rules, rows, careers }));

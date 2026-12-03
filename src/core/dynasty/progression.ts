@@ -15,11 +15,13 @@ type Rand = () => number;
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const gauss = (r: Rand) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 
-/** Average potential by stars (5★ 74 … 1★ 66, walk-ons 64; ROM players with no stars 70). */
-const STAR_AVG: Record<number, number> = { 5: 74, 4: 72, 3: 70, 2: 68, 1: 66, 0: 64 };
-export function drawPotential(r: Rand, stars?: number): number {
-  const avg = stars === undefined ? POT_AVG : STAR_AVG[stars] ?? POT_AVG;
-  return clamp(Math.round(avg + POT_SD * gauss(r)), POT_MIN, 99);
+/**
+ * A player's potential: 70 on average for everyone. Not by stars (user, 2026-12-03: "I don't think that rating should be
+ * correlated with stars/ovr at all. Some guys are late bloomers"): stars come from a recruit's OVR, so a star tilt
+ * counted the same thing twice. (The rare walk-on with 85-99 potential is its own rule, makeRecruit's diamondChance.)
+ */
+export function drawPotential(r: Rand): number {
+  return clamp(Math.round(POT_AVG + POT_SD * gauss(r)), POT_MIN, 99);
 }
 
 /** × growth for his potential: 1 at 70; with potEffect 0.75, 1.75 at 99 and about 0.22 at 40. */
