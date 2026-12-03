@@ -121,7 +121,7 @@ const NAME_ENTRY = 2 + NAME_LEN;
 
 /** What the Rankings title font draws. */
 export const NAME_CHARS = "letters, numbers, spaces and - . & '";
-const ALLOWED = /^[A-Za-z0-9 .&'-]*$/;
+export const ALLOWED = /^[A-Za-z0-9 .&'-]*$/;
 
 export interface WideSeason {
   /** The 11 names as typed (no centering spaces). */

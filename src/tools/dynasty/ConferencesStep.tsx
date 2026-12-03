@@ -2,22 +2,43 @@
 // we can in toolkit, right? If not, build that (for 94 and 26)"): the Toolkit's conference editor on the new season's
 // conferences (src/core/dynasty/conferences.ts). Edits stay on the page until they're saved; saving a move or new
 // conference games makes a new schedule.
-import { Button, Modal, Note } from '../../ui';
+import { Button, Modal, Note, Tabs } from '../../ui';
 import { useState } from 'react';
-import { alignmentChanged, BOWL_TIES_1994, confChanged, confIssues, confLock, confSetupOf, setConferences, type ConfSetup } from '../../core/dynasty/conferences';
+import { alignmentChanged, confChanged, confIssues, confLock, confSetupOf, setConferences, type ConfSetup } from '../../core/dynasty/conferences';
+import { bowlEditorOn, bowlsOf, bowlTieOf } from '../../core/dynasty/bowlSetup';
 import { editionOf } from '../../core/dynasty/edition';
 import { INDEPENDENT } from '../../core/seasonWide';
 import { SeasonWide } from '../season/SeasonWide';
 import type { Dynasty } from '../../core/dynasty/model';
+import { BowlsStep } from './BowlEditor';
 import { href, useDyn } from './ui';
 
-export function ConferencesStep({ commit, busy, setup, warnReal }: {
+type StepProps = {
   commit: (d: Dynasty, done?: string) => Promise<void>; busy: boolean;
   /** In setup (SetupPage): no Next link; the first season's wording. */
   setup?: boolean;
   /** Whether these conferences end the season's real schedule (setup: warn before saving). */
   warnReal?: (next: ConfSetup) => boolean;
-}) {
+};
+
+/**
+ * The Conferences step. On a 1994 build with the bowl tables (bowlSetup.ts) it has two tabs, Conferences and Bowls;
+ * both stay mounted, so an unsaved change on one tab survives a look at the other.
+ */
+export function ConferencesStep(props: StepProps) {
+  const { d } = useDyn();
+  const [tab, setTab] = useState<'conf' | 'bowls'>('conf');
+  if (!bowlEditorOn(d)) return <Conferences {...props} />;
+  return (
+    <>
+      <Tabs label="Conferences and bowls" value={tab} onChange={setTab} tabs={[{ value: 'conf', label: 'Conferences' }, { value: 'bowls', label: 'Bowls', count: 19 }]} />
+      <div hidden={tab !== 'conf'}><Conferences {...props} /></div>
+      <div hidden={tab !== 'bowls'}><BowlsStep commit={props.commit} busy={props.busy} /></div>
+    </>
+  );
+}
+
+function Conferences({ commit, busy, setup, warnReal }: StepProps) {
   const { d } = useDyn();
   const season = d.seasons[d.seasons.length - 1];
   const ed = editionOf(d);
@@ -54,8 +75,9 @@ export function ConferencesStep({ commit, busy, setup, warnReal }: {
       games.
     </>
   ) : undefined;
+  const bowls = bowlsOf(d, season);
   const tag = ed.id === '1994'
-    ? (c: number) => (c < INDEPENDENT ? `Champion: ${BOWL_TIES_1994[c]}` : 'Independents')
+    ? (c: number) => { const tie = bowlTieOf(bowls, c); return c < INDEPENDENT ? (tie ? `Champion: ${tie}` : 'No bowl for its champion') : 'Independents'; }
     : undefined;
 
   return (

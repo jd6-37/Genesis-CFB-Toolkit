@@ -113,6 +113,18 @@ export const BOWLS_1994 = [
   'Las Vegas Bowl',
 ];
 
+/** The same 19 as the 1994 ROM names them (bowls94.py's BOWLS; 16 characters). */
+export const BOWL_ROM_NAMES = [
+  'Rose Bowl', 'Orange Bowl', 'Sugar Bowl', 'Cotton Bowl', 'Fiesta Bowl', 'Florida Citrus', 'Holiday Bowl', 'Gator Bowl', 'Peach Bowl',
+  'Sun Bowl', 'Hall of Fame', 'Freedom Bowl', 'Alamo Bowl', 'Copper Bowl', 'Aloha Bowl', 'Carquest Bowl', 'Liberty Bowl', 'Independence',
+  'Las Vegas Bowl',
+];
+/** A bowl's name on the app's pages: the season's own (bowlSetup.ts), the 1994 names spelled out as above. */
+export const bowlLabel = (b: { names: string[] } | undefined, k: number): string => {
+  const n = b?.names[k]?.trim();
+  return !n || n === BOWL_ROM_NAMES[k] ? BOWLS_1994[k] : n;
+};
+
 /** The 1994 bowl week (the season's last week, after the regular season), or -1. */
 export const bowlWeek = (v: SeasonView) => (v.bowls && v.save?.season?.postseason && v.weeks - 1 > v.lastRegularWeek ? v.weeks - 1 : -1);
 
@@ -120,7 +132,7 @@ export const bowlWeek = (v: SeasonView) => (v.bowls && v.save?.season?.postseaso
 export function bowlOf(v: SeasonView, g: SaveGame): string | null {
   if (g.week !== bowlWeek(v)) return null;
   const k = v.games.filter((x) => x.week === g.week).indexOf(g);
-  return BOWLS_1994[k] ?? null;
+  return k >= 0 && k < BOWLS_1994.length ? bowlLabel(v.season.bowls, k) : null;
 }
 
 /** Teams of a conference ordered as the game's standings: conference record, then record, then rank. */

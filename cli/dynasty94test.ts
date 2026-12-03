@@ -218,6 +218,70 @@ const v = seasonView(d1, d1.seasons[0]);
   assert.ok(early.early && filled(early), 'a projection mid-season fills every bowl');
   ok(`bowl picture: ${pic.final ? 'the save\'s lineup' : 'a projection'}; ${strict}`);
 }
+{
+  // The bowl editor's core (user, 2026-12-03; bowlSetup.ts): a season's own names, tie-ins, order and home / visitor.
+  const BS = await import('../src/core/dynasty/bowlSetup');
+  const Bowls = await import('../src/core/dynasty/bowls');
+  const def = BS.defaultBowls(d1);
+  assert.deepEqual(BS.bowlIssues(d1, def), []);
+  assert.equal(def.rows.length, 15); assert.equal(def.list.length, 5);
+  assert.deepEqual(Array.from({ length: 10 }, (_, c) => BS.bowlTieOf(def, c)), Conf.BOWL_TIES_1994, 'the conference tags are the 1994 tie-ins');
+  assert.deepEqual(def.rows.map((_, k) => BS.choosesAt(k)), [1, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+  const withBowls = (b: typeof def) => { const dd = { ...d1, seasons: [{ ...d1.seasons[0], bowls: b }] }; return { dd, vv: seasonView(dd, dd.seasons[0]) }; };
+  const proj = (b: typeof def) => { const { dd, vv } = withBowls(b); return Bowls.bowlPicture(dd, vv, true)!; };
+  const base = Bowls.bowlPicture(d1, v, true)!;
+  assert.deepEqual(proj(def), base, 'the 1994 bowls as a setup give the same picture');
+  const edit = (f: (b: typeof def) => void) => { const b: typeof def = JSON.parse(JSON.stringify(def)); f(b); return b; };
+  // Home and visitor exchanged: the same two teams.
+  const sw = proj(edit((b) => { b.rows[0].swap = true; b.top.swap = true; }));
+  assert.equal(sw.games[0].home, base.games[0].visitor); assert.equal(sw.games[0].visitor, base.games[0].home);
+  for (const k of BS.TOP_BOWLS) { assert.equal(sw.games[k].home, base.games[k].visitor); assert.equal(sw.games[k].visitor, base.games[k].home); }
+  assert.deepEqual(sw.games.slice(5), base.games.slice(5));
+  // A new name, and a tie-in moved: the Holiday takes the MAC's champion, so the Las Vegas gets another MAC team.
+  const mv = edit((b) => { b.names[10] = 'Outback Bowl'; b.rows[2].first = { kind: 'champ', conf: 8 }; });
+  const pm = proj(mv);
+  assert.equal(pm.games[10].bowl, 'Outback Bowl'); assert.equal(pm.games[5].bowl, 'Florida Citrus Bowl');
+  assert.equal(pm.games[6].home, base.games[18].visitor, 'the Holiday chooses before the Las Vegas');
+  assert.notEqual(pm.games[18].visitor, base.games[18].visitor);
+  assert.equal(d1.seasons[0].conf[pm.games[18].visitor!], 8);
+  assert.equal(BS.bowlTieOf(mv, 8), 'Holiday Bowl'); assert.equal(BS.bowlTieOf(mv, 7), null);
+  { const { vv } = withBowls(mv); const g = vv.games.filter((x) => x.week === bowlWeek(vv))[10]; if (g) assert.equal(bowlOf(vv, g), 'Outback Bowl'); }
+  // The order: a bowl moved up chooses earlier.
+  const up = edit((b) => { const [r] = b.rows.splice(14, 1); b.rows.splice(1, 0, r); });
+  assert.equal(up.rows[1].bowl, 17); assert.equal(BS.choosesAt(1), 6);
+  assert.ok(v.rank[proj(up).games[17].home!] < v.rank[base.games[17].home!], 'moved to 6th, the Independence gets a better-ranked team than at 19th');
+  // The team list, several conferences, anyone.
+  assert.ok(BS.isAnyone(def.rows[14].first) && !BS.isAnyone(def.rows[4].second));
+  assert.deepEqual(BS.changedBowls(def, mv), [6, 10]);
+  assert.deepEqual(BS.changedBowls(def, edit((b) => { b.top.hosts[2] = 9; b.names[3] = 'Lone Star Bowl'; })), [1, 3]);
+  // What can't be saved.
+  const bad = (f: (b: typeof def) => void, re: RegExp) => assert.match(BS.bowlIssues(d1, edit(f)).join(' | '), re);
+  bad((b) => { b.names[0] = 'The Grand Old Rose Bowl'; }, /at most 16/);
+  bad((b) => { b.names[1] = ''; }, /needs a name/);
+  bad((b) => { b.names[2] = 'Sugar!'; }, /only show/);
+  bad((b) => { b.rows[3].bowl = 5; }, /once/);
+  bad((b) => { b.rows[4].second = { kind: 'next', confs: [] }; }, /at least one conference/);
+  bad((b) => { b.rows[1].first = { kind: 'champ', conf: 10 }; }, /pick a conference/);
+  bad((b) => { b.list = []; }, /team list is empty/);
+  bad((b) => { b.top.confs = []; }, /pool needs/);
+  // Rotation: the next season exchanges home and visitor where the box is on, and only there.
+  const rot = edit((b) => { b.rows[4].rotate = true; b.top.rotate = true; });
+  const n1 = BS.nextBowls(rot), n2 = BS.nextBowls(n1);
+  assert.ok(n1.rows[4].swap && !n1.rows[5].swap && n1.top.swap && !n2.rows[4].swap && !n2.top.swap);
+  assert.deepEqual(BS.homeOf(n1.rows[4]), rot.rows[4].second); assert.deepEqual(BS.visitorOf(n1.rows[4]), rot.rows[4].first);
+  assert.equal(proj(n1).games[7].home, proj(rot).games[7].visitor);
+  // Saving: locked once the season has a save; off until a build has the tables.
+  assert.match(BS.bowlLock(d1) ?? '', /bowls/);
+  assert.throws(() => BS.setBowls(d1, mv));
+  const fresh = { ...d1, seasonOneRom: true, seasons: [{ ...d1.seasons[0], imports: [] }] } as typeof d1;
+  const saved = BS.setBowls(fresh, mv);
+  assert.equal(saved.seasons[0].bowls!.names[10], 'Outback Bowl');
+  assert.equal(BS.setBowls(saved, def).seasons[0].bowls, undefined, 'back to the 1994 bowls: nothing kept');
+  assert.equal(BS.setBowls(fresh, def), fresh);
+  assert.equal(BS.BOWL_EDITOR_FROM, null); assert.equal(BS.bowlEditorOn(d1), false);
+  assert.equal(BS.bowlEditorOn(d1, 1), !!d1.seasons[0].romBuild);
+  ok('bowl setup: the 1994 bowls as a table, edits (names, tie-ins, order, home and visitor), rotation, the rules');
+}
 assert.ok(v.bowls && playoffSize(v) === 0, 'bowls, no playoff');
 assert.equal(weekName(v, 0), 'Week 0'); // Week 0 first, always (user, 2026-11-26)
 const post = v.weeks - 1 - v.lastRegularWeek; // 1: the bowls; 2: the SEC Championship Game, then the bowls (test31 on)
