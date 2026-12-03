@@ -11,6 +11,7 @@ import { rivalryOf } from './rivalries';
 import { fromBase64, type Dynasty, type OffseasonEvent } from './model';
 import { readDynastySave, type DynastySave, type SaveGame } from './save';
 import { goalsFor, hotSeat, regularRecord, tenure } from './carousel';
+import { rated, starWord } from './recruitTier';
 
 export interface Story {
   id: string;
@@ -578,7 +579,7 @@ export function offseasonStories(d: Dynasty, events: OffseasonEvent[], year: num
       const mine = d.userTeams.includes(e.team);
       const lost = e.flipFrom !== undefined && d.userTeams.includes(e.flipFrom);
       const id = `${year}-commit-${rs.week}-${q.id}`;
-      const what = `${q.from !== null ? 'transfer ' : ''}${q.stars ? STAR(q.stars) : ''} ${p.pos} ${p.first} ${p.last}`.replace(/\s+/g, ' ').trim();
+      const what = `${q.from !== null ? 'transfer ' : ''}${q.stars ? starWord(d, q.stars) : ''} ${p.pos} ${p.first} ${p.last}`.replace(/\s+/g, ' ').trim();
       out.push({ id, kind: 'commit', week: 0, weight: 74 - i * 3 + (mine || lost ? 12 : 0), teams: e.flipFrom !== undefined ? [e.team, e.flipFrom] : [e.team],
         headline: e.flipFrom !== undefined ? `${what} flips from ${name(e.flipFrom)} to ${name(e.team)}` : pick(id, [`${what} commits to ${name(e.team)}`, `${name(e.team)} lands ${what}`]),
         dek: `${q.from !== null ? `He leaves ${name(q.from)} after the season.` : `From ${p.hometown}${p.state && p.state !== 'Non-US' ? `, ${p.state}` : ''}.`} Week ${rs.week} of recruiting.` });
@@ -592,13 +593,13 @@ export function offseasonStories(d: Dynasty, events: OffseasonEvent[], year: num
     out.push({
       id: `${year}-class-1`, kind: 'champion', week: 0, weight: 90, teams: [c.team, ...(classes[1] ? [classes[1].team] : [])],
       headline: `${name(c.team)} signs the No. 1 class`,
-      dek: `${c.signed} signees, ${mine.filter((s) => s.stars === 5).length} of them 5-star and ${mine.filter((s) => s.stars === 4).length} 4-star. ${classes[1] ? `${name(classes[1].team)} is second.` : ''}`.trim(),
+      dek: `${c.signed} signees, ${mine.filter((s) => s.stars === 5).length} of them ${starWord(d, 5)} and ${mine.filter((s) => s.stars === 4).length} ${starWord(d, 4)}. ${classes[1] ? `${name(classes[1].team)} is second.` : ''}`.trim(),
     });
   }
   const top = signed.slice().sort((a, b) => b.stars - a.stars || b.ovr - a.ovr).slice(0, 3);
   top.forEach((s, i) => out.push({
     id: `${year}-recruit-${s.player}`, kind: 'leader', week: 0, weight: 70 - i * 5, teams: [s.team],
-    headline: `${STAR(s.stars)} ${who(s.player)} signs with ${name(s.team)}`,
+    headline: `${rated(d, s.stars, who(s.player))} signs with ${name(s.team)}`,
     dek: `From ${pl(s.player).hometown}${pl(s.player).state && pl(s.player).state !== 'Non-US' ? `, ${pl(s.player).state}` : ''}, one of the top recruits of the ${year + 1} class.`,
   }));
   const pros = events.filter((e): e is Extract<OffseasonEvent, { kind: 'graduated' | 'pro' | 'returns' }> => e.kind === 'pro').sort((a, b) => b.ovr - a.ovr).slice(0, 3);

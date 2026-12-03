@@ -4,6 +4,8 @@
 // caps of his next two schools in front of him; then your board's prospects who went elsewhere and any flips away
 // from you; else "No new commits".
 
+import { starShort, usesTiers } from '../../core/dynasty/recruitTier';
+import { TierIcon } from './RecruitTier';
 import { recruitPos } from '../../core/dynasty/offseason';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -134,7 +136,7 @@ function WeekResults({ news, title, none, onClose }: { news: WeekNews; title: st
           <div className="dy-ww-who">
             <p className="dy-ww-kicker">Commits to {d.teams[team].school}</p>
             <h3>{playerName(p.player)}</h3>
-            <p className="dy-ww-line"><span className="dy-ww-stars" aria-label={`${p.stars} stars`}>{'★'.repeat(p.stars)}</span> {recruitPos(p.player.pos)}{isTransfer(p) ? `, ${p.player.cls} transfer` : ''}</p>
+            <p className="dy-ww-line">{usesTiers(d) ? <TierIcon stars={p.stars} name /> : <span className="dy-ww-stars" aria-label={`${p.stars} stars`}>{'★'.repeat(p.stars)}</span>} {recruitPos(p.player.pos)}{isTransfer(p) ? `, ${p.player.cls} transfer` : ''}</p>
             <p className="dy-ww-ovr"><span>OVR</span>{p.player.ovr}</p>
             {(() => { const s = surpriseOf(p); return s.kind ? <p><SurpriseTag s={{ kind: s.kind, by: Math.abs(p.player.ovr - estOvrOf(p)) }} /></p> : null; })()}
             <p className="dy-dim">{isTransfer(p) && fromLine(d, p) ? `From ${fromLine(d, p)}. ` : ''}{hometownText(p.player)}. {heightText(p.player.heightIn)}, {p.player.weight} lb</p>
@@ -158,7 +160,7 @@ function WeekResults({ news, title, none, onClose }: { news: WeekNews; title: st
             {news.elsewhere.slice(0, 8).map(({ p: q, to, from, flipped }) => (
               <li key={`${q.id}-${from}`} className={flipped ? 'dy-ww-flip' : undefined}>
                 <TeamMark team={to} size={28} />
-                <span><strong>{q.stars}★ {recruitPos(q.player.pos)} {playerName(q.player)}</strong>{flipped ? ` flipped from ${d.userTeams.length > 1 ? d.teams[from].school : 'you'} to ${d.teams[to].school}` : ` ${d.userTeams.length > 1 ? `(${d.teams[from].school}'s board) ` : ''}committed to ${d.teams[to].school}`}</span>
+                <span><strong>{`${starShort(d, q.stars)} ${recruitPos(q.player.pos)}`.trim()} {playerName(q.player)}</strong>{flipped ? ` flipped from ${d.userTeams.length > 1 ? d.teams[from].school : 'you'} to ${d.teams[to].school}` : ` ${d.userTeams.length > 1 ? `(${d.teams[from].school}'s board) ` : ''}committed to ${d.teams[to].school}`}</span>
               </li>
             ))}
           </ul>

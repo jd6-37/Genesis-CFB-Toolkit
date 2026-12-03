@@ -1,5 +1,6 @@
 // Offseason rules (user, 2026-11-12): every number the computer's offseason uses, behind a spoiler warning,
 // with each section's reset, a reset for everything, and rules files to move them between dynasties.
+import { tierOf, usesTiers } from '../../core/dynasty/recruitTier';
 import { hasRedshirts } from '../../core/dynasty/redshirts';
 import { Button, Check, Confirm, Modal, Note, PageHead, SubHead } from '../../ui';
 import { useRef, useState } from 'react';
@@ -37,8 +38,15 @@ const showDefault = (f: RuleField, v: number | number[]) =>
 
 const securityText = (n: number) => (n === 5 ? '5, real life' : n === 10 ? '10, nobody is fired' : n === 0 ? '0, hot seats everywhere' : String(n));
 
+/** A per-star rule's label in a 1994 dynasty: "4★" → "All-State"; the two unrated levels keep a number to tell them apart. */
+const tierItem = (label?: string): string | undefined => {
+  const m = label?.match(/^(\d)★$/);
+  return m ? tierOf(Number(m[1]))?.name ?? `Unrated (${m[1]})` : label;
+};
+
 export function Rules({ actions, busy }: { actions: OffseasonActions; busy: string | null }) {
   const { d } = useDyn();
+  const tiers = usesTiers(d);
   const DEFAULT_RULES = defaultRules(d);
   // The 1994 edition has no transfer portal: its numbers aren't shown (they stay in the rules file).
   const portal = hasTransfers(d);
@@ -195,9 +203,9 @@ export function Rules({ actions, busy }: { actions: OffseasonActions; busy: stri
                   <div className="dy-rule-label">
                     <span>{f.label}</span>
                     {changed && <span className="dy-rule-flag">changed</span>}
-                    <span className="dy-small dy-dim">{f.help ? `${f.help} ` : ''}Default {showDefault(f, def)}.</span>
+                    <span className="dy-small dy-dim">{f.help ? `${tiers ? f.help.replace('By stars.', 'By rating (the two unrated levels apart).').replace('of the same stars', 'of the same rating') : f.help} ` : ''}Default {showDefault(f, def)}.</span>
                   </div>
-                  <div className="dy-rule-inputs">{Array.isArray(v) ? v.map((x, i) => input(x, i, f.items?.[i])) : input(v)}</div>
+                  <div className="dy-rule-inputs">{Array.isArray(v) ? v.map((x, i) => input(x, i, tiers ? tierItem(f.items?.[i]) : f.items?.[i])) : input(v)}</div>
                 </div>
               );
             })}

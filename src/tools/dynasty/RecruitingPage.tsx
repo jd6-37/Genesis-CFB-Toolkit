@@ -13,6 +13,8 @@ import { playerName } from '../../core/dynasty/derive';
 import { GROUP_COLUMNS, type Attr } from '../../core/rosterLayouts';
 import { rulesOf } from '../../core/dynasty/rules';
 import { hasTransfers } from '../../core/dynasty/edition';
+import { TIER_STARS, starShort, tierOf, usesTiers } from '../../core/dynasty/recruitTier';
+import { Rating, TierIcon } from './RecruitTier';
 import { academicGrade, academicsOf, gradeOf } from '../../core/dynasty/academics';
 import { conferencePrestige } from '../../core/dynasty/confPrestige';
 import { costOf, interestRank, isTransfer, newOffers, nilRoom, nilSuggest, offerCap, offersOut, pipelineStates, pitchesOf, planCost, pointCost, valueOf, withdrawOffer } from '../../core/dynasty/recruiting';
@@ -28,7 +30,8 @@ import { CompareWindow } from './CompareWindow';
 import { SurpriseTag, WeekWindow, signingNews, weekNews, type WeekKind, type WeekNews, type WeekPhase } from './WeekWindow';
 
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
-const starText = (n: number) => `${n}★`;
+/** "4★ QB" (2026) or "All-State QB" / "QB" (1994). */
+const ratedPos = (d: Dynasty, p: Prospect) => `${starShort(d, p.stars)} ${recruitPos(p.player.pos)}`.trim();
 
 /** The pitches (user, 2026-11-12: his interests stay hidden; a pitch shows whether it matched). */
 const PITCH: Record<PitchKey, string> = { pt: 'Playing time', prestige: 'Program prestige', conference: 'Conference prestige', home: 'Close to home', academics: 'Academics', contender: 'Championship contender', nil: 'NIL opportunities' };
@@ -415,7 +418,7 @@ function BoardTab({ hub, board, commits, toProspects }: { hub: Hub; board: Prosp
         <Note kind={thisWeek.some((l) => l.team === team) ? 'ok' : 'info'}>
           Week {rs.week}: {thisWeek.length === 0 ? 'nobody committed to you.' : thisWeek.map((l) => {
             const p = byId.get(l.prospect)!;
-            return `${playerName(p.player)} (${starText(p.stars)} ${recruitPos(p.player.pos)}) ${l.flipFrom === team ? `flipped to ${d.teams[l.team].school}` : l.flipFrom !== undefined ? `flipped to you from ${d.teams[l.flipFrom].school}` : 'committed to you'}`;
+            return `${playerName(p.player)} (${ratedPos(d, p)}) ${l.flipFrom === team ? `flipped to ${d.teams[l.team].school}` : l.flipFrom !== undefined ? `flipped to you from ${d.teams[l.flipFrom].school}` : 'committed to you'}`;
           }).join('; ') + '.'} {rs.log.filter((l) => l.week === rs.week).length} commitments across the country.
         </Note>
       )}
@@ -427,10 +430,10 @@ function BoardTab({ hub, board, commits, toProspects }: { hub: Hub; board: Prosp
               <>
                 <div className="dy-list-head">
                   <SubHead>Your board</SubHead>
-                  <Select label="Sort" value={sort} onChange={setSort} options={[{ value: 'interest', label: 'Interest in you' }, { value: 'stars', label: 'Stars' }, { value: 'pos', label: 'Position' }, { value: 'points', label: 'Points this week' }]} />
+                  <Select label="Sort" value={sort} onChange={setSort} options={[{ value: 'interest', label: 'Interest in you' }, { value: 'stars', label: usesTiers(d) ? 'Recruit rating' : 'Stars' }, { value: 'pos', label: 'Position' }, { value: 'points', label: 'Points this week' }]} />
                 </div>
                 <Table className="dy-board-table">
-                  <thead><tr><th className="ui-left">Prospect</th><th className="ui-left">Pos</th><th className="dy-wide">Stars</th><th className="ui-left dy-wide">From</th><th className="ui-left">You</th><th className="ui-left dy-col-meter">Interest in you</th><th className="ui-left dy-wide">Pitch</th>{rs.nil && <th className="dy-wide">Ask</th>}<th>Points</th></tr></thead>
+                  <thead><tr><th className="ui-left">Prospect</th><th className="ui-left">Pos</th><th className="dy-wide">{usesTiers(d) ? 'Rating' : 'Stars'}</th><th className="ui-left dy-wide">From</th><th className="ui-left">You</th><th className="ui-left dy-col-meter">Interest in you</th><th className="ui-left dy-wide">Pitch</th>{rs.nil && <th className="dy-wide">Ask</th>}<th>Points</th></tr></thead>
                   <tbody>
                     {rows.map((p) => {
                       const i = rank(p);
@@ -441,7 +444,7 @@ function BoardTab({ hub, board, commits, toProspects }: { hub: Hub; board: Prosp
                         <tr key={p.id} className={cur?.id === p.id ? 'ui-row-mine dy-row-pick' : 'dy-row-pick'} onClick={rowPick(() => pick(p.id))}>
                           <td className="ui-left"><Button variant="link" strong onClick={() => pick(p.id)}>{playerName(p.player)}</Button>{offered && <span className="dy-chip">Offered</span>}{isTransfer(p) && <span className="dy-chip">{p.player.cls} Transfer</span>}</td>
                           <td className="ui-left">{recruitPos(p.player.pos)}</td>
-                          <td className="dy-wide">{p.stars}★</td>
+                          <td className="dy-wide"><Rating d={d} stars={p.stars} /></td>
                           <td className="ui-left dy-wide">{stateCode(p.player.state) || '-'}</td>
                           <td className="ui-left">{i < 0 ? '-' : ordinal(i + 1)}</td>
                           <td className="ui-left dy-col-meter"><span className="dy-meter-cell"><Meter value={share(R, p, team)} label={`${playerName(p.player)}'s interest in you`} /><span>{pct(share(R, p, team))}</span></span></td>
@@ -464,7 +467,7 @@ function BoardTab({ hub, board, commits, toProspects }: { hub: Hub; board: Prosp
           <SubHead>Committed to you</SubHead>
           <ul className="dy-commit-list">
             {commits.slice().sort((a, b) => b.stars - a.stars).map((p) => (
-              <li key={p.id}><Headshot p={p.player} size={40} plain /><span><span className="dy-strong">{playerName(p.player)}</span><br /><span className="dy-small dy-dim">{starText(p.stars)} {recruitPos(p.player.pos)}{fromText(d, p) ? `, ${clsLabel(p.player)} transfer from ${fromText(d, p)}` : `, ${hometownText(p.player)}`}</span></span><span className="dy-ovr">{ovrText(p, scoutLevel(rs, team, p))}</span></li>
+              <li key={p.id}><Headshot p={p.player} size={40} plain /><span><span className="dy-strong">{playerName(p.player)}</span><br /><span className="dy-small dy-dim">{ratedPos(d, p)}{fromText(d, p) ? `, ${clsLabel(p.player)} transfer from ${fromText(d, p)}` : `, ${hometownText(p.player)}`}</span></span><span className="dy-ovr">{ovrText(p, scoutLevel(rs, team, p))}</span></li>
             ))}
           </ul>
         </>
@@ -531,7 +534,7 @@ function ProspectCard({ p, hub }: { p: Prospect; hub: Hub }) {
         <Headshot p={p.player} size={84} plain />
         <div className="dy-card-who">
           <h4>{playerName(p.player)}</h4>
-          <p><b>{sight.arch(p)}</b> {recruitPos(p.player.pos)}, {p.stars} {p.stars === 1 ? 'star' : 'stars'}. {heightText(p.player.heightIn)}, {p.player.weight} lb</p>
+          <p><b>{sight.arch(p)}</b> {recruitPos(p.player.pos)}{usesTiers(d) ? (tierOf(p.stars) ? <>, <TierIcon stars={p.stars} name />. </> : '. ') : `, ${p.stars} ${p.stars === 1 ? 'star' : 'stars'}. `}{heightText(p.player.heightIn)}, {p.player.weight} lb</p>
           <p className="dy-dim">{p.from === team ? `${clsLabel(p.player)}. Left your team for the transfer portal` : `${fromText(d, p) ? `${clsLabel(p.player)} transfer from ${fromText(d, p)}. ` : ''}${hometownText(p.player)}`}</p>
         </div>
         <div className="dy-card-ovr"><span>OVR</span><b title={lv >= 2 ? undefined : 'Scout him in full to learn his OVR'}>{lv >= 2 ? p.player.ovr : '?'}</b></div>
@@ -707,10 +710,12 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
             <div className="dy-filters2">
               <Field label="Search" type="search" value={q} placeholder="Name or hometown" onChange={reset(setQ)} />
               <Select label="Position" value={pos} onChange={reset(setPos)} options={[{ value: '', label: 'All positions' }, ...RECRUIT_POSITIONS.map((x) => ({ value: x, label: x }))]} />
-              <Select label="Stars" value={minStars} onChange={reset(setMinStars)} options={[{ value: '0', label: 'Any' }, ...[5, 4, 3, 2].map((x) => ({ value: String(x), label: `${x} and up` }))]} />
+              {usesTiers(d)
+                ? <Select label="Recruit rating" value={minStars} onChange={reset(setMinStars)} options={[{ value: '0', label: 'Everyone' }, ...TIER_STARS.map((x) => ({ value: String(x), label: x === 5 ? tierOf(x)!.name : `${tierOf(x)!.name} and up` }))]} />
+                : <Select label="Stars" value={minStars} onChange={reset(setMinStars)} options={[{ value: '0', label: 'Any' }, ...[5, 4, 3, 2].map((x) => ({ value: String(x), label: `${x} and up` }))]} />}
               {!portal && <Select label="From" value={kind} onChange={reset(setKind)} options={hasTransfers(d) ? [{ value: 'all', label: 'High school and portal' }, { value: 'hs', label: 'High school' }, { value: 'portal', label: 'Transfer portal' }, { value: 'near', label: `Close to ${school}` }] : [{ value: 'all', label: 'High school' }, { value: 'near', label: `Close to ${school}` }]} />}
               <Select label="State" value={state} onChange={reset(setState)} options={[{ value: '', label: 'All states' }, { value: 'home', label: 'In state and pipelines' }, { value: 'pipeline', label: 'Your pipeline states' }, ...states.map((x) => ({ value: x, label: `${x}${pipeSet.has(x) ? ' (pipeline)' : ''}` }))]} />
-              <Select label="Sort" value={sort} onChange={(k) => { setSort(k); setAsc(TEXT_SORTS.includes(k)); setCount(30); }} options={[{ value: 'stars', label: 'Stars' }, { value: 'interest', label: 'Interest in you' }, { value: 'ovr', label: 'OVR (known)' }, { value: 'name', label: 'Name' }, { value: 'pos', label: 'Position' }, { value: 'from', label: portal ? 'Left' : 'Hometown' }, { value: 'leader', label: 'Leader' }, { value: 'arch', label: 'Type' }, ...SORT_RATINGS.map((a) => ({ value: a, label: a }))]} />
+              <Select label="Sort" value={sort} onChange={(k) => { setSort(k); setAsc(TEXT_SORTS.includes(k)); setCount(30); }} options={[{ value: 'stars', label: usesTiers(d) ? 'Recruit rating' : 'Stars' }, { value: 'interest', label: 'Interest in you' }, { value: 'ovr', label: 'OVR (known)' }, { value: 'name', label: 'Name' }, { value: 'pos', label: 'Position' }, { value: 'from', label: portal ? 'Left' : 'Hometown' }, { value: 'leader', label: 'Leader' }, { value: 'arch', label: 'Type' }, ...SORT_RATINGS.map((a) => ({ value: a, label: a }))]} />
               {pos && <Select label="Type" value={arch} onChange={reset(setArch)} options={[{ value: '', label: 'Every type' }, ...ARCHETYPES[ARCH_GROUP[ratingPos(pos)]].map((a) => ({ value: a.name, label: a.name }))]} />}
               <div className="dy-minrating">
                 <Select label="Min rating" value={minAttr} onChange={(v) => reset(setMinAttr)(v as Attr | '')} options={[{ value: '', label: 'None' }, ...(pos ? attrsOf(ratingPos(pos)).filter((a) => a !== 'Weight') : SORT_RATINGS).map((a) => ({ value: a, label: ratingLabel(ratingPos(pos || 'QB'), a) }))]} />
@@ -721,7 +726,7 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
             </div>
             <p className="dy-small dy-dim"><span className="dy-r-est">Gray ratings</span> are estimates; <span className="dy-r-known">the rest</span> are scouted. {list.length.toLocaleString('en-US')} uncommitted {portal ? 'portal players' : 'prospects'}.{hub.full ? ` Your board is full (${R.boardSize}).` : ''}</p>
             <Table className="dy-prospect-table">
-              <thead><tr>{head('name', 'Prospect', 'ui-left')}{head('pos', 'Pos', 'ui-left')}{head('stars', 'Stars')}{head('from', 'Hometown or school', 'ui-left dy-wide')}{head('ovr', 'OVR')}{cols.map((a) => <Fragment key={a}>{head(a, abbr(ratingPos(pos), a))}</Fragment>)}{head('interest', 'Interest in you', 'ui-left dy-col-meter')}{head('leader', 'Leader', 'ui-left dy-wide')}<th /></tr></thead>
+              <thead><tr>{head('name', 'Prospect', 'ui-left')}{head('pos', 'Pos', 'ui-left')}{head('stars', usesTiers(d) ? 'Rating' : 'Stars')}{head('from', 'Hometown or school', 'ui-left dy-wide')}{head('ovr', 'OVR')}{cols.map((a) => <Fragment key={a}>{head(a, abbr(ratingPos(pos), a))}</Fragment>)}{head('interest', 'Interest in you', 'ui-left dy-col-meter')}{head('leader', 'Leader', 'ui-left dy-wide')}<th /></tr></thead>
               <tbody>
                 {list.slice(0, count).map((p) => {
                   const lead = interestRanking(p)[0];
@@ -730,7 +735,7 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
                     <tr key={p.id} className={cur?.id === p.id ? 'ui-row-mine dy-row-pick' : onBoard(p) ? 'dy-row-pick dy-row-muted' : 'dy-row-pick'} onClick={rowPick(() => { setSel(p.id); setShown(true); })}>
                       <td className="ui-left"><Button variant="link" strong onClick={() => { setSel(p.id); setShown(true); }}>{playerName(p.player)}</Button>{!portal && isTransfer(p) && <span className="dy-chip">{p.player.cls} Transfer</span>}<br /><span className="dy-small dy-dim">{sight.arch(p)}</span></td>
                       <td className="ui-left">{recruitPos(p.player.pos)}</td>
-                      <td>{p.stars}★</td>
+                      <td><Rating d={d} stars={p.stars} /></td>
                       <td className="ui-left dy-wide">{isTransfer(p) && fromText(d, p)
                         ? <span className="dy-from">{p.from !== null && !p.fcs && <TeamMark team={p.from} size={18} />}<span><b>{fromText(d, p)}</b> ({clsLabel(p.player)})</span></span>
                         : hometownText(p.player)}{tag && <span className="dy-small dy-dim"> {tag.split(',')[0]}</span>}</td>
@@ -929,15 +934,17 @@ function ClassesTab({ team }: { team: number }) {
             {!all && trows.length > 25 && <Button variant="quiet" onClick={() => setAll(true)}>Show all {trows.length} schools</Button>}
           </>
         ) : <>
-        <p className="dy-small dy-dim">Commitments only, ranked by class points ({[5, 4, 3, 2].map((s) => `${s} stars ${STAR_POINTS[s]}`).join(', ')}). Pick a school to see its class.</p>
+        <p className="dy-small dy-dim">Commitments only, ranked by class points ({usesTiers(d) ? `${TIER_STARS.map((s) => `${tierOf(s)!.name} ${STAR_POINTS[s]}`).join(', ')}, unrated ${STAR_POINTS[2]} or less` : [5, 4, 3, 2].map((s) => `${s} stars ${STAR_POINTS[s]}`).join(', ')}). Pick a school to see its class.</p>
         <Table figures>
-          <thead><tr><th>Rank</th><th className="ui-left">School</th><th>Commits</th><th className="dy-wide">5★</th><th className="dy-wide">4★</th><th className="dy-wide">3★</th><th className="dy-wide">2★ or less</th><th className="dy-wide">Transfers</th><th>Points</th></tr></thead>
+          <thead><tr><th>Rank</th><th className="ui-left">School</th><th>Commits</th>{usesTiers(d)
+            ? <>{TIER_STARS.map((x) => <th key={x} className="dy-wide dy-tier-col"><TierIcon stars={x} /></th>)}<th className="dy-wide dy-tier-col">Others</th></>
+            : <><th className="dy-wide">5★</th><th className="dy-wide">4★</th><th className="dy-wide">3★</th><th className="dy-wide">2★ or less</th></>}{hasTransfers(d) && <th className="dy-wide">Transfers</th>}<th>Points</th></tr></thead>
           <tbody>
             {list.map((r) => (
               <tr key={r.t} className={r.t === team ? 'ui-row-mine' : undefined}>
                 <td>{place(r.t)}</td>
                 <td className="ui-left"><Button variant="link" strong={r.t === sel} onClick={() => setSel(r.t)}>{d.teams[r.t].school}</Button></td>
-                <td>{r.n}</td><td className="dy-wide">{r.s5 || ''}</td><td className="dy-wide">{r.s4 || ''}</td><td className="dy-wide">{r.s3 || ''}</td><td className="dy-wide">{r.s2 || ''}</td><td className="dy-wide">{r.tr || ''}</td><td>{r.pts}</td>
+                <td>{r.n}</td>{[r.s5, r.s4, r.s3, r.s2].map((x, i) => <td key={i} className={usesTiers(d) ? 'dy-wide dy-tier-col' : 'dy-wide'}>{x || ''}</td>)}{hasTransfers(d) && <td className="dy-wide">{r.tr || ''}</td>}<td>{r.pts}</td>
               </tr>
             ))}
           </tbody>
@@ -954,7 +961,7 @@ function ClassesTab({ team }: { team: number }) {
           {commits.length === 0 ? <p className="dy-card-pad dy-dim">No commitments yet.</p> : (
             <ul className="dy-commit-list dy-card-pad">
               {commits.map((p) => (
-                <li key={p.id}><Headshot p={p.player} size={40} plain /><span><span className="dy-strong">{playerName(p.player)}</span><br /><span className="dy-small dy-dim">{starText(p.stars)} {recruitPos(p.player.pos)}{fromText(d, p) ? `, ${clsLabel(p.player)} transfer from ${fromText(d, p)}` : `, ${hometownText(p.player)}`}</span></span><span className="dy-ovr">{ovrText(p, scoutLevel(rs, team, p))}</span></li>
+                <li key={p.id}><Headshot p={p.player} size={40} plain /><span><span className="dy-strong">{playerName(p.player)}</span><br /><span className="dy-small dy-dim">{ratedPos(d, p)}{fromText(d, p) ? `, ${clsLabel(p.player)} transfer from ${fromText(d, p)}` : `, ${hometownText(p.player)}`}</span></span><span className="dy-ovr">{ovrText(p, scoutLevel(rs, team, p))}</span></li>
               ))}
             </ul>
           )}
@@ -965,7 +972,7 @@ function ClassesTab({ team }: { team: number }) {
                 {leads.sort((a, b) => b.stars - a.stars).map((p) => {
                   const r = interestRanking(p);
                   const R = rulesOf(d);
-                  return <li key={p.id}><Headshot p={p.player} size={40} plain /><span><span className="dy-strong">{playerName(p.player)}</span><br /><span className="dy-small dy-dim">{starText(p.stars)} {recruitPos(p.player.pos)}</span></span><span className="dy-small">{pct(share(R, p, team))}{r[1] ? `, ${d.teams[r[1].team].school} ${pct(share(R, p, r[1].team))}` : ''}</span></li>;
+                  return <li key={p.id}><Headshot p={p.player} size={40} plain /><span><span className="dy-strong">{playerName(p.player)}</span><br /><span className="dy-small dy-dim">{ratedPos(d, p)}</span></span><span className="dy-small">{pct(share(R, p, team))}{r[1] ? `, ${d.teams[r[1].team].school} ${pct(share(R, p, r[1].team))}` : ''}</span></li>;
                 })}
               </ul>
               <p className="dy-small dy-dim">Offered and ahead, not committed. A small lead can flip before signing day.</p>
