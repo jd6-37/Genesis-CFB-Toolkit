@@ -233,10 +233,19 @@ export function makeSchedule(inp: ScheduleInput): DSchedule {
   for (const p of prot) if (!g.met.has(key(p.a, p.b))) placeAnywhere(p.a, p.b, 'any');
 
   // 4. Everyone else, week by week: another conference first, then anyone new, then anyone (the game's passes).
+  //    With an odd number of teams one of them has no game that week. That bye goes to a team with the fewest byes so
+  //    far, so nobody sits out twice while others never do (it was whoever was left over: a team could lose two games).
+  const byes = new Int16Array(n);
   for (let w = 0; w < WEEKS; w++) {
-    let bestPairs: [number, number][] = [], bestRepeats = Infinity;
+    let bestPairs: [number, number][] = [], bestRepeats = Infinity, bestBye = -1;
     for (let tries = 0; tries < 40 && bestRepeats > 0; tries++) {
-      const pool = shuffle(Array.from({ length: n }, (_, t) => t).filter((t) => g.free(w, t)), r);
+      let pool = shuffle(Array.from({ length: n }, (_, t) => t).filter((t) => g.free(w, t)), r);
+      let bye = -1;
+      if (pool.length % 2 === 1) {
+        const fewest = Math.min(...pool.map((t) => byes[t]));
+        bye = pool[pool.map((t) => byes[t]).lastIndexOf(fewest)];
+        pool = pool.filter((t) => t !== bye);
+      }
       const used = new Set<number>(), pairs: [number, number][] = [];
       let repeats = 0;
       for (const a of pool) {
@@ -247,8 +256,9 @@ export function makeSchedule(inp: ScheduleInput): DSchedule {
         if (g.met.has(key(a, b))) repeats++;
         used.add(a); used.add(b); pairs.push([a, b]);
       }
-      if (repeats < bestRepeats) { bestRepeats = repeats; bestPairs = pairs; }
+      if (repeats < bestRepeats) { bestRepeats = repeats; bestPairs = pairs; bestBye = bye; }
     }
+    if (bestBye >= 0) byes[bestBye]++;
     for (const [a, b] of bestPairs) g.add(w, a, b);
   }
 

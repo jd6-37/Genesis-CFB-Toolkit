@@ -11,7 +11,7 @@
 // printed it (five schools: rosters-1994.csv's `redshirt` column); the others are estimated at the rates those
 // sources show (about half of the listed freshmen were redshirt freshmen; 85-90% of the older players had
 // redshirted).
-import type { Dynasty, DPlayer } from './model';
+import { CLASSES, type ClassYear, type Dynasty, type DPlayer } from './model';
 import type { Roster1994Row } from './rosters1994';
 import { editionOf } from './edition';
 
@@ -62,4 +62,21 @@ export function withRedshirts(d: Dynasty, rows?: Roster1994Row[]): Dynasty {
   // An offseason in progress keeps the players as they were before it (Start the offseason over): those too.
   const offseason = d.offseason ? { ...d.offseason, before: d.offseason.before.map(one) } : d.offseason;
   return { ...d, players: d.players.map(one), ...(offseason ? { offseason } : {}), redshirts: REDSHIRTS_V };
+}
+
+/**
+ * The class byte of the game's names set (NAM1; claude.ai project handoff H-072, v2.2.0-rc.16): 0 FR, 1 SO, 2 JR, 3 SR,
+ * 4 SR+, and from NAM1 version 2 0x10-0x13 for a redshirt class (bit 4 on a class 0-3), which Team Rosters prints as
+ * R-FR, R-SO, R-JR, R-SR. A version 1 ROM prints nothing for those, so it gets the plain class.
+ */
+export const RS_CLASS_BIT = 0x10;
+export function classByte(p: Pick<DPlayer, 'cls' | 'rs'>, nam1Version: number): number {
+  const c = CLASSES.indexOf(p.cls);
+  return p.rs && nam1Version >= 2 && c >= 0 && c <= 3 ? RS_CLASS_BIT | c : c;
+}
+/** A class byte read from a names table: the class and whether it is a redshirt class; no class for anything else (0xFF, and 5 in the 1994 ROM's own table). */
+export function classOfByte(b: number): { cls?: ClassYear; rs: boolean } {
+  if (b >= 0 && b <= 4) return { cls: CLASSES[b], rs: false };
+  if (b >= RS_CLASS_BIT && b <= (RS_CLASS_BIT | 3)) return { cls: CLASSES[b & 3], rs: true };
+  return { rs: false };
 }

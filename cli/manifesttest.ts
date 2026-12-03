@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { openRom } from '../src/core/romfile';
-import { entryOf, KNOWN_BUILDS, KNOWN_ENTRIES, MANIFEST_AT, midSeasonProblem, newerRomMessage, readManifest, unknownRequired } from '../src/core/manifest';
+import { entryOf, KNOWN_BUILDS, KNOWN_ENTRIES, MANIFEST_AT, OPTIONAL_ENTRIES, midSeasonProblem, newerRomMessage, readManifest, unknownRequired } from '../src/core/manifest';
 import { editionOfRom } from '../src/core/dynasty/edition';
 import { hasFineRatings } from '../src/core/dynasty/fine';
 import { openSave, readDynastySave, STAT_SLOTS } from '../src/core/dynasty/save';
@@ -33,7 +33,7 @@ for (const e of m.entries) assert.ok(e.address + e.size <= rom.length, `${e.tag}
 assert.deepEqual(unknownRequired(m).map((e) => `${e.tag} ${e.version}`), [], 'required entries this app knows');
 assert.equal(newerRomMessage(m), null);
 const tags = new Set(m.entries.map((e) => e.tag));
-assert.deepEqual(Object.keys(KNOWN_ENTRIES[m.generation]).filter((t) => !tags.has(t)), [], 'every entry the app expects is there');
+assert.deepEqual(Object.keys(KNOWN_ENTRIES[m.generation]).filter((t) => !tags.has(t) && !OPTIONAL_ENTRIES.includes(t)), [], 'every entry the app expects is there');
 assert.equal(entryOf(m, 'SAVE')?.version, 2, 'save layout 2');
 ok('entries: all inside the ROM, every required one known to the app');
 

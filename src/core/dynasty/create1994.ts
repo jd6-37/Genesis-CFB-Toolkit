@@ -23,7 +23,7 @@ import { readWideSeason, wideSeasonProblems } from '../seasonWide';
 import { ratingProblems, readRating } from '../teamRatings';
 import { assignBlack, skinFor } from './appearance';
 import { randomBench, type BenchIdentity } from './bench';
-import { withRedshirts } from './redshirts';
+import { classOfByte, withRedshirts } from './redshirts';
 import { recordYear } from './career';
 import { slotPosition } from './depth';
 import { DYNASTY_EDITION, hasDynastyHooks, readNamesTable } from './dynastyArea';
@@ -133,7 +133,8 @@ export function createDynasty1994(rom: Uint8Array, rostersText: string, opt: Cre
       if (real) usedRows[t.index].add(real.row);
       const pos = slotPosition(def.label);
       // The ROM's class unless it has none, or (the 36 original teams) only the JR placeholder of a player the lists know better.
-      let cls: ClassYear | undefined = nm && nm.cls <= 4 ? CLASSES[nm.cls] : undefined;
+      // 5 (a known player, class unknown) and 0xFF are no class; a redshirt class byte (0x10-0x13) is its class.
+      let cls: ClassYear | undefined = nm ? classOfByte(nm.cls).cls : undefined;
       if (t.index < 36 && cls === 'JR' && (!named || (real && CLS(real.cls) && real.cls !== 'JR'))) cls = named && real ? CLS(real.cls) : undefined;
       if (!cls && real) cls = CLS(real.cls);
       const ratings = extraRatings(ratingsFromSlot(b), def.group, r);
