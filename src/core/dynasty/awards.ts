@@ -7,6 +7,7 @@
 // punters from their average. The best scores make the teams; the Heisman goes by the Heisman watch formula.
 
 import { INDEPENDENT, playerLines, seasonView, statValue, type PlayerLine, type SeasonView, recText } from './derive';
+import { isOpenSlot } from './outside';
 import type { DSeason, Dynasty } from './model';
 import { playerOvr, roleOfSlot } from './ovr';
 import { heismanLine, heismanWatch } from './outlook';
@@ -242,7 +243,7 @@ export function awardsWeek(v: SeasonView): number | null {
   const titleWeek = s.lastRegularWeek + 1;
   const hasTitle = s.postseason && titleWeek < v.weeks && !(v.bowls && titleWeek >= v.weeks - 1);
   const w = hasTitle ? titleWeek : s.lastRegularWeek;
-  return v.games.every((g) => g.week > w || g.vs !== null || g.visitor === null || g.home === null) ? w : null;
+  return v.games.every((g) => g.week > w || g.vs !== null || isOpenSlot(g)) ? w : null;
 }
 
 export const HEISMAN_VOTERS = 870;
@@ -404,8 +405,9 @@ export function awardWatch(v: SeasonView, a: NamedAward, all = candidates(v), n 
 export function teamDefenseRank(v: SeasonView): number[] {
   const pa = new Array<number>(v.records.length).fill(0), gp = new Array<number>(v.records.length).fill(0);
   for (const g of v.games) {
-    if (g.vs === null || g.hs === null || g.visitor === null || g.home === null) continue;
-    pa[g.visitor] += g.hs; gp[g.visitor]++; pa[g.home] += g.vs; gp[g.home]++;
+    if (g.vs === null || g.hs === null || isOpenSlot(g)) continue;
+    if (g.visitor !== null) { pa[g.visitor] += g.hs; gp[g.visitor]++; }
+    if (g.home !== null) { pa[g.home] += g.vs; gp[g.home]++; }
   }
   const per = pa.map((p, i) => (gp[i] ? p / gp[i] : null));
   const played = per.filter((x): x is number => x !== null).sort((a, b) => a - b);

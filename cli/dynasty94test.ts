@@ -1,5 +1,5 @@
 // Dynasty tests for the 1994 Season Edition (bring your own ROM and save; the ROM may be a .zip):
-//   npx tsx cli/dynasty94test.ts ELEVATED_1994 SAVE.srm
+//   npx tsx cli/dynasty94test.ts ELEVATED_1994 SAVE.srm [PRE_BOWLS.srm] [REAL.srm]
 // The ROM is the 107-team 1994 Season Edition (Elevated v2.0.1-test29 or later). The save is a Genesis Plus GX
 // (RetroArch) .srm of it with a season started and at least one week played (a whole season, bowls included,
 // also tests the champion and the bowl stories); the test puts its dynasty's mark into it.
@@ -43,7 +43,7 @@ import * as Off from '../src/core/dynasty/offseason';
 import * as Rec from '../src/core/dynasty/recruiting';
 import * as Sim from '../src/core/dynasty/sim';
 
-const [romPath, savePath, preBowlsPath] = process.argv.slice(2);
+const [romPath, savePath, preBowlsPath, realPath] = process.argv.slice(2);
 if (!romPath || !savePath) {
   console.error('usage: tsx cli/dynasty94test.ts ELEVATED_1994 SAVE.srm [PRE_BOWLS.srm]   (PRE_BOWLS: the same season, bowl week set and not played)');
   process.exit(2);
@@ -715,6 +715,24 @@ ok(`offseason: ${d2.players.filter((p) => p.status === 'active').length} players
   assert.deepEqual(p1.slice(0, AP_1994_PRESEASON.length).map((p) => d0.teams[p.team].school), AP_1994_PRESEASON, 'every AP school found, in order');
   assert.ok(p1.every((p) => p.real) && p1.length === 107);
   ok(`first season's poll: the real 1994 AP poll (No. 1 ${d0.teams[p1[0].team].school}), then the rest by OVR`);
+}
+
+if (realPath) {
+  // A first season played on the plain ROM with the Real schedule (rc.20 on): the games against hidden I-AA opponents
+  // (outside.ts, H-075) count in the season team's record, with the opponent's name from the ROM.
+  const { outsideName, outsideOf } = await import('../src/core/dynasty/outside');
+  const dr = importSave(d0, stamp(new Uint8Array(readFileSync(realPath)))).dynasty;
+  const vr = seasonView(dr, dr.seasons[0]);
+  const og = vr.games.filter((g) => outsideOf(g) !== null);
+  assert.ok(og.length > 0, 'the save has games against hidden opponents (a Real schedule season of rc.20 or later)');
+  assert.ok(og.every((g) => dr.outside?.[g.outside!]), 'each hidden opponent has a name');
+  for (const r of vr.records) {
+    let n = 0;
+    for (const g of vr.games) if (g.vs !== null && (g.visitor === r.team || g.home === r.team)) n++;
+    assert.equal(r.w + r.l + r.t, n, `${dr.teams[r.team].school}: every game played is in the record`);
+  }
+  const g = og.find((x) => x.vs !== null)!, t = (g.visitor ?? g.home)!;
+  ok(`a Real schedule season: ${og.length} games against hidden opponents count (${dr.teams[t].school} ${g.visitor === t ? 'at' : 'vs.'} ${outsideName(dr, g.outside!)})`);
 }
 
 console.log(`\n${passed} passed (${EDITIONS['1994'].name})`);

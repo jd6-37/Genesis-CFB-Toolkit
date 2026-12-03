@@ -4,6 +4,7 @@
 // bw95-dynasty-spec.md (also Bill-Walsh-95-Modding/dynasty/).
 
 import { openRosterRom, readPlayer } from '../rosterRom';
+import { outsideTeams } from './outside';
 import { parseCsv, type Sheet } from '../rosterSheet';
 import { readWideSeason, wideSeasonProblems } from '../seasonWide';
 import type { ConfWeeks, DSchedule } from './schedule';
@@ -266,6 +267,8 @@ export interface Dynasty {
   version: number;
   /** The edition it's played in (edition.ts; absent = 2026, the dynasties made before the 1994 edition). */
   edition?: import('./edition').EditionId;
+  /** The names of the ROM's hidden opponents by team number (outside.ts; absent on a ROM without them). */
+  outside?: Record<number, string>;
   /** The version of the real player looks its starting players have (realLooks.ts REAL_LOOKS_V; absent = none yet). */
   realLooks?: number;
   /** The version of the real coach looks its real coaches have (realLooks.ts REAL_COACH_LOOKS_V; absent = none yet). */
@@ -524,6 +527,7 @@ export function createDynasty(rom: Uint8Array, csvText: string, opt: CreateOptio
   const startYear = opt.startYear ?? 2026;
   return {
     ...DYNASTY_FILE,
+    ...(Object.keys(outsideTeams(rom)).length ? { outside: outsideTeams(rom) } : {}),
     id: opt.id ?? `d${Date.now().toString(36)}${Math.floor(random() * 1e6).toString(36)}`,
     name: opt.name.trim() || 'My Dynasty',
     created: opt.created ?? new Date().toISOString(),

@@ -3,6 +3,7 @@
 // controlled teams, and then control another team for a few years"). Everything a team won in the seasons the user
 // controlled it (DSeason.userTeams), and the coach awards of the coaches the user managed (DSeason.userCoaches).
 import { bowlArt, bracketOf, CFP_TITLE_ART } from './bracket';
+import { isOpenSlot } from './outside';
 import { bowlOf, bowlWeek, INDEPENDENT, seasonView, standings, weekName, type SeasonView, recText } from './derive';
 import { userCoachesOf, userTeamsOf, type DSeason, type Dynasty } from './model';
 import { HEISMAN, POSITION_AWARDS, COACH_AWARDS, seasonAwards } from './awards';
@@ -34,7 +35,7 @@ export function confChampion(v: SeasonView, conf: number): number | null {
       && v.season.conf[x.visitor] === conf && v.season.conf[x.home] === conf);
     if (g) return g.vs! > g.hs! ? g.visitor : g.hs! > g.vs! ? g.home : null;
   }
-  const regularDone = v.games.filter((g) => g.week <= s.lastRegularWeek).every((g) => g.vs !== null || g.visitor === null || g.home === null);
+  const regularDone = v.games.filter((g) => g.week <= s.lastRegularWeek).every((g) => g.vs !== null || isOpenSlot(g));
   return regularDone ? standings(v, conf)[0]?.team ?? null : null;
 }
 

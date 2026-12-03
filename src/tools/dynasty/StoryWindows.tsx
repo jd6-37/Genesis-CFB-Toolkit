@@ -4,6 +4,7 @@
 // Every headline opens a window (user, 2026-11-27: "every headline should open to a modal"): a Top 25 move the poll
 // around the team; any other story without its own window the team's (or player's) week.
 import { createPortal } from 'react-dom';
+import { outsideName, outsideOf } from '../../core/dynasty/outside';
 import { useState } from 'react';
 import { Button, Modal, Table } from '../../ui';
 import type { Story } from '../../core/dynasty/news';
@@ -98,7 +99,7 @@ function GameWindow({ s, g, onClose }: { s: Story; g: Played; onClose: () => voi
     if (!n) return `${name(t)}: season over`;
     const o = n.visitor === t ? n.home : n.visitor;
     const score = n.vs !== null && n.hs !== null ? ` (${n.vs === n.hs ? 'T' : (n.visitor === t) === (n.vs > n.hs) ? 'W' : 'L'} ${Math.max(n.vs, n.hs)}-${Math.min(n.vs, n.hs)})` : '';
-    return `${name(t)}: ${weekName(v, n.week)}, ${n.visitor === t ? 'at' : 'vs.'} ${o === null ? 'to be decided' : name(o)}${score}`;
+    return `${name(t)}: ${weekName(v, n.week)}, ${n.visitor === t ? 'at' : 'vs.'} ${o === null ? (outsideOf(n) !== null ? outsideName(d, outsideOf(n)!) : 'to be decided') : name(o)}${score}`;
   };
   const won = (t: number) => (t === g.visitor ? g.vs > g.hs : g.hs > g.vs);
   const row = (t: number, pts: number) => (
@@ -305,18 +306,18 @@ function FieldWindow({ s, onClose }: { s: Story; onClose: () => void }) {
 }
 
 /** A team's result in a week ("W 31-10 vs. Iowa"), or null. */
-function resultIn(v: ReturnType<typeof useDyn>['v'], name: (t: number) => string, t: number, week: number) {
+function resultIn(d: ReturnType<typeof useDyn>['d'], v: ReturnType<typeof useDyn>['v'], name: (t: number) => string, t: number, week: number) {
   const g = v.games.find((x) => x.week === week && (x.visitor === t || x.home === t) && x.vs !== null && x.hs !== null);
   if (!g) return null;
   const mine = g.visitor === t ? g.vs! : g.hs!, theirs = g.visitor === t ? g.hs! : g.vs!, o = g.visitor === t ? g.home : g.visitor;
-  return `${mine > theirs ? 'W' : mine < theirs ? 'L' : 'T'} ${Math.max(mine, theirs)}-${Math.min(mine, theirs)} ${g.visitor === t ? 'at' : 'vs.'} ${o === null ? 'TBD' : name(o)}`;
+  return `${mine > theirs ? 'W' : mine < theirs ? 'L' : 'T'} ${Math.max(mine, theirs)}-${Math.min(mine, theirs)} ${g.visitor === t ? 'at' : 'vs.'} ${o === null ? (outsideOf(g) !== null ? outsideName(d, outsideOf(g)!) : 'TBD') : name(o)}`;
 }
 /** A team's next game after a week, or null. */
-function nextAfter(v: ReturnType<typeof useDyn>['v'], name: (t: number) => string, t: number, week: number) {
+function nextAfter(d: ReturnType<typeof useDyn>['d'], v: ReturnType<typeof useDyn>['v'], name: (t: number) => string, t: number, week: number) {
   const n = v.games.find((x) => x.week > week && (x.visitor === t || x.home === t) && x.vs === null);
   if (!n) return null;
   const o = n.visitor === t ? n.home : n.visitor;
-  return `${weekName(v, n.week)}, ${n.visitor === t ? 'at' : 'vs.'} ${o === null ? 'to be decided' : name(o)}`;
+  return `${weekName(v, n.week)}, ${n.visitor === t ? 'at' : 'vs.'} ${o === null ? (outsideOf(n) !== null ? outsideName(d, outsideOf(n)!) : 'to be decided') : name(o)}`;
 }
 
 /** A team's move into or out of the Top 25: the bottom of the poll with the team, its week and its next game. */
@@ -328,7 +329,7 @@ function RankWindow({ s, onClose }: { s: Story; onClose: () => void }) {
   const from = Math.max(1, Math.min(was || 26, now, 26) - 4);
   const rows = v.order.slice(from - 1, 25);
   if (now > 25) rows.push(t);
-  const res = resultIn(v, name, t, s.week), nx = nextAfter(v, name, t, s.week);
+  const res = resultIn(d, v, name, t, s.week), nx = nextAfter(d, v, name, t, s.week);
   return (
     <Modal title={s.headline} onClose={onClose} sub={<>The poll after {weekName(v, s.week)}</>}
       actions={<><Button href={href(`team/${t}`)} onClick={onClose}>Team page</Button><CloseButton onClose={onClose} /></>}>
@@ -369,7 +370,7 @@ function TeamWindow({ s, onClose }: { s: Story; onClose: () => void }) {
       </>}>
       {s.dek && <p>{s.dek}</p>}
       {teams.map((t) => {
-        const res = resultIn(v, name, t, s.week), nx = nextAfter(v, name, t, s.week);
+        const res = resultIn(d, v, name, t, s.week), nx = nextAfter(d, v, name, t, s.week);
         return (
           <div key={t} className="dy-gw-teamweek">
             <div className="dy-gw-row"><TeamMark team={t} size={32} /><span className="dy-gw-team"><a href={href(`team/${t}`)}><Ranked team={t} /></a></span><span className="dy-dim">{recordText(v.records[t])}</span></div>

@@ -5,6 +5,7 @@
 // started on the old one (its manifest's mid-season-from). The upgrade counts as done when a save from the new ROM is
 // imported (the save's ELVB names the build that saved it last; H-033).
 import { findRelease, offered, type Patch, type PatchList } from '../patches';
+import { outsideTeams } from './outside';
 import { KNOWN_BUILDS, newerRomMessage, readManifest } from '../manifest';
 import { editionOf, editionOfRom, type EditionId } from './edition';
 import { dynastyAreaProblem } from './dynastyArea';
@@ -133,7 +134,10 @@ export function upgradeRomProblem(d: Dynasty, kept: Uint8Array | null, next: Uin
 export function applyUpgrade(d: Dynasty, kept: Uint8Array | null, next: Uint8Array): Dynasty {
   const to = romBuildOf(next);
   if (!to) throw new Error("This ROM doesn't say which Elevated version it is.");
-  const { upgradeLater: _, ...rest } = d;
+  const { upgradeLater: _, ...rest0 } = d;
+  // The new ROM's hidden opponents (outside.ts), for a first season played on its Real schedule.
+  const names = outsideTeams(next);
+  const rest: typeof rest0 = Object.keys(names).length ? { ...rest0, outside: names } : rest0;
   const s = running(d);
   if (!s || !seasonStarted(d)) {
     return s ? { ...rest, seasons: [...d.seasons.slice(0, -1), { ...s, romBuild: to, ...(s.index > 0 || d.seasonOneRom ? { romDownloaded: false } : {}) }] } : rest;

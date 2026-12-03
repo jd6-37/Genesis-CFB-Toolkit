@@ -1,6 +1,7 @@
 // The Dynasty's reading pages: the news front page, scores, standings, rankings, teams, players,
 // stat leaders and history.
 import { tierOf, usesTiers } from '../../core/dynasty/recruitTier';
+import { outsideName, outsideOf } from '../../core/dynasty/outside';
 import { TierIcon } from './RecruitTier';
 import { clsLabel, redshirting } from '../../core/dynasty/redshirts';
 import { WhatsNext } from './GetStarted';
@@ -265,7 +266,7 @@ function YourTeams() {
             <span className="dy-num">{recordText(v.records[t])}</span>
             {next && (
               <span className="dy-yours-next">
-                Next: {weekName(v, next.week)}, {next.visitor === t ? 'at' : 'vs.'} {opp !== null ? d.teams[opp].school : 'to be decided'}
+                Next: {weekName(v, next.week)}, {next.visitor === t ? 'at' : 'vs.'} {opp !== null ? d.teams[opp].school : outsideOf(next) !== null ? outsideName(d, outsideOf(next)!) : 'to be decided'}
               </span>
             )}
           </div>
@@ -311,7 +312,7 @@ export function Scores({ week: asked }: { week?: number }) {
               const won = pts !== null && other !== null && pts > other;
               return (
                 <div key={k} className={`dy-game-row${won ? ' dy-won' : ''}`}>
-                  {t !== null ? <TeamLink team={t} rankAt={ranks[t] ?? 0} rankNow={!kick} /> : <span className="dy-dim">To be decided</span>}
+                  {t !== null ? <TeamLink team={t} rankAt={ranks[t] ?? 0} rankNow={!kick} /> : <span className="dy-dim">{outsideOf(g) !== null ? outsideName(d, outsideOf(g)!) : 'To be decided'}</span>}
                   {t !== null && <span className="dy-dim dy-small">{recordText(v.records[t])}</span>}
                   <span className="dy-game-pts">{pts ?? ''}</span>
                 </div>
@@ -727,7 +728,7 @@ export function Team({ team, tab = 'overview' }: { team: number; tab?: TeamTab }
                   return (
                     <tr key={g.index}>
                       <td className="ui-left dy-dim">{weekName(v, g.week)}</td>
-                      <td className="ui-left">{home ? 'vs.' : 'at'} {opp !== null ? <TeamLink team={opp} /> : 'To be decided'}</td>
+                      <td className="ui-left">{home ? 'vs.' : 'at'} {opp !== null ? <TeamLink team={opp} /> : outsideOf(g) !== null ? outsideName(d, outsideOf(g)!) : 'To be decided'}</td>
                       <td>{us !== null && them !== null ? <span className={us > them ? 'dy-w' : 'dy-l'}>{us > them ? 'W' : us < them ? 'L' : 'T'} {us}-{them}</span> : ''}</td>
                     </tr>
                   );

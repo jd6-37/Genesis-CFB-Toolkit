@@ -21,6 +21,7 @@ export const weeksOf = (s: Pick<DSchedule, 'weeks'> | undefined) => s?.weeks ?? 
 
 /** A game: week (0-based, like the save), visitor, home. */
 export interface SchedGame { week: number; visitor: number; home: number }
+export interface OutsideGame { week: number; team: number; opp: number; home: boolean }
 export interface DSchedule {
   games: SchedGame[];
   /** Regular-season weeks (absent = 12; the 1994 Season Edition has 11). */
@@ -31,6 +32,11 @@ export interface DSchedule {
   edited?: boolean;
   /** The ROM's real schedule (REALTAB; setup, user 2026-11-20), teams moved with conference swaps: weeks 14, byes. */
   real?: boolean;
+  /**
+   * The real schedule's games against schools outside the season teams (outside.ts; rc.20 on): `team` plays the hidden
+   * team `opp` in `week`, at home or away. Only a first season on the ROM's real schedule has them.
+   */
+  outside?: OutsideGame[];
   /**
    * A light Week 0 before the app's 12 (1994: 11) weeks (user, 2026-11-26: "make week 0 a light week (not a lot of
    * games) like it is IRL"): about 8 (1994: 4) non-conference games moved there; their teams have a bye in the week the
@@ -518,10 +524,9 @@ export function checkSchedule(s: DSchedule, schools: string[], conf: number[], e
  * The ROM's real schedule (REALTAB), or null if it isn't there: the table the manifest's FCS1 block points at (rc.20
  * on; claude.ai project handoff H-075), else the one REALGEN's `lea REALTAB(pc),a2` at 0x211528 reads. From rc.20 the
  * table also has each team's games against schools outside the season teams (hidden FCS / I-AA teams, numbers from the
- * FCS1 block's first hidden team on). A dynasty's schedule is season teams only, so those games are left out here
- * (`outside` counts them).
+ * FCS1 block's first hidden team on): those are in `outside`.
  */
-export function readRealSchedule(rom: Uint8Array, teams: number): (DSchedule & { outside: number }) | null {
+export function readRealSchedule(rom: Uint8Array, teams: number): DSchedule | null {
   let tab = -1, hidden = 256;
   const fcs = entryOf(readManifest(rom), 'FCS1');
   if (fcs && fcs.address + 0x16 <= rom.length && String.fromCharCode(...rom.subarray(fcs.address, fcs.address + 4)) === 'FCS1') {
@@ -536,18 +541,20 @@ export function readRealSchedule(rom: Uint8Array, teams: number): (DSchedule & {
   const weeks = rom[tab];
   if (!(weeks >= 1 && weeks <= 14)) return null;
   const games: SchedGame[] = [];
-  let i = tab + 1, outside = 0;
+  const outside: OutsideGame[] = [];
+  let i = tab + 1;
   for (let w = 0; w < weeks; w++) {
     const n = rom[i++];
     for (let k = 0; k < n; k++, i += 2) {
       if (i + 1 >= rom.length) return null;
+      const v = rom[i], h = rom[i + 1];
       const out = (t: number) => t >= hidden && t <= 253;
-      if (out(rom[i]) !== out(rom[i + 1])) { outside++; continue; }
-      if (rom[i] >= teams || rom[i + 1] >= teams) return null;
-      games.push({ week: w, visitor: rom[i], home: rom[i + 1] });
+      if (out(v) !== out(h) && (v < teams || h < teams)) { outside.push(out(v) ? { week: w, team: h, opp: v, home: true } : { week: w, team: v, opp: h, home: false }); continue; }
+      if (v >= teams || h >= teams) return null;
+      games.push({ week: w, visitor: v, home: h });
     }
   }
-  return { games, weeks, seed: 0, real: true, outside };
+  return { games, weeks, seed: 0, real: true, ...(outside.length ? { outside } : {}) };
 }
 
 /**
@@ -577,7 +584,10 @@ export function swapPlan(from: number[], to: number[]): number[] | null {
 export function moveTeams(s: DSchedule, m: number[]): DSchedule {
   const inv = new Array<number>(m.length);
   m.forEach((src, t) => { inv[src] = t; });
-  return { ...s, games: s.games.map((x) => ({ week: x.week, visitor: inv[x.visitor], home: inv[x.home] })) };
+  return {
+    ...s, games: s.games.map((x) => ({ week: x.week, visitor: inv[x.visitor], home: inv[x.home] })),
+    ...(s.outside ? { outside: s.outside.map((x) => ({ ...x, team: inv[x.team] })) } : {}),
+  };
 }
 
 /** The real schedule for these conferences (the ROM's teams moved by swaps), or null if counts changed. */
@@ -598,8 +608,11 @@ export function scheduleSet(s: DSchedule): Uint8Array {
   const out: number[] = [0x53, 0x43, 0x48, 0x31, weeksOf(s)];
   for (let w = 0; w < weeksOf(s); w++) {
     const games = s.games.filter((x) => x.week === w);
-    out.push(games.length);
+    const outside = (s.outside ?? []).filter((x) => x.week === w);
+    out.push(games.length + outside.length);
     for (const x of games) out.push(x.visitor, x.home);
+    // The games against hidden teams, as the ROM's own table has them.
+    for (const x of outside) out.push(x.home ? x.opp : x.team, x.home ? x.team : x.opp);
   }
   return new Uint8Array(out);
 }
