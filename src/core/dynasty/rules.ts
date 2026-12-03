@@ -302,7 +302,7 @@ export const RULE_SECTIONS: RuleSection[] = [
       { key: 'pitchHome', label: 'Being close to home', help: '', kind: 'num', min: 0, max: 5, items: STARS },
       { key: 'pitchPrestige', label: 'Program prestige', help: '', kind: 'num', min: 0, max: 5, items: STARS },
       { key: 'pitchConference', label: 'Conference prestige', help: 'The average prestige of the school\'s conference against the best conference (an independent: its own).', kind: 'num', min: 0, max: 5, items: STARS },
-      { key: 'pitchAcademics', label: 'Academics', help: 'College Football 27\'s academic grades.', kind: 'num', min: 0, max: 5, items: STARS },
+      { key: 'pitchAcademics', label: 'Academics', help: 'Each school\'s academic grade, A+ to D.', kind: 'num', min: 0, max: 5, items: STARS },
       { key: 'pitchContender', label: 'Championship contender', help: '', kind: 'num', min: 0, max: 5, items: STARS },
       { key: 'portalPlayingTime', label: 'Portal players: playing time at least', help: 'Before scaling.', kind: 'num', min: 0, max: 5, portal: true },
       { key: 'contenderLastSeason', label: 'Contender: weight of last season\'s final poll', help: 'The rest is the roster as it stands, commitments included.', kind: 'pct', min: 0, max: 1 },
