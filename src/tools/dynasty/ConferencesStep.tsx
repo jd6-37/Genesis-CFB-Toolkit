@@ -68,7 +68,12 @@ function Conferences({ commit, busy, setup, warnReal }: StepProps) {
     }
   };
 
-  const hint = ed.id === '1994' ? (
+  const hint = ed.id === '1994' && bowlEditorOn(d) ? (
+    <>
+      The bowl that takes a conference's champion is under each name. It goes with the conference's place in this list,
+      whatever its name; the Bowls tab changes which bowl takes whom. Independents play no conference games.
+    </>
+  ) : ed.id === '1994' ? (
     <>
       The bowls take each conference's champion by its place in this list, whatever its name: the first goes to the
       Sugar Bowl, the second and sixth to the Rose Bowl, and so on (under each name). Independents play no conference

@@ -28,6 +28,7 @@ import { fineSetBytes, putFineOffsets } from './fine';
 import { applyKits } from './kit';
 import { lastGames, makeSchedule, RELEASE_CONF_WEEKS, rivalriesOf, scheduleSet, seasonDivisions } from './schedule';
 import { writeConferences } from './conferences';
+import { writeSeasonBowls } from './bowlRom';
 import { nextBowls } from './bowlSetup';
 import { editionOf, editionOfRom, hasTransfers } from './edition';
 import { classByte, hasRedshirts, withRedshirts } from './redshirts';
@@ -1091,6 +1092,7 @@ export function seasonRom(d: Dynasty, season: DSeason, rom: Uint8Array, now = Da
   });
   applyKits(out.data, d);
   writeConferences(out.data, d, season);
+  writeSeasonBowls(out.data, d, season);
   writeDynastySim(out.data, d);
   writeDynastyStats(out.data, d);
   // The season's Walsh Reports (walshStore.ts), every team, from the second season on.
