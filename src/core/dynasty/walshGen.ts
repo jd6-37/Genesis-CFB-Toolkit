@@ -123,7 +123,9 @@ const TRAITS: TraitDef[] = [
   { key: 'recHands', slots: REC, attr: 'Hands', side: 'off' },
   { key: 'olSize', slots: OL, attr: 'Weight', side: 'off' },
   { key: 'olBlock', slots: OL, attr: 'Blocking', side: 'off' },
-  { key: 'kLeg', slots: [15], attr: 'Range', side: 'off' },
+  // The kicker's leg is his Quickness: the kick routines take distance from that rating (the loader at 0x06FB0C puts
+  // the record's second nibble into $45, which 0x073F4E adds to the kick's power). His Range is not read for kicks.
+  { key: 'kLeg', slots: [15], attr: 'Quickness', side: 'off' },
   { key: 'dlRush', slots: DE, attr: 'Speed', side: 'def' },
   { key: 'dlPower', slots: DL, attr: 'Power', side: 'def' },
   { key: 'lbSpeed', slots: LB, attr: 'Speed', side: 'def' },
