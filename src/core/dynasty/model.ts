@@ -87,7 +87,7 @@ export interface DPlayer {
   /** Offseason trainings he has had in the dynasty (his ceiling tag shows from the first; ceiling.ts). */
   trained?: number;
   /** Signed in a dynasty signing class (stars 1-5; 0 = walk-on), and the year he signed. */
-  recruit?: { stars: number; year: number };
+  recruit?: { stars: number; year: number; /** Signed out of a junior college (1994 dynasties): he arrived as a sophomore or a junior. */ jc?: true };
   /** Year he left (graduated, went pro, transferred out, cut). */
   leftYear?: number;
   /** Moves through the transfer portal. */
@@ -209,7 +209,7 @@ export type OffseasonEvent =
   | { kind: 'transfer'; player: number; from: number; to: number | null; ovr: number; /** Nobody signed him: the FCS school he went down to (fcs.ts). */ down?: string }
   /** A player up from an FCS school (fcs.ts): a new player in the dynasty. */
   | { kind: 'fcs'; player: number; school: string; to: number; ovr: number }
-  | { kind: 'signed'; player: number; team: number; stars: number; ovr: number }
+  | { kind: 'signed'; player: number; team: number; stars: number; ovr: number; /** A junior college transfer (1994 dynasties). */ jc?: true }
   | { kind: 'cut'; player: number; team: number; ovr: number }
   | { kind: 'walkon'; player: number; team: number; ovr: number }
   | { kind: 'class'; team: number; rank: number; signed: number; points: number }

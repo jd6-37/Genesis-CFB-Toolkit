@@ -12,7 +12,7 @@ import { closeness } from '../../core/dynasty/schoolStates';
 import { playerName } from '../../core/dynasty/derive';
 import { GROUP_COLUMNS, type Attr } from '../../core/rosterLayouts';
 import { rulesOf } from '../../core/dynasty/rules';
-import { hasTransfers } from '../../core/dynasty/edition';
+import { hasJc, hasTransfers } from '../../core/dynasty/edition';
 import { TIER_STARS, starShort, tierOf, usesTiers } from '../../core/dynasty/recruitTier';
 import { Rating, TierIcon } from './RecruitTier';
 import { academicGrade, academicsOf, gradeOf } from '../../core/dynasty/academics';
@@ -30,8 +30,8 @@ import { CompareWindow } from './CompareWindow';
 import { SurpriseTag, WeekWindow, signingNews, weekNews, type WeekKind, type WeekNews, type WeekPhase } from './WeekWindow';
 
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
-/** "4★ QB" (2026) or "All-State QB" / "QB" (1994). */
-const ratedPos = (d: Dynasty, p: Prospect) => `${starShort(d, p.stars)} ${recruitPos(p.player.pos)}`.trim();
+/** "4★ QB" (2026) or "All-State QB" / "QB" (1994); a junior college transfer with his class: "All-Area QB, JR (JC)". */
+const ratedPos = (d: Dynasty, p: Prospect) => `${starShort(d, p.stars)} ${recruitPos(p.player.pos)}${p.jc ? `, ${p.player.cls} (JC)` : ''}`.trim();
 
 /** The pitches (user, 2026-11-12: his interests stay hidden; a pitch shows whether it matched). */
 const PITCH: Record<PitchKey, string> = { pt: 'Playing time', prestige: 'Program prestige', conference: 'Conference prestige', home: 'Close to home', academics: 'Academics', contender: 'Championship contender', nil: 'NIL opportunities' };
@@ -442,7 +442,7 @@ function BoardTab({ hub, board, commits, toProspects }: { hub: Hub; board: Prosp
                       const offered = p.offers.includes(team) || plan.offers.includes(p.id);
                       return (
                         <tr key={p.id} className={cur?.id === p.id ? 'ui-row-mine dy-row-pick' : 'dy-row-pick'} onClick={rowPick(() => pick(p.id))}>
-                          <td className="ui-left"><Button variant="link" strong onClick={() => pick(p.id)}>{playerName(p.player)}</Button>{offered && <span className="dy-chip">Offered</span>}{isTransfer(p) && <span className="dy-chip">{p.player.cls} Transfer</span>}</td>
+                          <td className="ui-left"><Button variant="link" strong onClick={() => pick(p.id)}>{playerName(p.player)}</Button>{offered && <span className="dy-chip">Offered</span>}{isTransfer(p) && <span className="dy-chip">{p.player.cls} Transfer</span>}{p.jc && <span className="dy-chip">{p.player.cls} (JC)</span>}</td>
                           <td className="ui-left">{recruitPos(p.player.pos)}</td>
                           <td className="dy-wide"><Rating d={d} stars={p.stars} /></td>
                           <td className="ui-left dy-wide">{stateCode(p.player.state) || '-'}</td>
@@ -535,7 +535,7 @@ function ProspectCard({ p, hub }: { p: Prospect; hub: Hub }) {
         <div className="dy-card-who">
           <h4>{playerName(p.player)}</h4>
           <p><b>{sight.arch(p)}</b> {recruitPos(p.player.pos)}{usesTiers(d) ? (tierOf(p.stars) ? <>, <TierIcon stars={p.stars} name />. </> : '. ') : `, ${p.stars} ${p.stars === 1 ? 'star' : 'stars'}. `}{heightText(p.player.heightIn)}, {p.player.weight} lb</p>
-          <p className="dy-dim">{p.from === team ? `${clsLabel(p.player)}. Left your team for the transfer portal` : `${fromText(d, p) ? `${clsLabel(p.player)} transfer from ${fromText(d, p)}. ` : ''}${hometownText(p.player)}`}</p>
+          <p className="dy-dim">{p.from === team ? `${clsLabel(p.player)}. Left your team for the transfer portal` : `${fromText(d, p) ? `${clsLabel(p.player)} transfer from ${fromText(d, p)}. ` : ''}${p.jc ? `${p.player.cls} (JC): a junior college transfer. ` : ''}${hometownText(p.player)}`}</p>
         </div>
         <div className="dy-card-ovr"><span>OVR</span><b title={lv >= 2 ? undefined : 'Scout him in full to learn his OVR'}>{lv >= 2 ? p.player.ovr : '?'}</b></div>
       </div>
@@ -681,7 +681,7 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
   const text = q.trim().toLowerCase();
   const list = rs.prospects
     .filter((p) => p.committed === null && (portal ? isTransfer(p) : true) && (!hide || !onBoard(p)) && (!keen || (p.interest[team] ?? 0) > 0) && (!pos || recruitPos(p.player.pos) === pos) && p.stars >= Number(minStars) &&
-      (portal || kind === 'all' || (kind === 'hs' && !isTransfer(p)) || (kind === 'portal' && isTransfer(p)) || (kind === 'near' && closeness(p.player.state, school) >= 0.6)) &&
+      (portal || kind === 'all' || (kind === 'hs' && !isTransfer(p) && !p.jc) || (kind === 'jc' && !!p.jc) || (kind === 'portal' && isTransfer(p)) || (kind === 'near' && closeness(p.player.state, school) >= 0.6)) &&
       (!state || (state === 'pipeline' ? pipeSet.has(stateCode(p.player.state)) : state === 'home' ? pointCost(d, hub.pipes, p, team) < 1 : stateCode(p.player.state) === state)) &&
       (!text || `${playerName(p.player)} ${hometownText(p.player)}`.toLowerCase().includes(text)) &&
       (!arch || sight.arch(p) === arch) &&
@@ -713,7 +713,7 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
               {usesTiers(d)
                 ? <Select label="Recruit rating" value={minStars} onChange={reset(setMinStars)} options={[{ value: '0', label: 'Everyone' }, ...TIER_STARS.map((x) => ({ value: String(x), label: x === 5 ? tierOf(x)!.name : `${tierOf(x)!.name} and up` }))]} />
                 : <Select label="Stars" value={minStars} onChange={reset(setMinStars)} options={[{ value: '0', label: 'Any' }, ...[5, 4, 3, 2].map((x) => ({ value: String(x), label: `${x} and up` }))]} />}
-              {!portal && <Select label="From" value={kind} onChange={reset(setKind)} options={hasTransfers(d) ? [{ value: 'all', label: 'High school and portal' }, { value: 'hs', label: 'High school' }, { value: 'portal', label: 'Transfer portal' }, { value: 'near', label: `Close to ${school}` }] : [{ value: 'all', label: 'High school' }, { value: 'near', label: `Close to ${school}` }]} />}
+              {!portal && <Select label="From" value={kind} onChange={reset(setKind)} options={hasTransfers(d) ? [{ value: 'all', label: 'High school and portal' }, { value: 'hs', label: 'High school' }, { value: 'portal', label: 'Transfer portal' }, { value: 'near', label: `Close to ${school}` }] : hasJc(d) ? [{ value: 'all', label: 'High school and junior college' }, { value: 'hs', label: 'High school' }, { value: 'jc', label: 'Junior college' }, { value: 'near', label: `Close to ${school}` }] : [{ value: 'all', label: 'High school' }, { value: 'near', label: `Close to ${school}` }]} />}
               <Select label="State" value={state} onChange={reset(setState)} options={[{ value: '', label: 'All states' }, { value: 'home', label: 'In state and pipelines' }, { value: 'pipeline', label: 'Your pipeline states' }, ...states.map((x) => ({ value: x, label: `${x}${pipeSet.has(x) ? ' (pipeline)' : ''}` }))]} />
               <Select label="Sort" value={sort} onChange={(k) => { setSort(k); setAsc(TEXT_SORTS.includes(k)); setCount(30); }} options={[{ value: 'stars', label: usesTiers(d) ? 'Recruit rating' : 'Stars' }, { value: 'interest', label: 'Interest in you' }, { value: 'ovr', label: 'OVR (known)' }, { value: 'name', label: 'Name' }, { value: 'pos', label: 'Position' }, { value: 'from', label: portal ? 'Left' : 'Hometown' }, { value: 'leader', label: 'Leader' }, { value: 'arch', label: 'Type' }, ...SORT_RATINGS.map((a) => ({ value: a, label: a }))]} />
               {pos && <Select label="Type" value={arch} onChange={reset(setArch)} options={[{ value: '', label: 'Every type' }, ...ARCHETYPES[ARCH_GROUP[ratingPos(pos)]].map((a) => ({ value: a.name, label: a.name }))]} />}
@@ -733,7 +733,7 @@ function ProspectsTab({ hub, portal }: { hub: Hub; portal: boolean }) {
                   const tag = discountTag(d, hub.pipes, p, team);
                   return (
                     <tr key={p.id} className={cur?.id === p.id ? 'ui-row-mine dy-row-pick' : onBoard(p) ? 'dy-row-pick dy-row-muted' : 'dy-row-pick'} onClick={rowPick(() => { setSel(p.id); setShown(true); })}>
-                      <td className="ui-left"><Button variant="link" strong onClick={() => { setSel(p.id); setShown(true); }}>{playerName(p.player)}</Button>{!portal && isTransfer(p) && <span className="dy-chip">{p.player.cls} Transfer</span>}<br /><span className="dy-small dy-dim">{sight.arch(p)}</span></td>
+                      <td className="ui-left"><Button variant="link" strong onClick={() => { setSel(p.id); setShown(true); }}>{playerName(p.player)}</Button>{!portal && isTransfer(p) && <span className="dy-chip">{p.player.cls} Transfer</span>}<br /><span className="dy-small dy-dim">{sight.arch(p)}</span>{p.jc && <span className="dy-small dy-strong"> · {p.player.cls} (JC)</span>}</td>
                       <td className="ui-left">{recruitPos(p.player.pos)}</td>
                       <td><Rating d={d} stars={p.stars} /></td>
                       <td className="ui-left dy-wide">{isTransfer(p) && fromText(d, p)

@@ -792,6 +792,17 @@ Recruiting stars are a later invention, and in 1994 there was far less to read a
 - School and coach prestige keep their stars (the app's own scale).
 - **Stories:** `Dynasty/Recruit ratings (1994)`. **Tests:** `test:dynasty94` (the names per level, 2026 unchanged, no recruit stars in the 1994 offseason stories or Walsh Reports).
 
+## Junior college transfers (1994 dynasties)
+
+2026 has the transfer portal for older players; 1994 had junior colleges. User, 2026-12-03: no junior college names ("Just put 'JR (JC)' for his class and you can still have hometown"), "6% sounds okay", "treat them just like HS recruits in terms of showing ratings", "80/20 sounds okay", no made-up junior college stats.
+
+- **In the pool** (`startRecruiting`, `hasJc`, rule `jcShare`, 6% in 1994 and 0 in 2026, out of the high-school share): a prospect with `jc: true`. He was an ordinary high-school recruit a year or two ago (`JC_STARS`: 20% one star, 45% two, 30% three, 5% four) and has grown since (`develop` for his years): a junior (`JC_JUNIORS`, 80%) or a sophomore. His rating comes from what he is now, as a transfer's does (a junior counts for a little less), so most are All-Area or unrated and a few All-State.
+- **Recruited like a high-school prospect:** estimates in gray, scouting, gems and busts, points, offers, pitches, the same weeks. He isn't a transfer (`isTransfer` is false). He cares more about playing time, like a portal player (`portalPlayingTime`).
+- **Shown:** a "JR (JC)" chip beside his name on the board and the prospects list, "All-Area QB, JR (JC)" in the lines and the commit window, his hometown as for anyone; the From filter has High school / Junior college; signing day's From column says "Junior college (JR)"; his player page says "JC transfer (1995)" with his rating if he has one.
+- **Once signed** (`signingDay`): `recruit.jc`, the signing event's `jc`; he keeps his class, counts in the class like any signee, doesn't train in the offseason he signs (as no signee does), and can still redshirt once.
+- **Said:** "JC transfer LB … commits to …", the Walsh Reports' "Junior college transfer #9 … starts right away."
+- **Tests:** `test:dynasty94` (the pool's share, classes, older and readier than the high-school prospects, signed players keep their class, none in 2026).
+
 ## Redshirts (1994 dynasties)
 
 User, 2026-12-02 (writing the guide's five-year-rule section exposed the gap): "What do you think about making red shirt a thing in the 94 dynasty app? I think that would be a better experience for people looking to play a dynasty set in 1994"; "Let's make it automatic. Anybody on the 32-man backups roster is simply redshirted that year because it's not like we can switch them mid-year anyway"; "the player can only redshirt once, of course"; in the first public release of the Dynasty app. The 2026 edition keeps the NCAA's five-year rule (SR+).

@@ -57,6 +57,8 @@ export const editionOf = (d: { edition?: EditionId }): Edition => EDITIONS[d.edi
 
 /** A dynasty has the transfer portal (not in the 1994 edition). */
 export const hasTransfers = (d: { edition?: EditionId }): boolean => editionOf(d).transfers;
+/** Junior college transfers in the recruiting pool (the 1994 edition; 2026 has the transfer portal for older players). */
+export const hasJc = (d: { edition?: EditionId }): boolean => editionOf(d).id === '1994';
 
 /** The dynasty header's format word and team count (+0x10). */
 export const dynastyFormat = (teams: number) => (0x10000 | teams) >>> 0;

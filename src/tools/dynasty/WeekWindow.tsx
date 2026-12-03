@@ -136,7 +136,7 @@ function WeekResults({ news, title, none, onClose }: { news: WeekNews; title: st
           <div className="dy-ww-who">
             <p className="dy-ww-kicker">Commits to {d.teams[team].school}</p>
             <h3>{playerName(p.player)}</h3>
-            <p className="dy-ww-line">{usesTiers(d) ? <TierIcon stars={p.stars} name /> : <span className="dy-ww-stars" aria-label={`${p.stars} stars`}>{'★'.repeat(p.stars)}</span>} {recruitPos(p.player.pos)}{isTransfer(p) ? `, ${p.player.cls} transfer` : ''}</p>
+            <p className="dy-ww-line">{usesTiers(d) ? <TierIcon stars={p.stars} name /> : <span className="dy-ww-stars" aria-label={`${p.stars} stars`}>{'★'.repeat(p.stars)}</span>} {recruitPos(p.player.pos)}{isTransfer(p) ? `, ${p.player.cls} transfer` : p.jc ? `, ${p.player.cls} (JC)` : ''}</p>
             <p className="dy-ww-ovr"><span>OVR</span>{p.player.ovr}</p>
             {(() => { const s = surpriseOf(p); return s.kind ? <p><SurpriseTag s={{ kind: s.kind, by: Math.abs(p.player.ovr - estOvrOf(p)) }} /></p> : null; })()}
             <p className="dy-dim">{isTransfer(p) && fromLine(d, p) ? `From ${fromLine(d, p)}. ` : ''}{hometownText(p.player)}. {heightText(p.player.heightIn)}, {p.player.weight} lb</p>
