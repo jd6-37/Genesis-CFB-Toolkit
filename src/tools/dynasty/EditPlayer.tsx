@@ -1,5 +1,6 @@
 // Roster editing on the player and team pages (edit.ts). Mobile first: one column of fields on phones.
 
+import { editionOf } from '../../core/dynasty/edition';
 import { clsLabel, hasRedshirts, parseCls, RS_CLASSES } from '../../core/dynasty/redshirts';
 import { Button, Check, Confirm, Field, Note, Select, SubHead } from '../../ui';
 import { useState } from 'react';
@@ -76,7 +77,7 @@ export function EditPlayer({ p }: { p: DPlayer }) {
       </div>
       <SubHead>Ratings</SubHead>
       <p className="dy-dim dy-small">{v8
-        ? "As the game's Team Rosters shows them, on CFB 27's scale: a number means the same at every position."
+        ? `As the game's Team Rosters shows them, on ${editionOf(d).id === '1994' ? 'one scale' : "CFB 27's scale"}: a number means the same at every position.`
         : "As the game's Team Rosters shows them. Every point counts in games (the fine-ratings mod); the game shows whole numbers up to 99."}</p>
       <div className="dy-edit-grid">
         {RATINGS.filter((a) => uses.has(a) || p.ratings[a] !== undefined).map((a) => {

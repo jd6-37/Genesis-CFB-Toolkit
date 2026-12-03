@@ -159,11 +159,28 @@ const out = Off.seasonRom(d0, s0, rom, 1_800_000_000_000);
 assert.ok(dynastyHeaderValid(out));
 assert.equal(((out[DYN_AREA + 0x10] << 24) | (out[DYN_AREA + 0x11] << 16) | (out[DYN_AREA + 0x12] << 8) | out[DYN_AREA + 0x13]) >>> 0, dynastyFormat(107));
 assert.deepEqual(readStamp(out.subarray(DYN_AREA, DYN_AREA + 16)), { dynasty: dynastyRomId('test94'), season: 1, rosterVersion: 1, time: 1_800_000_000 });
+// Class bytes (H-072): a redshirt class is 0x10 + class where the ROM prints it (NAM1 version 2, v2.2.0-rc.16 on),
+// the plain class on an older build.
+const RSB = await import('../src/core/dynasty/redshirts');
+const Mf = await import('../src/core/manifest');
+const nam1v = Mf.entryOf(Mf.readManifest(rom), 'NAM1')?.version ?? 1;
 const setNames = readNamesTable(out, 107, (out[DYN_AREA + 0x20] << 24 | out[DYN_AREA + 0x21] << 16 | out[DYN_AREA + 0x22] << 8 | out[DYN_AREA + 0x23]) >>> 0);
 for (const t of [0, 40, 106]) for (let k = 0; k < 32; k++) {
   const p = d0.players[s0.slots[t][k]! - 1];
-  assert.equal(setNames[t][k]!.cls, CLASSES.indexOf(p.cls));
+  assert.equal(setNames[t][k]!.cls, RSB.classByte(p, nam1v));
   assert.equal(`${setNames[t][k]!.first}|${setNames[t][k]!.last}`, `${p.first}|${p.last}`);
+}
+{
+  const all = setNames.flatMap((row, t) => row.map((n, k) => ({ n, p: d0.players[(s0.slots[t][k] ?? 0) - 1] }))).filter((x) => x.n && x.p);
+  const rsBytes = all.filter((x) => x.n!.cls >= 0x10 && x.n!.cls <= 0x13);
+  assert.ok(all.every((x) => x.n!.cls === RSB.classByte(x.p, nam1v)), 'every class byte');
+  if (nam1v >= 2) assert.ok(rsBytes.length > 1000 && rsBytes.every((x) => x.p.rs && CLASSES.indexOf(x.p.cls) === (x.n!.cls & 3)) && all.every((x) => !x.p.rs || x.n!.cls >= 0x10), 'redshirt classes as 0x10-0x13');
+  else assert.equal(rsBytes.length, 0, 'an older build gets the plain classes');
+  assert.equal(RSB.classByte({ cls: 'SO', rs: true }, 1), 1); assert.equal(RSB.classByte({ cls: 'SO', rs: true }, 2), 0x11);
+  assert.equal(RSB.classByte({ cls: 'SR+', rs: true }, 2), 4); assert.equal(RSB.classByte({ cls: 'JR' }, 2), 2);
+  assert.deepEqual(RSB.classOfByte(0x13), { cls: 'SR', rs: true }); assert.deepEqual(RSB.classOfByte(2), { cls: 'JR', rs: false });
+  for (const b of [5, 0x14, 0x0f, 0xff]) assert.equal(RSB.classOfByte(b).cls, undefined, `class byte ${b} is no class`);
+  ok(`class bytes in the season ROM: NAM1 version ${nam1v}, ${rsBytes.length} redshirt classes written`);
 }
 const fa = fineAddress(out)!;
 for (const t of [3, 70]) for (let k = 0; k < 32; k++) assert.deepEqual(readFineOffsets(out, t, k, fa), readFineOffsets(rom, t, k).map((x, i) => {
@@ -324,6 +341,8 @@ for (let seed = 1; seed <= 20; seed++) {
   assert.deepEqual(chk.broken, [], 'one game a week, one bye a week (107 teams)');
   assert.deepEqual(chk.missing, [], 'every protected rivalry');
   assert.equal(sc.games.length, 11 * 53);
+  { const played = schoolList.map(() => 0); for (const x of sc.games) { played[x.home]++; played[x.visitor]++; }
+    assert.ok(Math.min(...played) >= 10 && played.filter((x) => x === 10).length === 11, 'nobody has two byes: 11 teams play 10 games, the rest 11'); }
   for (const p of pairs.filter((x) => x.week === 10)) {
     finales++;
     if (sc.games.some((g) => g.week === 11 && ((g.visitor === p.a && g.home === p.b) || (g.visitor === p.b && g.home === p.a)))) finalesIn++;
