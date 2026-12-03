@@ -15,7 +15,7 @@
 // Pure functions: each returns a new dynasty. Randomness is seeded, so the same choices give the
 // same offseason. The players before the offseason are kept so it can be started over.
 
-import { newerRomMessage, readManifest } from '../manifest';
+import { entryOf, newerRomMessage, readManifest } from '../manifest';
 import { impactTable } from './impact';
 import { writeDynastySim, writeDynastyStats } from './seasonSim';
 import { creditCoachXp, startCarousel, xpCost } from './carousel';
@@ -30,7 +30,7 @@ import { lastGames, makeSchedule, RELEASE_CONF_WEEKS, rivalriesOf, scheduleSet, 
 import { writeConferences } from './conferences';
 import { nextBowls } from './bowlSetup';
 import { editionOf, editionOfRom, hasTransfers } from './edition';
-import { hasRedshirts, withRedshirts } from './redshirts';
+import { classByte, hasRedshirts, withRedshirts } from './redshirts';
 import { CLASSES, rng, type ClassYear, type DPlayer, type DSeason, type Dynasty, type OffseasonEvent } from './model';
 import { playerLines, seasonView } from './derive';
 import { NO_NUMBER, assignNumbers } from './numbers';
@@ -1049,6 +1049,9 @@ export function seasonRom(d: Dynasty, season: DSeason, rom: Uint8Array, now = Da
   const ovr: { off: number; def: number }[] = [];
   const nudges = simNudges(d, season.coach);
   const names: (DynastyName | null)[][] = [];
+  // Redshirt classes (H-072): only where the ROM's names code prints them (NAM1 version 2, v2.2.0-rc.16 on).
+  const nam1 = entryOf(readManifest(rom), 'NAM1')?.version ?? 1;
+  const redshirtClasses = hasRedshirts(d);
   const fine = new Uint8Array(fineSetBytes(d.teams.length)); // every slot's fine-ratings offsets (fine.ts)
   for (let t = 0; t < d.teams.length; t++) {
     const rec = new Uint8Array(128);
@@ -1060,7 +1063,7 @@ export function seasonRom(d: Dynasty, season: DSeason, rom: Uint8Array, now = Da
       if (id && b) {
         putFineOffsets(fine, t, def.slot, b);
         const pl = d.players[id - 1];
-        teamNames[def.slot] = { cls: CLASSES.indexOf(pl.cls), first: pl.first, last: pl.last };
+        teamNames[def.slot] = { cls: redshirtClasses ? classByte(pl, nam1) : CLASSES.indexOf(pl.cls), first: pl.first, last: pl.last };
         p.numberByte = jerseyByte(pl.jersey);
         for (const attr of GROUP_ATTRS[def.group]) {
           const i = b.attrs.indexOf(attr);
