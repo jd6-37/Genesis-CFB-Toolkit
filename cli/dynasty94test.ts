@@ -188,6 +188,27 @@ for (const t of [3, 70]) for (let k = 0; k < 32; k++) assert.deepEqual(readFineO
   return Math.max(0, 16 * step + x) - 16 * step;
 }), 'the first season\'s offsets are the ROM\'s');
 assert.equal(scheduleAddress(out), null, 'no schedule in the first season');
+{
+  // The Walsh Reports stay in their own areas (1994 rc.21 keeps the added teams' above the team blocks, H-077), and the
+  // hidden I-AA opponents of the Real schedule (H-075) keep their team-table entries.
+  const { wideWalshRanges, readWideWalsh } = await import('../src/core/walshWide');
+  const { wideTeamCount, setupTeamsOf } = await import('../src/core/wide');
+  const rl = (d: Uint8Array, a: number) => ((d[a] << 24) >>> 0) + (d[a + 1] << 16) + (d[a + 2] << 8) + d[a + 3];
+  assert.equal(readWideWalsh(out).length, 6 + 2 * 107);
+  const areas = wideWalshRanges(rom).slice(1);
+  for (let i = 0; i < 6 + 2 * 107; i++) {
+    const a = rl(out, 0x218800 + 4 * i);
+    assert.ok(areas.some(([s, e]) => a >= s && a < e), `Walsh paragraph ${i} is in a Walsh area`);
+  }
+  assert.equal(wideTeamCount(out), wideTeamCount(rom), 'the team table keeps its entries');
+  for (let t = 0; t < wideTeamCount(rom); t++) {
+    const b = rl(rom, 0x28dc + 4 * t);
+    assert.equal(rl(out, 0x28dc + 4 * t), b);
+    if (t >= 107) assert.deepEqual(out.subarray(b, b + 12), rom.subarray(b, b + 12), `team ${t}'s block header is the ROM's`);
+  }
+  assert.equal(setupTeamsOf(rom), 139, 'Game Setup teams: the season and historic teams, not the hidden ones');
+  ok(`Walsh Reports in ${areas.length} area${areas.length === 1 ? '' : 's'}; ${wideTeamCount(rom)} team-table entries kept, 139 listed`);
+}
 assert.throws(() => Off.seasonRom({ ...d0, edition: '2026' }, s0, rom), /2026 Season Edition/);
 ok('season ROM: format 0x0001006B, 107 teams, names with classes and blanks, the ROM\'s offsets; the other edition refused');
 
