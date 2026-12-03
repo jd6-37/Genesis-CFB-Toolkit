@@ -2,6 +2,7 @@
 // player at his position on the right (◀ ▶ through all of them), a spider chart of both between them, and a row per
 // rating with the bars growing out from the middle, green on the side that's higher.
 
+import { starShort } from '../../core/dynasty/recruitTier';
 import { clsLabel } from '../../core/dynasty/redshirts';
 import { recruitPos } from '../../core/dynasty/offseason';
 import { createPortal } from 'react-dom';
@@ -80,7 +81,7 @@ export function CompareWindow({ p, team, onClose }: { p: Prospect; team: number;
   return createPortal(
     <Modal wide title={`Compare at ${pos}`} onClose={onClose} actions={<Button variant="quiet" onClick={onClose}>Close</Button>}>
       <div className="dy-cmp-top">
-        {side(p.player, true, `${p.stars}★ ${p.id > 0 || p.fcs ? `${clsLabel(p.player)} transfer` : 'prospect'}, ${heightText(p.player.heightIn)}, ${p.player.weight} lb`)}
+        {side(p.player, true, `${`${starShort(d, p.stars)} ${p.id > 0 || p.fcs ? `${clsLabel(p.player)} transfer` : 'prospect'}`.trim()}, ${heightText(p.player.heightIn)}, ${p.player.weight} lb`)}
         <figure className="dy-shape dy-cmp-chart">
           <svg viewBox="0 0 260 236" role="img" aria-label={`${p.player.last}'s ratings against ${other ? other.last : 'nobody'}'s`}>
             <polygon points={poly(() => 100)} className="dy-shape-rim" />
@@ -103,7 +104,7 @@ export function CompareWindow({ p, team, onClose }: { p: Prospect; team: number;
         </figure>
         <div className="dy-cmp-right">
           {other ? side(other, !!pick?.commit, pick?.commit
-            ? `${at + 1} of ${mine.length} at ${pos}, ${pick.commit.stars}★ commitment, ${heightText(other.heightIn)}, ${other.weight} lb`
+            ? `${at + 1} of ${mine.length} at ${pos}, ${`${starShort(d, pick.commit.stars)} commitment`.trim()}, ${heightText(other.heightIn)}, ${other.weight} lb`
             : `${at + 1} of ${mine.length} at ${pos}, ${clsLabel(other)}, #${other.jersey}, ${heightText(other.heightIn)}, ${other.weight} lb`) : <p className="dy-dim">You have no other {pos} on the roster or committed.</p>}
           {mine.length > 1 && (
             <div className="dy-cmp-cycle">

@@ -1506,3 +1506,11 @@ a.cfp-row:focus-visible { outline: var(--focus-w) solid var(--focus); outline-of
 .dy-row-muted td { opacity: 0.5; }
 /* The depth chart step's redshirt list (1994 dynasties). */
 .dy-redshirts { margin-top: var(--sp-5); max-width: 70ch; }
+
+/* Recruit ratings (1994 dynasties, RecruitTier.tsx): a pixel icon; a tap or a hover says its name. */
+.dy-tier { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); padding: 0; border: 0; background: none; color: inherit; font: inherit; vertical-align: middle; }
+button.dy-tier { min-width: 44px; min-height: 44px; cursor: pointer; }
+.dy-tier-img { image-rendering: pixelated; flex: none; }
+.dy-tier-named { font-weight: 700; }
+.dy-tier-tip { position: absolute; left: 50%; bottom: calc(100% - var(--sp-1)); transform: translateX(-50%); z-index: 5; padding: var(--sp-1) var(--sp-2); background: var(--bar); color: var(--on-bar); font: 700 var(--fs-1)/1.4 var(--font-body); white-space: nowrap; }
+.dy .ui-table th.dy-tier-col, .dy .ui-table td.dy-tier-col { text-align: center; }

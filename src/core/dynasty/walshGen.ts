@@ -23,6 +23,7 @@
 // at his first mention, his last name after; former players without a number; no advice to the player; the game's
 // font only (A-Z a-z 0-9 space . , ! ? ' " - & ( ) / : ; % + =), no word over 20 characters.
 
+import { rated, starNoun } from './recruitTier';
 import { fcsLabel } from './fcs';
 import { groupOf, moneyWords, NIL } from './nil';
 import type { DPlayer, DSeason, Dynasty, OffseasonEvent, BwSlot } from './model';
@@ -545,7 +546,7 @@ const qbSay: Gen = (c) => {
     const as = n.ref(qb, false);
     return `${walshText(transfer.from)} transfer ${as} takes over at QB${style ? ` and ${style}` : ''}.`;
   }
-  if (recruit) return `${recruit.stars}-star freshman ${who} won the starting job${style ? ` and ${style}` : ''}.`;
+  if (recruit) return `${cap(rated(c.L.d, recruit.stars, 'freshman'))} ${who} won the starting job${style ? ` and ${style}` : ''}.`;
   if (f.qbNew) {
     return pick(r, [
       `${who} takes over as the starter${style ? ` and ${style}` : ''}.`,
@@ -750,7 +751,8 @@ function arrivalSay(side: 'off' | 'def'): Gen {
     }
     if (rc.length && rc[0].stars >= 4) {
       const x = rc[0], who = n.ref(x.p);
-      return pick(r, [`${x.stars}-star freshman ${who} starts right away.`, `Watch for ${x.stars}-star freshman ${who}, a starter from day one.`]);
+      const fr = rated(c.L.d, x.stars, 'freshman');
+      return pick(r, [`${cap(fr)} ${who} starts right away.`, `Watch for ${fr} ${who}, a starter from day one.`]);
     }
     return null;
   };
@@ -802,8 +804,8 @@ const classSay: Gen = (c) => {
   if (f.classRank === null || f.classRank > 10) return null;
   const five = f.recruits.filter((x) => x.stars === 5).length;
   return pick(r, [
-    `${f.school} signed the No. ${f.classRank} recruiting class${five ? `, with ${plural(five, '5-star player')}` : ''}.`,
-    `The ${ordinal(f.classRank)}-ranked signing class adds talent${five ? `, ${plural(five, '5-star recruit')} among it` : ''}.`,
+    `${f.school} signed the No. ${f.classRank} recruiting class${five ? `, with ${starNoun(c.L.d, 5, five)}` : ''}.`,
+    `The ${ordinal(f.classRank)}-ranked signing class adds talent${five ? `, ${starNoun(c.L.d, 5, five, 'recruit')} among it` : ''}.`,
   ]);
 };
 

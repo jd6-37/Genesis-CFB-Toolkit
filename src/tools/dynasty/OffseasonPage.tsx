@@ -1,4 +1,6 @@
 // The offseason, step by step: departures, the transfer portal, signing day, cuts, the next season.
+import { usesTiers } from '../../core/dynasty/recruitTier';
+import { TierIcon } from './RecruitTier';
 import { clsLabel, hasRedshirts, redshirting } from '../../core/dynasty/redshirts';
 import { fcsLabel } from '../../core/dynasty/fcs';
 import { VersionPick, type Upgrader } from './Upgrade';
@@ -516,11 +518,11 @@ function SigningAndCuts({ actions, busy }: { actions: OffseasonActions; busy: st
     <>
       <SubHead>Top classes</SubHead>
       <Table figures>
-        <thead><tr><th>Rank</th><th className="ui-left">School</th><th>Signed</th><th>5★</th><th>4★</th><th>Points</th></tr></thead>
+        <thead><tr><th>Rank</th><th className="ui-left">School</th><th>Signed</th>{usesTiers(d) ? <><th className="dy-tier-col"><TierIcon stars={5} /></th><th className="dy-tier-col"><TierIcon stars={4} /></th></> : <><th>5★</th><th>4★</th></>}<th>Points</th></tr></thead>
         <tbody>
           {ranks.filter((c, i) => i < 10 || d.userTeams.includes(c.team)).map((c) => {
             const mine = signed.filter((s) => s.team === c.team);
-            return <tr key={c.team} className={d.userTeams.includes(c.team) ? 'ui-row-mine' : undefined}><td>{c.rank}</td><td className="ui-left"><TeamLink team={c.team} rank={false} /></td><td>{c.signed}</td><td>{mine.filter((s) => s.stars === 5).length || ''}</td><td>{mine.filter((s) => s.stars === 4).length || ''}</td><td>{c.points}</td></tr>;
+            return <tr key={c.team} className={d.userTeams.includes(c.team) ? 'ui-row-mine' : undefined}><td>{c.rank}</td><td className="ui-left"><TeamLink team={c.team} rank={false} /></td><td>{c.signed}</td><td className={usesTiers(d) ? 'dy-tier-col' : undefined}>{mine.filter((s) => s.stars === 5).length || ''}</td><td className={usesTiers(d) ? 'dy-tier-col' : undefined}>{mine.filter((s) => s.stars === 4).length || ''}</td><td>{c.points}</td></tr>;
           })}
         </tbody>
       </Table>
@@ -558,7 +560,7 @@ function SigningAndCuts({ actions, busy }: { actions: OffseasonActions; busy: st
         <dl className="dy-hub-stats">
           <div><dt>Class rank</dt><dd>{r?.rank ?? '-'}<small> of {d.teams.length}</small></dd></div>
           <div><dt>Signed</dt><dd>{signed.filter((s) => s.team === team).length}</dd></div>
-          <div><dt>Transfers in</dt><dd>{moved.filter((e) => e.to === team).length}</dd></div>
+          {hasTransfers(d) && <div><dt>Transfers in</dt><dd>{moved.filter((e) => e.to === team).length}</dd></div>}
           <div><dt>Cuts to make</dt><dd>{Math.max(0, left)}<small> of {Math.max(0, over)}</small></dd></div>
         </dl>
         <Button disabled={!!busy || toCut > 0} onClick={go} title={toCut > 0 ? 'Pick your cuts first' : undefined}>{toCut > 0 ? `Cut ${toCut} more to continue` : 'Next: training'}</Button>
@@ -570,12 +572,12 @@ function SigningAndCuts({ actions, busy }: { actions: OffseasonActions; busy: st
           <SubHead>Your class</SubHead>
           {cls.length === 0 ? <p className="dy-dim">Nobody signed.</p> : (
             <Table>
-              <thead><tr><th className="ui-left">Player</th><th className="ui-left">Pos</th><th>Stars</th><th className="ui-left dy-wide">Hometown</th><th className="ui-left dy-wide">From</th><th>OVR</th></tr></thead>
+              <thead><tr><th className="ui-left">Player</th><th className="ui-left">Pos</th><th>{usesTiers(d) ? 'Rating' : 'Stars'}</th><th className="ui-left dy-wide">Hometown</th><th className="ui-left dy-wide">From</th><th>OVR</th></tr></thead>
               <tbody>
                 {(allClass ? cls : cls.slice(0, 12)).map(({ p, stars: s, from }) => (
                   <tr key={p.id}>
                     <td className="ui-left"><span className="dy-face-cell"><Headshot p={p} size={40} /><a className="dy-strong" href={href(`player/${p.id}`)}>{playerName(p)}</a></span></td>
-                    <td className="ui-left">{p.pos}</td><td>{s || '-'}</td>
+                    <td className="ui-left">{p.pos}</td><td>{!s ? '-' : usesTiers(d) ? <TierIcon stars={s} /> : s}</td>
                     <td className="ui-left dy-wide">{hometownText(p)}</td><td className="ui-left dy-wide">{from}</td><td className="ui-num">{p.ovr}</td>
                   </tr>
                 ))}
@@ -587,11 +589,11 @@ function SigningAndCuts({ actions, busy }: { actions: OffseasonActions; busy: st
             <>
               <SubHead>The ones that got away</SubHead>
               <Table>
-                <thead><tr><th className="ui-left">Prospect</th><th className="ui-left">Pos</th><th>Stars</th><th className="ui-left">Signed with</th><th className="ui-left dy-wide">You finished</th></tr></thead>
+                <thead><tr><th className="ui-left">Prospect</th><th className="ui-left">Pos</th><th>{usesTiers(d) ? 'Rating' : 'Stars'}</th><th className="ui-left">Signed with</th><th className="ui-left dy-wide">You finished</th></tr></thead>
                 <tbody>
                   {missed.map((m) => (
                     <tr key={`${m.name}-${m.pos}`}>
-                      <td className="ui-left dy-strong">{m.name}</td><td className="ui-left">{m.pos}</td><td>{m.stars}</td>
+                      <td className="ui-left dy-strong">{m.name}</td><td className="ui-left">{m.pos}</td><td>{usesTiers(d) ? <TierIcon stars={m.stars} /> : m.stars}</td>
                       <td className="ui-left">{m.to !== null ? d.teams[m.to].school : <span className="dy-dim">Nobody</span>}</td>
                       <td className="ui-left dy-wide">{m.place ? ordinalPlace(m.place) : <span className="dy-dim">Not among his schools</span>}</td>
                     </tr>

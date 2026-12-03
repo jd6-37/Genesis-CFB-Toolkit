@@ -329,6 +329,21 @@ const d2 = Sim.simOffseason(o, Off.recruitTemplates(o));
   }
   const off = News.offseasonStories(d2, d2.seasons[1].events ?? o.offseason!.events, 1994);
   assert.ok(off.length > 0 && off.every((x) => !MODERN.test(x.headline) && !MODERN.test(x.dek)), 'the 1994 offseason stories');
+  // Recruit ratings (user, 2026-12-03): no stars in a 1994 dynasty; Blue Chip, All-State, All-Area, nothing below.
+  const RT = await import('../src/core/dynasty/recruitTier');
+  const y26 = { ...d2, edition: '2026' } as typeof d2;
+  assert.ok(RT.usesTiers(d2) && !RT.usesTiers(y26));
+  assert.deepEqual([5, 4, 3, 2, 1, 0].map((n) => RT.starShort(d2, n)), ['Blue Chip', 'All-State', 'All-Area', '', '', '']);
+  assert.equal(RT.starShort(y26, 4), '4★');
+  assert.equal(RT.rated(d2, 2, 'QB Sam Hill'), 'QB Sam Hill');
+  assert.equal(RT.rated(d2, 4, 'QB Sam Hill'), 'All-State QB Sam Hill');
+  assert.equal(RT.starNoun(d2, 5, 2), '2 Blue Chip players');
+  const STARS = /\d-star (?!prestige|coach)|\d★/;
+  assert.ok(off.every((x) => !STARS.test(x.headline) && !STARS.test(x.dek)), `no recruit stars in the 1994 offseason stories: ${off.find((x) => STARS.test(x.headline) || STARS.test(x.dek))?.headline}`);
+  assert.ok(off.some((x) => /Blue Chip|All-State/.test(x.headline + x.dek)), 'the stories name the ratings');
+  const WG = await import('../src/core/dynasty/walshGen');
+  const reps = JSON.stringify(WG.walshReports(d2, d2.seasons[1]));
+  assert.ok(!/\d-star (freshman|player|recruit)/.test(reps), 'no recruit stars in the 1994 Walsh Reports');
   ok(`period wording: ${swaps.length} commit quotes swapped, ${said} quotes and ${off.length} offseason stories without a modern word`);
 }
 coachChecks(d1, ok, { seasonRom: (x) => Off.seasonRom(x, x.seasons[0], rom, 1_800_000_000_000), offseason: { at: o, finish: (x) => Sim.simOffseason(x, Off.recruitTemplates(x)) } });

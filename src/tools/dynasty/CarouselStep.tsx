@@ -1,6 +1,7 @@
 // The offseason's first step, the coaching carousel (carousel.ts; mockups: "Offseason step 1" and "Job offers" on
 // the coaches canvas): retirements and firings, the job offers to the coaches the user manages (a school's
 // situation in a window), the user's own changes, then the computer's hiring.
+import { tierOf, usesTiers } from '../../core/dynasty/recruitTier';
 import { clsLabel } from '../../core/dynasty/redshirts';
 import { useMemo, useState } from 'react';
 import type { Dynasty, OffseasonEvent } from '../../core/dynasty/model';
@@ -76,7 +77,7 @@ function SchoolSheet({ team, onClose, onPick, picked }: { team: number; onClose:
           </button>
           {open === c.year && (
             <ul className="dy-classlist">
-              {c.signed.slice(0, 12).map((e) => { const p = d.players[e.player - 1]; return <li key={e.player}>{e.stars ? '★'.repeat(e.stars) : 'Walk-on'} {p.pos} <a href={href(`player/${p.id}`)}>{playerName(p)}</a> <span className="dy-dim">OVR {e.ovr}</span></li>; })}
+              {c.signed.slice(0, 12).map((e) => { const p = d.players[e.player - 1]; return <li key={e.player}>{e.stars ? (usesTiers(d) ? tierOf(e.stars)?.name ?? '' : '★'.repeat(e.stars)) : 'Walk-on'} {p.pos} <a href={href(`player/${p.id}`)}>{playerName(p)}</a> <span className="dy-dim">OVR {e.ovr}</span></li>; })}
             </ul>
           )}
         </div>

@@ -775,8 +775,22 @@ User, 2026-12-02: "Have you also updated all of the recruiting pitches, etc to r
 - **Walsh Reports** (`walshGen.ts`): a postseason game whose bowl name isn't known reads "won its bowl game against …", never "made the playoff".
 - **Pages:** no "In portal" column or note in the needs table, no "Portal players show everything" in How a week works, no portal sentence on the projected depth chart, "transfers" dropped from the Set up the season warning and Manage's Offseason rules line; the trophy room's shelf is "Bowls" and its count "bowl wins".
 - **Awards** needed no change: `awardsIn(year)` already gives only the awards that existed that season (1994: no Mackey, Bednarik or Ray Guy; the Bednarik comes in 1995, the other two in 2000).
-- Still to do: recruit tiers in place of stars (the "4-star freshman" of the Walsh Reports and every ★).
+- Recruit stars: see "Recruit ratings (1994 dynasties)" below.
 - **Tests:** `test:dynasty94` (every swapped line exists; 4,800 quotes and the offseason stories without a modern word).
+
+## Recruit ratings (1994 dynasties)
+
+Recruiting stars are a later invention, and in 1994 there was far less to read about a prospect. User, 2026-12-03: "What if we did blue chip (5), all state (4), all area (3), and no label for 2 and 1? Info wasn't as prevalent back in that day". (Tried and dropped on the way: five named tiers with All-American on top, "not clear enough"; two-letter short forms; "Local Buzz" for two stars, which would have left only 8% of a pool unrated.)
+
+- **The rule** (`recruitTier.ts`): `usesTiers(d)` = a 1994 dynasty. `tierOf(stars)`: 5 Blue Chip, 4 All-State, 3 All-Area, null for two stars, one star and a walk-on. The five star levels stay as they are underneath (reach, commit thresholds, class points, the computer's choices): only what is shown and said changes. `starWord` / `starShort` / `starNoun` / `rated` give "4-star" / "4★" in 2026 and the rating's name (or nothing) in 1994.
+- **Icons** (`cli/tiericons.py` → `public/media/tiers/{chip,state,area}.png`, 16 × 16 pixel art in the trophies' style): a blue poker chip, a pleated ribbon, a pennant on a light pole a little smaller than the ribbon (the user's picks; the shapes are carried by bright fills, so they read in dark mode).
+- **Shown** (`RecruitTier.tsx`): `TierIcon` (a 44 px button; a tap or a hover says the rating's name; with `name` the name stands beside it; nothing for an unrated prospect) and `Rating` ("4★" in 2026, the icon in 1994).
+  - Recruiting: the Rating column of the board and the prospects list (icon), the filter "Recruit rating" (Blue Chip / All-State and up / All-Area and up / Everyone), the sort "Recruit rating" (the stars underneath, so the better unrated prospects still come first), the card ("Physical WR, Blue Chip."), Top classes (three icon columns + Others; no Transfers column in 1994), the week's news lines and lists ("All-State QB").
+  - Signing day: the class and "The ones that got away" (icon), Top classes (two icon columns), no "Transfers in" figure in 1994.
+  - Elsewhere: the commit window, the home page's commits, the projected depth chart ("Commit, All-State"), Compare, the carousel's signed players, the player page ("All-State recruit (1995)", "Recruit (1995)" for an unrated one), Offseason rules' per-star lists (Blue Chip … Unrated (2), Unrated (1)).
+- **Said:** headlines ("Blue Chip QB … commits to …", plain "QB … commits to …" for an unrated one), the No. 1 class story, the Walsh Reports ("All-State freshman …", "2 Blue Chip players").
+- School and coach prestige keep their stars (the app's own scale).
+- **Stories:** `Dynasty/Recruit ratings (1994)`. **Tests:** `test:dynasty94` (the names per level, 2026 unchanged, no recruit stars in the 1994 offseason stories or Walsh Reports).
 
 ## Redshirts (1994 dynasties)
 

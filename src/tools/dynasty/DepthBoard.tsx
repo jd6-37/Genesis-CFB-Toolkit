@@ -4,6 +4,7 @@
 // switch (off by default).
 
 import { hasTransfers } from '../../core/dynasty/edition';
+import { starShort } from '../../core/dynasty/recruitTier';
 import { clsLabel } from '../../core/dynasty/redshirts';
 import { useMemo, useState } from 'react';
 import { Check, Segments } from '../../ui';
@@ -93,6 +94,7 @@ export function DepthBoard({ team, showCommits = false }: { team: number; /** St
 }
 
 function Card({ s, known }: { s: DepthSpot; known: boolean }) {
+  const { d } = useDyn();
   const p = s.player;
   return (
     <div className={`dy-dc-card dy-dc-${s.tag}`}>
@@ -104,7 +106,7 @@ function Card({ s, known }: { s: DepthSpot; known: boolean }) {
             : <a href={href(`player/${p.id}`)}><span className="dy-dc-first">{p.first}</span><span className="dy-dc-last">{p.last}</span></a>}
         </span>
       )}
-      {p && <span className="dy-dc-ribbon">{s.commit ? `Commit, ${s.commit.stars}★` : TAG[s.tag]}{!s.commit && <>, {clsLabel(p)}</>}</span>}
+      {p && <span className="dy-dc-ribbon">{s.commit ? ['Commit', starShort(d, s.commit.stars)].filter(Boolean).join(', ') : TAG[s.tag]}{!s.commit && <>, {clsLabel(p)}</>}</span>}
       {s.lost && s.tag !== 'returning' && <span className="dy-dc-lost">Lost #{s.lost.player.jersey} {s.lost.player.last} ({s.lost.player.ovr}), {s.lost.why.toLowerCase()}</span>}
     </div>
   );
@@ -123,6 +125,7 @@ function Line({ p, label, known, commit, main }: { p: DPlayer | null; label: str
 }
 
 function Row({ s, known }: { s: DepthSpot; known: boolean }) {
+  const { d } = useDyn();
   const p = s.player;
   return (
     <div className={`dy-dc-item dy-dc-${s.tag}`}>
@@ -136,7 +139,7 @@ function Row({ s, known }: { s: DepthSpot; known: boolean }) {
       </span>
       <span className="dy-dc-meta">
         <b>{s.label}</b>
-        <span>{s.commit ? `Commit, ${s.commit.stars}★` : TAG[s.tag]}</span>
+        <span>{s.commit ? ['Commit', starShort(d, s.commit.stars)].filter(Boolean).join(', ') : TAG[s.tag]}</span>
         {p && !s.commit && <span>{clsLabel(p)}</span>}
       </span>
     </div>

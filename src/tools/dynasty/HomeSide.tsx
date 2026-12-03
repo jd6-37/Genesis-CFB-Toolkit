@@ -2,6 +2,8 @@
 // the side column, the playoff picture (1994: the bowl games), the national leaders and your conference in a band across the page
 // below; in the offseason, your commitments and the class rankings in the side column.
 
+import { usesTiers } from '../../core/dynasty/recruitTier';
+import { TierIcon } from './RecruitTier';
 import { hasNil, money } from '../../core/dynasty/nil';
 import { SubHead, Table } from '../../ui';
 import { useMemo } from 'react';
@@ -317,7 +319,7 @@ function Commitments() {
               <ul className="dy-side-list">
                 {mine.slice(0, 6).map((p) => (
                   <li key={p.id}>
-                    <span className="dy-stars" aria-label={`${p.stars} stars`}>{'★'.repeat(p.stars)}</span> {recruitPos(p.player.pos)} {p.player.first} {p.player.last}
+                    {usesTiers(d) ? <TierIcon stars={p.stars} size={1} /> : <span className="dy-stars" aria-label={`${p.stars} stars`}>{'★'.repeat(p.stars)}</span>} {recruitPos(p.player.pos)} {p.player.first} {p.player.last}
                   </li>
                 ))}
                 {mine.length > 6 && <li className="dy-dim">and {mine.length - 6} more</li>}
