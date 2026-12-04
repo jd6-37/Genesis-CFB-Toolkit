@@ -14,13 +14,14 @@ Everything runs in your browser. Your ROMs are opened on your own computer and a
 ## Tools
 
 - **[Patch](#patch):** start here. Load your Bill Walsh College Football '95 ROM and, if it's the original game, add the latest release of the Elevated mod's patches.
+- **[Team Designer](#team-designer):** design your own school (names, colors, logo, wordmark, helmet, uniforms) and put it in place of one of the game's teams.
 - **[Team Swap](#team-swap):** swap College Football USA 97 teams into Bill Walsh College Football '95.
 - **[Season](#season):** rename the four conferences, choose which teams play in each, and lock in schedules in Bill Walsh '95.
 - **[Teams](#teams):** for each Bill Walsh '95 team, choose the offense and defense the computer runs, the team's OFF and DEF ratings and the weather in its home games, and write its Walsh Report.
 - **[Rosters](#rosters):** edit the players of Bill Walsh '95, CF96 or CF97, team by team or from a spreadsheet (CSV or Excel), or bring in real College Football 27 rosters (built in: 2026 season, Week 9).
 - **[Dynasty](#dynasty):** a sports news site for your season of the 138-team 2026 Season Edition or the 107-team 1994 Season Edition: import your battery save and read the scores, standings, Top 25, stats and stories, season after season. Open it with **Dynasty** at the top of the page, or at `/dynasty`.
 
-Each tool has its own tab. The Toolkit (`/toolkit`) opens on Patch; `#swap`, `#season`, `#teams` or `#rosters` at the end of the address opens that tab directly (`/toolkit#rosters`; `#styles`, the Teams tab's old address, still works). Addresses from before the site (`/#rosters`, `/#dynasty/…`) still lead to the same place. Moving between the Toolkit and Dynasty with the links at the top keeps the page loaded, so ROMs open in the Toolkit are still there when you come back.
+Each tool has its own tab. The Toolkit (`/toolkit`) opens on Patch; `#design`, `#swap`, `#season`, `#teams` or `#rosters` at the end of the address opens that tab directly (`/toolkit#rosters`; `#styles`, the Teams tab's old address, still works). Addresses from before the site (`/#rosters`, `/#dynasty/…`) still lead to the same place. Moving between the Toolkit and Dynasty with the links at the top keeps the page loaded, so ROMs open in the Toolkit are still there when you come back.
 
 **Season, Teams and Rosters edit the same ROM.** They open the Patch tab's ROM on their own; you can also load a ROM in any of them, or take the Team Swap result, then switch between them as often as you like. **Download ROM** in any of the three saves everything, named after the ROM with `[Season]`, `[Teams]` and/or `[Rosters]` added. Team Swap builds on the Patch tab's ROM, not on the one these tabs edit; if you change the swap and take its result again while you have changes, the app asks: **Keep my edits** puts every team's roster, the conferences and schedules, and the styles, ratings and weather you changed into the new ROM, by slot (a swapped team gets the edits made for its slot), or **Start fresh**. The same question comes up when you open another ROM file of the same game.
 
@@ -48,6 +49,20 @@ The mod's GitHub repo has a patch list, `patches.json`: the latest release's pat
 
 - `npm run test:patch` (see [Development](#development)): the BPS code with patches that use every BPS command, damaged patches and patches for another ROM; the repo's patch list and broken ones; each listed patch applied to the original ROM gives the SHA-1 in the list, and the patched ROM takes a team swap, except the 138-team 2026 Season Edition, which is recognized and kept out of the 36-team tools.
 - In the browser: both v1.0 patches downloaded from GitHub and applied (SHA-1s as in the list), the patched ROM taken to Team Swap (Pitt → Tulane, identical to the CLI build) and to Season, Teams and Rosters; v1.0, Elevated beta and already swapped ROMs loaded directly; the patch list unreachable (a `.bps` file still works); a damaged `.bps` file; phone layout.
+
+## Team Designer
+
+Design a school of your own and put it in the game. A custom team always replaces a team that's in the game: it takes that team's place in its conference and schedule, its players and its fight song.
+
+1. **Start:** from scratch (a school name and three colors give a starter badge with the initials, a wordmark from the name and a helmet), from a team in your own ROMs (this Bill Walsh ROM, or College Football USA '97 once its ROM is loaded), or from a team file.
+2. **Names and colors:** school (16 letters), nickname and city (15), and the team palette: 15 colors that the logo, wordmark and helmet share.
+3. **Logo and art:** a pixel editor for the logo (72 × 56), the wordmark (104 × 16) and the helmet (48 × 48, at most 36 tiles): pencil, fill, eraser, pick color, undo, zoom; mouse, touch, or the arrow keys and Space. The wordmark can be made again from the name and the helmet from the colors and logo. Counters show the tiles and the team's size (at most 3,800 bytes, so it fits any slot), and a preview shows the pieces at game size. **Download PNG** and **Upload PNG** let you edit a piece in any paint program; an upload must keep the size and use only the palette's colors.
+4. **Uniforms:** home and away, the end zone and the cheerleaders' colors.
+5. **Replace a team:** pick the team; **Download ROM**, or **Edit in Season, Teams and Rosters** to go on with the same ROM (the players are the replaced team's until you change them there).
+
+**Save team file** (any step) saves the team as a `.bw95team.json` file to open later or share: it holds only your own art and settings.
+
+Which ROMs: the original game and its 36-team patches (written with Team Swap's writer, so Team Swap can add CF97 teams afterwards), and the 2026 Season Edition (teams 0-35 rebuilt in place, the others packed again in their area with every other team unchanged). The 1994 Season Edition isn't supported yet. On the 2026 edition the replaced team's end zone and cheer colors stay.
 
 ## Team Swap
 

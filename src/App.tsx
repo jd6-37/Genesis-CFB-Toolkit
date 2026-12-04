@@ -1,5 +1,6 @@
 import { isDynastyPath, navClick, NAV_EVENT } from './appNav';
 import { downloadRom } from './tools/shared/downloadRom';
+import { DesignerTool } from './tools/designer/DesignerTool';
 import { Button, Field, FileButton, Note, PageHead, Select, SubHead } from './ui';
 import { UpdateNotice } from './ui/update';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -36,9 +37,10 @@ type Msg = { kind: 'error' | 'ok'; text: string } | null;
 
 const EMPTY: (SlotConfig | null)[] = Array(36).fill(null);
 
-type Tab = 'patch' | 'swap' | 'season' | 'teams' | 'rosters';
+type Tab = 'patch' | 'design' | 'swap' | 'season' | 'teams' | 'rosters';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'patch', label: 'Patch' },
+  { id: 'design', label: 'Team Designer' },
   { id: 'swap', label: 'Team Swap' },
   { id: 'season', label: 'Season' },
   { id: 'teams', label: 'Teams' },
@@ -270,6 +272,7 @@ export default function App() {
         e.preventDefault();
         setDragging(false);
         if (tab === 'patch') void start.loadFiles(e.dataTransfer.files);
+        else if (tab === 'design') void onFiles(e.dataTransfer.files);
         else if (tab === 'rosters' || tab === 'teams') void work.loadFiles(e.dataTransfer.files);
         else if (tab === 'season') seasonDrop.current?.(e.dataTransfer.files);
         else onFiles(e.dataTransfer.files);
@@ -339,6 +342,16 @@ export default function App() {
         />
       </div>
 
+      <div id="panel-design" role="tabpanel" aria-labelledby="tab-design" hidden={tab !== 'design'}>
+        <DesignerTool
+          rom={start.rom ?? undefined}
+          cf={cf?.teams}
+          onFiles={(f) => void onFiles(f)}
+          onDownload={(name, data) => void downloadRom(name, data)}
+          onEdit={(name, data) => { work.takeRom({ name, label: name, data }); pickTab('season'); }}
+          onSave={(name, text) => download(name, text, 'application/json')}
+        />
+      </div>
       <div id="panel-season" role="tabpanel" aria-labelledby="tab-season" hidden={tab !== 'season'}>
         <SeasonTool api={work} teamSwap={teamSwap} registerDrop={registerSeasonDrop} />
       </div>

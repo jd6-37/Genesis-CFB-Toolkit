@@ -85,3 +85,20 @@ export function helmetFrom(opts: { shell: number; shade: number; stripe: number;
   }
   return a;
 }
+
+/** A starter logo: a round badge in `fill` with a `ring` and the school's initials in `letters` (up to 3). */
+export function badgeLogo(school: string, fill: number, ring: number, letters: number): Art {
+  const a = blankArt(48, 48, -24, -48);
+  for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) {
+    const d = Math.hypot(x - 23.5, y - 23.5);
+    if (d < 23) a.px[y * 48 + x] = d > 20 ? ring : fill;
+  }
+  const init = school.split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase()).filter((c) => GLYPHS[c]).slice(0, 3);
+  const s = init.length > 2 ? 2 : 3;
+  const w = init.length * (5 * s + s) - s, x0 = Math.floor((48 - w) / 2), y0 = Math.floor((48 - 7 * s) / 2);
+  init.forEach((ch, i) => GLYPHS[ch].forEach((row, r) => [...row].forEach((b, c) => {
+    if (b !== '1') return;
+    for (let yy = 0; yy < s; yy++) for (let xx = 0; xx < s; xx++) a.px[(y0 + r * s + yy) * 48 + x0 + i * (6 * s) + c * s + xx] = letters;
+  })));
+  return a;
+}

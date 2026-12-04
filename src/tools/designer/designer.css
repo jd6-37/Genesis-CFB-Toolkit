@@ -1,0 +1,24 @@
+/* Team Designer (DesignerTool.tsx). Mobile first; tokens only. */
+.des { display: grid; gap: var(--sp-5); }
+.des-step { display: grid; gap: var(--sp-4); }
+.des-two { display: grid; gap: var(--sp-5); }
+.des-fields { display: grid; gap: var(--sp-3); align-content: start; }
+.des-fields p { margin: 0; }
+.des-row { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; }
+.des-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; }
+.des-dim { color: var(--text-muted); font-size: var(--fs-2); }
+.des-bad { color: var(--bad); }
+.des-colorpick { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 44px; }
+.des-pal { display: grid; grid-template-columns: repeat(5, max-content); gap: var(--sp-2); }
+.des-pal-slot { display: grid; justify-items: center; gap: var(--sp-1); padding: var(--sp-1); border: var(--rule-w) solid transparent; }
+.des-pal-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.des-pal-use { width: 44px; height: 44px; border: var(--rule-w) solid var(--rule-strong); padding: 0; cursor: pointer; }
+.des-pal-use:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+.des-prev { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
+.des-prev figure { margin: 0; display: grid; gap: var(--sp-1); }
+.des-prev figcaption { font-size: var(--fs-1); color: var(--text-muted); }
+.des-setup { display: grid; place-items: center; min-width: 120px; min-height: 100px; padding: var(--sp-3); background: var(--field); border: var(--rule-w) solid var(--rule-strong); }
+@media (min-width: 960px) {
+  .des-two { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
+  .des-pal { grid-template-columns: repeat(8, max-content); }
+}

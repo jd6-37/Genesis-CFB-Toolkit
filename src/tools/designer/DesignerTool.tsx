@@ -1,0 +1,317 @@
+// The Team Designer tab (H-080): design a school (names, colors, logo, wordmark, helmet, uniforms) and put it in the
+// game in place of one of its teams. Steps: Start, Names and colors, Logo and art, Uniforms, Replace a team. A custom
+// team always replaces a team (user, 2026-12-04); it takes that team's place: conference, schedule, players and fight
+// song. Works on the original game and its 36-team patches and the 2026 Season Edition; the 1994 Season Edition waits
+// for the ROM lane's packing rule.
+import { useMemo, useState } from 'react';
+import type { CfTeam } from '../../core/cf97';
+import type { OpenedRom } from '../../core/romfile';
+import { parseBw95, type BwTeam } from '../../core/bw95';
+import { teamsOf } from '../../core/wide';
+import { toCss } from '../../core/colors';
+import { defaultCelebration } from '../../core/celebration';
+import { MAX_LEN } from '../../core/defaults';
+import { artRgba, artFromRgba, trimArt, type Art } from '../../core/designer/art';
+import { artTiles, blockBytes, MAX_BLOCK, newLogo, teamFromBw, teamFromCf, teamProblems, type CustomTeam } from '../../core/designer/team';
+import { badgeLogo, helmetFrom, wordmarkFromName } from '../../core/designer/make';
+import { readTeamFile, teamFile } from '../../core/designer/teamFile';
+import { designerRomOf, PACK, writeProblems, writeTeam } from '../../core/designer/write';
+import { Button, Field, FileButton, Note, PageHead, Segments, Select, Steps, Stepper, SubHead } from '../../ui';
+import { PixelEditor, type PixelTool } from '../../ui/pixelEditor';
+import { SpriteCanvas, Swatch, UniformEditor } from '../../components';
+import './designer.css';
+
+const STEPS = ['Start', 'Names and colors', 'Logo and art', 'Uniforms', 'Replace a team'];
+type Piece = 'logo' | 'wordmark' | 'helmet';
+type StartWay = 'scratch' | 'rom' | 'file';
+
+export interface DesignerProps {
+  /** The Patch tab's ROM: the one the team goes into. */
+  rom?: OpenedRom;
+  /** College Football USA '97's teams, when its ROM is loaded. */
+  cf?: CfTeam[];
+  /** Load ROM files (the Toolkit's shared loader: a BW95 ROM goes to the Patch tab, a CF97 ROM to Team Swap and here). */
+  onFiles: (files: FileList | File[]) => void;
+  /** Hand the finished ROM out: download it, or open it in Season, Teams and Rosters. */
+  onDownload: (name: string, data: Uint8Array) => void;
+  onEdit: (name: string, data: Uint8Array) => void;
+  /** Save a text file (the team file). */
+  onSave: (name: string, text: string) => void;
+  /** For stories: open on this step with this team. */
+  initial?: { step: number; team: CustomTeam };
+}
+
+/** Black, white and the three team colors in the first palette slots; the rest gray for shading. */
+export function scratchTeam(colors: [number, number, number], like: BwTeam | undefined, school: string, nickname: string): CustomTeam {
+  const [primary, secondary, trim] = colors;
+  const palette = [0, primary, secondary, trim, 0x000, 0xeee, 0x222, 0x444, 0x666, 0x888, 0xaaa, 0xccc, 0x000, 0x000, 0x000, 0x000];
+  const logo = badgeLogo(school, 1, 3, 5);
+  const home = like ? like.home.slice() : Array(16).fill(0xeee);
+  const away = like ? like.away.slice() : Array(16).fill(0xeee);
+  for (const u of [home, away]) { u[3] = primary; u[5] = primary; u[6] = primary; u[7] = trim; }
+  home[9] = trim; home[10] = primary; home[11] = primary; home[12] = primary;
+  away[9] = primary; away[10] = 0xeee; away[11] = 0xeee; away[12] = 0xccc;
+  for (const u of [home, away]) { u[13] = 0xeee; u[14] = 0xccc; u[15] = 0xaaa; }
+  return {
+    school, city: '', nickname,
+    palette, logo,
+    wordmark: wordmarkFromName(school, 1, 4),
+    helmet: helmetFrom({ shell: 1, shade: 4, stripe: 3, mask: 5, logo }),
+    home, away, endZone: primary, celebration: defaultCelebration(home),
+  };
+}
+
+export function DesignerTool({ rom, cf, onFiles, onDownload, onEdit, onSave, initial }: DesignerProps) {
+  const [step, setStep] = useState(initial?.step ?? 0);
+  const [team, setTeam] = useState<CustomTeam | null>(initial?.team ?? null);
+  const bwTeams = useMemo(() => (rom?.known?.kind === 'bw95' ? parseBw95(rom.data, Math.min(teamsOf(rom.data), PACK.last + 1)) : []), [rom]);
+  const put = (patch: Partial<CustomTeam>) => setTeam((t) => (t ? { ...t, ...patch } : t));
+  const go = (i: number) => { setStep(i); window.scrollTo?.({ top: 0 }); };
+  const kind = rom ? designerRomOf(rom.data) : null;
+
+  return (
+    <div className="des">
+      <PageHead title="Team Designer">Design your own school and put it in the game in place of one of its teams.</PageHead>
+      <Note>A custom team always replaces a team that's in the game: it takes that team's conference, schedule, players and fight song. You pick the team in the last step.</Note>
+      {kind === '1994' && <Note kind="error">The 1994 Season Edition can't take a custom team yet. Load the original game or the 2026 Season Edition in the Patch tab.</Note>}
+      <div onClickCapture={(e) => {
+        const m = (e.target as HTMLElement).closest('a')?.getAttribute('href')?.match(/^#design-(\d)$/);
+        if (m) { e.preventDefault(); go(+m[1]); }
+      }}>
+        <Steps label="Design a team" steps={STEPS.map((label, i) => ({ label, href: team && i !== step ? `#design-${i}` : undefined }))} current={step} />
+      </div>
+      {step === 0 && <StartStep bwTeams={bwTeams} cf={cf} onFiles={onFiles} onStart={(t) => { setTeam(t); go(1); }} />}
+      {team && step === 1 && <NamesStep team={team} put={put} />}
+      {team && step === 2 && <ArtStep team={team} put={put} />}
+      {team && step === 3 && <UniformStep team={team} put={put} />}
+      {team && step === 4 && <ReplaceStep team={team} rom={rom} bwTeams={bwTeams} onDownload={onDownload} onEdit={onEdit} />}
+      {team && (
+        <div className="des-actions">
+          {step > 0 && <Button variant="quiet" onClick={() => go(step - 1)}>Back</Button>}
+          {step < STEPS.length - 1 && <Button onClick={() => go(step + 1)}>Next: {STEPS[step + 1].toLowerCase()}</Button>}
+          <Button variant="quiet" onClick={() => onSave(`${team.school || 'team'}.bw95team.json`, JSON.stringify(teamFile(team), null, 2))}>Save team file</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StartStep({ bwTeams, cf, onFiles, onStart }: { bwTeams: BwTeam[]; cf?: CfTeam[]; onFiles: (f: FileList | File[]) => void; onStart: (t: CustomTeam) => void }) {
+  const [way, setWay] = useState<StartWay>('scratch');
+  const [colors, setColors] = useState<[number, number, number]>([0x22a, 0x226, 0xeee]);
+  const [school, setSchool] = useState('');
+  const [nickname, setNickname] = useState('');
+  const [src, setSrc] = useState<'bw' | 'cf'>('bw');
+  const [pick, setPick] = useState('0');
+  const [error, setError] = useState<string | null>(null);
+  const list = src === 'bw' ? bwTeams.map((t) => ({ value: String(t.index), label: `${t.school} ${t.nickname}` })) : (cf ?? []).map((t) => ({ value: String(t.index), label: `${t.school} ${t.nickname}` }));
+  const start = () => {
+    setError(null);
+    if (way === 'scratch') return onStart(scratchTeam(colors, bwTeams[0], school.trim() || 'New School', nickname.trim()));
+    if (src === 'bw') { const t = bwTeams[+pick]; if (t) onStart(teamFromBw(t)); return; }
+    const t = cf?.find((x) => x.index === +pick);
+    if (t) onStart(teamFromCf(t, bwTeams[0]));
+  };
+  return (
+    <section className="des-step" aria-label="Start">
+      <Segments label="How to start" value={way} onChange={setWay} options={[
+        { value: 'scratch', label: 'From scratch' }, { value: 'rom', label: 'A team from your ROMs' }, { value: 'file', label: 'Open a team file' },
+      ]} />
+      {way === 'scratch' && (
+        <div className="des-fields">
+          <p>Name the school and pick three colors. The app makes a starter badge with its initials, a wordmark from the name and a helmet; change all of it on the next steps.</p>
+          <Field label="School" value={school} maxLength={MAX_LEN.school} placeholder="New School" onChange={setSchool} />
+          <Field label="Nickname" value={nickname} maxLength={MAX_LEN.nickname} onChange={setNickname} />
+          <div className="des-row">
+            {(['Main color', 'Second color', 'Trim'] as const).map((label, i) => (
+              <span key={label} className="des-colorpick"><Swatch color={colors[i]} label={label} onPick={(c) => setColors((x) => x.map((v, k) => (k === i ? c : v)) as [number, number, number])} /> {label}</span>
+            ))}
+          </div>
+        </div>
+      )}
+      {way === 'rom' && (
+        <div className="des-fields">
+          <p>Start from a team's logo, wordmark, helmet, colors and uniforms. The art is read from your own ROM, in this browser; nothing is uploaded.</p>
+          <Segments label="From" value={src} onChange={(v) => { setSrc(v); setPick(String(v === 'bw' ? 0 : cf?.[0]?.index ?? 0)); }} options={[{ value: 'bw', label: 'This Bill Walsh ROM' }, { value: 'cf', label: "College Football USA '97" }]} />
+          {src === 'bw' && !bwTeams.length && <p className="des-dim">Load your Bill Walsh College Football '95 ROM in the Patch tab first.</p>}
+          {src === 'cf' && !cf && <FileButton label="Choose College Football USA '97 ROM" accept=".md,.bin,.gen,.zip" onFile={(f) => onFiles([f])} />}
+          {list.length > 0 && <Select label="Team" value={pick} options={list} onChange={setPick} />}
+        </div>
+      )}
+      {way === 'file' && (
+        <div className="des-fields">
+          <p>A team made in the Team Designer, by you or someone else (a .json file).</p>
+          <FileButton label="Choose team file" accept=".json" onFile={async (f) => { try { onStart(readTeamFile(await f.text())); } catch (e) { setError((e as Error).message); } }} />
+        </div>
+      )}
+      {error && <Note kind="error">{error}</Note>}
+      {way !== 'file' && <div className="des-actions"><Button disabled={way === 'rom' && !list.length} onClick={start}>Start</Button></div>}
+    </section>
+  );
+}
+
+function NamesStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomTeam>) => void }) {
+  return (
+    <section className="des-step des-two" aria-label="Names and colors">
+      <div className="des-fields">
+        <Field label="School" value={team.school} maxLength={MAX_LEN.school} onChange={(v) => put({ school: v })} />
+        <Field label="Nickname" value={team.nickname} maxLength={MAX_LEN.nickname} onChange={(v) => put({ nickname: v })} />
+        <Field label="City" value={team.city} maxLength={MAX_LEN.city} onChange={(v) => put({ city: v })} />
+        <p className="des-dim">The stadium says “Welcome to {team.city || 'your city'}.” Letters, numbers, spaces and . , &amp; ' - only.</p>
+      </div>
+      <div className="des-fields">
+        <SubHead>Team palette</SubHead>
+        <p className="des-dim">The logo, wordmark and helmet share these 15 colors. Changing one changes it everywhere it's drawn.</p>
+        <Palette team={team} put={put} />
+      </div>
+    </section>
+  );
+}
+
+function Palette({ team, put, value, onPick }: { team: CustomTeam; put: (p: Partial<CustomTeam>) => void; value?: number; onPick?: (i: number) => void }) {
+  return (
+    <div className="des-pal" role={onPick ? 'radiogroup' : undefined} aria-label="Team palette">
+      {team.palette.map((c, i) => i === 0 ? null : (
+        <span key={i} className={`des-pal-slot${value === i ? ' des-pal-on' : ''}`}>
+          {onPick && <button type="button" role="radio" aria-checked={value === i} className="des-pal-use" aria-label={`Draw with color ${i}`} style={{ background: toCss(c) }} onClick={() => onPick(i)} />}
+          <Swatch color={c} label={`Color ${i}`} onPick={(n) => put({ palette: team.palette.map((v, k) => (k === i ? n : v)) })} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const pieceLabel: Record<Piece, string> = { logo: 'Logo', wordmark: 'Wordmark', helmet: 'Helmet' };
+
+function ArtStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomTeam>) => void }) {
+  const [piece, setPiece] = useState<Piece>('logo');
+  const [tool, setTool] = useState<PixelTool>('pencil');
+  const [color, setColor] = useState(1);
+  const [zoom, setZoom] = useState(8);
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const art = team[piece];
+  const colors = useMemo(() => team.palette.map((c, i) => (i ? toCss(c) : 'transparent')), [team.palette]);
+  const tiles = artTiles(team);
+  const bytes = blockBytes(team);
+  const setArt = (a: Art) => put({ [piece]: a } as Partial<CustomTeam>);
+  const pic = (a: Art) => { const t = trimArt(a); return { width: t.w, height: t.h, data: artRgba(t, team.palette) }; };
+
+  const downloadPng = async () => {
+    const c = document.createElement('canvas');
+    c.width = art.w; c.height = art.h;
+    c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(artRgba(art, team.palette)), art.w, art.h), 0, 0);
+    const blob: Blob | null = await new Promise((r) => c.toBlob(r, 'image/png'));
+    if (!blob) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${team.school || 'team'} ${piece}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const uploadPng = async (f: File) => {
+    setMsg(null);
+    try {
+      const bmp = await createImageBitmap(f);
+      const c = document.createElement('canvas');
+      c.width = bmp.width; c.height = bmp.height;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(bmp, 0, 0);
+      const r = artFromRgba(ctx.getImageData(0, 0, bmp.width, bmp.height).data, bmp.width, bmp.height, team.palette, art);
+      if ('problems' in r) setMsg({ kind: 'error', text: r.problems.join(' ') });
+      else { setArt(r); setMsg({ kind: 'ok', text: `${pieceLabel[piece]} updated from ${f.name}.` }); }
+    } catch { setMsg({ kind: 'error', text: `${f.name} isn't a picture the browser can read.` }); }
+  };
+
+  return (
+    <section className="des-step" aria-label="Logo and art">
+      <Segments label="Piece" value={piece} onChange={(p) => { setPiece(p); setMsg(null); }} options={(['logo', 'wordmark', 'helmet'] as Piece[]).map((p) => ({ value: p, label: pieceLabel[p] }))} />
+      <div className="des-two">
+        <div className="des-fields">
+          {piece === 'wordmark' && <div className="des-row"><Button variant="quiet" onClick={() => setArt(wordmarkFromName(team.school, color || 1, 4))}>Make from the school name</Button><span className="des-dim">in the color you draw with, outlined in color 4</span></div>}
+          {piece === 'helmet' && <div className="des-row"><Button variant="quiet" onClick={() => setArt(helmetFrom({ shell: 1, shade: 4, stripe: 3, mask: 5, logo: team.logo }))}>Make from the colors and logo</Button><span className="des-dim">shell color 1, stripe 3, rim 4, facemask 5</span></div>}
+          {piece === 'logo' && <div className="des-row"><Button variant="quiet" onClick={() => setArt(newLogo())}>Clear</Button><span className="des-dim">72 × 56: logos wider than about 60 pixels cover part of the play menu.</span></div>}
+          <PixelEditor w={art.w} h={art.h} px={art.px} colors={colors} color={color} tool={tool} zoom={zoom} label={pieceLabel[piece]}
+            onChange={(px) => setArt({ ...art, px })} onPick={(i) => { if (i) setColor(i); setTool('pencil'); }} />
+          <Segments label="Tool" value={tool} onChange={setTool} options={[{ value: 'pencil', label: 'Pencil' }, { value: 'fill', label: 'Fill' }, { value: 'erase', label: 'Eraser' }, { value: 'pick', label: 'Pick color' }]} />
+          <Stepper label="Zoom" value={`${zoom}×`} onDown={() => setZoom((z) => Math.max(2, z - 1))} onUp={() => setZoom((z) => Math.min(16, z + 1))} downLabel="Zoom out" upLabel="Zoom in" atMin={zoom <= 2} atMax={zoom >= 16} />
+        </div>
+        <div className="des-fields">
+          <SubHead>Draw with</SubHead>
+          <Palette team={team} put={put} value={color} onPick={setColor} />
+          <p className="des-dim">Tap a color to draw with it; the square under it changes the color itself.</p>
+          <SubHead>Size</SubHead>
+          <p>Tiles: logo {tiles.logo}, wordmark {tiles.wordmark}, helmet {tiles.helmetTiles} of 36.</p>
+          <p className={bytes > MAX_BLOCK ? 'des-bad' : undefined}>Team data: {bytes.toLocaleString('en-US')} of {MAX_BLOCK.toLocaleString('en-US')} bytes.</p>
+          <SubHead>In the game</SubHead>
+          <div className="des-prev">
+            <figure><div className="des-setup"><SpriteCanvas pic={pic(team.logo)} scale={2} label="Logo on Game Setup" /></div><figcaption>Game Setup</figcaption></figure>
+            <figure><div className="des-setup"><SpriteCanvas pic={pic(team.wordmark)} scale={2} label="Wordmark" /></div><figcaption>Wordmark</figcaption></figure>
+            <figure><div className="des-setup"><SpriteCanvas pic={pic(team.helmet)} scale={2} label="Helmet" /></div><figcaption>Helmet</figcaption></figure>
+          </div>
+          <SubHead>Edit somewhere else</SubHead>
+          <div className="des-row">
+            <Button variant="quiet" onClick={() => void downloadPng()}>Download PNG</Button>
+            <FileButton variant="quiet" label="Upload PNG" accept="image/png" onFile={(f) => void uploadPng(f)} />
+          </div>
+          <p className="des-dim">Edit the PNG in any paint program and upload it again. It must keep its size and use only the palette's colors.</p>
+          {msg && <Note kind={msg.kind}>{msg.text}</Note>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function UniformStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomTeam>) => void }) {
+  return (
+    <section className="des-step" aria-label="Uniforms">
+      <div className="des-two">
+        <UniformEditor title="Home" u={team.home} onChange={(home) => put({ home })} />
+        <UniformEditor title="Away" u={team.away} onChange={(away) => put({ away })} />
+      </div>
+      <SubHead>Field and stands</SubHead>
+      <div className="des-row">
+        <span className="des-colorpick"><Swatch color={team.endZone} label="End zone" onPick={(c) => put({ endZone: c })} /> End zone</span>
+        {(['Cheer cards', 'Cheerleaders’ skirts', 'Cheerleaders’ tops'] as const).map((label, i) => (
+          <span key={label} className="des-colorpick"><Swatch color={team.celebration[i]} label={label} onPick={(c) => put({ celebration: team.celebration.map((v, k) => (k === i ? c : v)) as [number, number, number] })} /> {label}</span>
+        ))}
+      </div>
+      <p className="des-dim">Facemasks are white for every team. The end zone and the cheer colors are written on the original game; the 2026 Season Edition keeps the replaced team's for now.</p>
+    </section>
+  );
+}
+
+function ReplaceStep({ team, rom, bwTeams, onDownload, onEdit }: { team: CustomTeam; rom?: OpenedRom; bwTeams: BwTeam[]; onDownload: DesignerProps['onDownload']; onEdit: DesignerProps['onEdit'] }) {
+  const [slot, setSlot] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  if (!rom || !bwTeams.length) return <section className="des-step"><Note>Load your Bill Walsh College Football '95 ROM in the Patch tab: the original game, a 36-team patch or the 2026 Season Edition.</Note></section>;
+  const s = slot === '' ? -1 : +slot;
+  const problems = s < 0 ? [] : writeProblems(rom.data, s, team);
+  const replaced = s >= 0 ? bwTeams[s] : null;
+  const fileName = () => rom.name.replace(/\.(md|bin|gen|zip)$/i, '') + ` [${team.school}].md`;
+  const build = (then: (name: string, data: Uint8Array) => void) => {
+    setError(null);
+    try { then(fileName(), writeTeam(rom.data, s, team)); } catch (e) { setError((e as Error).message); }
+  };
+  return (
+    <section className="des-step" aria-label="Replace a team">
+      <div className="des-two">
+        <div className="des-fields">
+          <Select label="Replace" value={slot} placeholder="Pick a team" options={[...bwTeams].sort((a, b) => a.school.localeCompare(b.school)).map((t) => ({ value: String(t.index), label: `${t.school} ${t.nickname}` }))} onChange={setSlot} />
+          {replaced && <p>{team.school || 'Your team'} takes {replaced.school}'s place: its conference, schedule, players and fight song. {replaced.school} is not in the new ROM.</p>}
+          {replaced && <p className="des-dim">The players stay {replaced.school}'s: change or import them in the Rosters tab (Edit in Season, Teams and Rosters).</p>}
+          {problems.map((p) => <Note key={p} kind="error">{p}</Note>)}
+          {s >= 0 && !problems.length && <Note kind="ok">It fits: {blockBytes(team).toLocaleString('en-US')} bytes.</Note>}
+          {error && <Note kind="error">{error}</Note>}
+        </div>
+        <div className="des-fields">
+          <div className="des-row">
+            <Button disabled={s < 0 || problems.length > 0} onClick={() => build(onDownload)}>Download ROM</Button>
+            <Button variant="quiet" disabled={s < 0 || problems.length > 0} onClick={() => build(onEdit)}>Edit in Season, Teams and Rosters</Button>
+          </div>
+          {designerRomOf(rom.data) === '36' && <p className="des-dim">On the original game, Team Swap can add College Football USA '97 teams to the same ROM afterwards.</p>}
+          {teamProblems(team).length > 0 && <p className="des-dim">Fix these first: {teamProblems(team).join(' ')}</p>}
+        </div>
+      </div>
+    </section>
+  );
+}

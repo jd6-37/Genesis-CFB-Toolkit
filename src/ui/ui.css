@@ -460,3 +460,17 @@ a.ui-button.ui-button-chrome, a.ui-button.ui-button-chrome:hover { color: var(--
 @media (min-width: 480px) { .ui-swatch-grid { grid-template-columns: repeat(8, 44px); } }
 .ui-swatch { width: 44px; height: 44px; border: var(--rule-w) solid var(--rule); border-radius: var(--radius); cursor: pointer; padding: 0; }
 .ui-swatch-on { outline: 3px solid var(--text); outline-offset: 1px; }
+
+/* PixelEditor (pixelEditor.tsx): palette art, the Team Designer's logo, wordmark and helmet. */
+.ui-pixel { position: relative; max-width: 100%; }
+.ui-pixel-canvas {
+  display: block; max-width: 100%; image-rendering: pixelated; touch-action: none; cursor: crosshair;
+  border: var(--rule-w) solid var(--rule-strong);
+  background-color: var(--surface-sunken);
+  background-image: linear-gradient(45deg, var(--rule) 25%, transparent 25%, transparent 75%, var(--rule) 75%), linear-gradient(45deg, var(--rule) 25%, transparent 25%, transparent 75%, var(--rule) 75%);
+  background-size: 16px 16px; background-position: 0 0, 8px 8px;
+}
+.ui-pixel-canvas:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+.ui-pixel-cursor { position: absolute; pointer-events: none; box-shadow: 0 0 0 1px var(--focus), 0 0 0 2px var(--focus-edge); display: none; }
+.ui-pixel:focus-within .ui-pixel-cursor { display: block; }
+.ui-pixel-undo { margin-top: var(--sp-2); }

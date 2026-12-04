@@ -4,6 +4,7 @@
 // from a ROM goes back where it was.
 
 import { Sprite, spriteH, spriteTiles, spriteW, bbox } from '../sprites';
+import { LEVELS } from '../colors';
 
 export interface Art {
   w: number;
@@ -124,4 +125,40 @@ export function colorsUsed(a: Art): Set<number> {
   const s = new Set<number>();
   for (const v of a.px) if (v) s.add(v);
   return s;
+}
+
+/** An Art as RGBA pixels in the palette's colors (index 0 transparent), for previews and PNG files. */
+export function artRgba(a: Art, palette: number[]): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(a.w * a.h * 4);
+  for (let i = 0; i < a.px.length; i++) {
+    const v = a.px[i];
+    if (!v) continue;
+    const c = palette[v];
+    out[4 * i] = LEVELS[(c >> 1) & 7]; out[4 * i + 1] = LEVELS[(c >> 5) & 7]; out[4 * i + 2] = LEVELS[(c >> 9) & 7]; out[4 * i + 3] = 255;
+  }
+  return out;
+}
+
+/**
+ * Reads RGBA pixels back into palette indices (a PNG the user edited elsewhere). Fully transparent pixels are 0; every
+ * other pixel must be one of the palette's colors (after rounding to the Genesis' 8 levels). Returns the problems
+ * instead when there are any.
+ */
+export function artFromRgba(rgba: Uint8ClampedArray, w: number, h: number, palette: number[], like: Art): Art | { problems: string[] } {
+  const problems: string[] = [];
+  if (w !== like.w || h !== like.h) problems.push(`The picture is ${w} × ${h}; it must be ${like.w} × ${like.h}.`);
+  const q = (v: number) => Math.round((v / 255) * 7);
+  const index = new Map<number, number>();
+  palette.forEach((c, i) => { if (i && !index.has(c)) index.set(c, i); });
+  const px = new Uint8Array(w * h);
+  const stray = new Set<string>();
+  for (let i = 0; i < w * h && !problems.length; i++) {
+    if (rgba[4 * i + 3] < 128) continue;
+    const word = (q(rgba[4 * i]) << 1) | (q(rgba[4 * i + 1]) << 5) | (q(rgba[4 * i + 2]) << 9);
+    const k = index.get(word);
+    if (k === undefined) stray.add(`#${[rgba[4 * i], rgba[4 * i + 1], rgba[4 * i + 2]].map((v) => v.toString(16).padStart(2, '0')).join('')}`);
+    else px[i] = k;
+  }
+  if (stray.size) problems.push(`${stray.size} color${stray.size > 1 ? 's are' : ' is'} not in the team's palette: ${[...stray].slice(0, 5).join(', ')}${stray.size > 5 ? ' …' : ''}.`);
+  return problems.length ? { problems } : { ...like, px };
 }
