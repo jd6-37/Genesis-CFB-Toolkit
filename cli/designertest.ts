@@ -21,6 +21,7 @@ import { romIsV8 } from '../src/core/rosterV8';
 import { readFineOffsets } from '../src/core/dynasty/fine';
 import { makeRoster, teamStrengths } from '../src/core/designer/roster';
 import { colorsUsed } from '../src/core/designer/art';
+import { convertPicture } from '../src/core/designer/convert';
 import { CLASSIC_TEMPLATES, DECAL_DEFAULT, MODERN_TEMPLATES, colorCount, decalFromArt, defaultBuild, fitHelmet, renderBuild, templates, type HelmetData } from '../src/core/designer/helmet';
 
 let fails = 0, passes = 0;
@@ -137,6 +138,20 @@ function checkRoster(label: string, rom: Uint8Array, slot: number) {
   ok(new Set(made.players.map((m) => m.numberByte)).size === made.players.length, `${label}: no jersey number twice`);
   const st = teamStrengths(back).find((t) => t.index === slot)!.strength;
   ok(st >= 25 && st <= 75, `${label}: strength 50 made, measured ${st}`);
+}
+
+// 2e. A picture converted into the logo: fits the canvas, the palette's other pieces keep their colors, at most 15.
+{
+  const W = 300, H = 200, rgba = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = 4 * (y * W + x), d = Math.hypot(x - 150, y - 100);
+    if (d < 95) { rgba[i] = (x * 255) / W; rgba[i + 1] = (y * 255) / H; rgba[i + 2] = d > 80 ? 255 : 40; rgba[i + 3] = 255; }
+  }
+  const r = convertPicture(rgba, W, H, made.logo, made.palette, [made.wordmark, made.helmet]);
+  const tr = trimArt(r.art);
+  ok(tr.w <= made.logo.w && tr.h <= made.logo.h && tr.w > 40, `convert: fits the logo canvas (${tr.w} × ${tr.h})`);
+  ok(made.palette.every((w, i) => ![...colorsUsed(made.wordmark), ...colorsUsed(made.helmet)].includes(i) || r.palette[i] === w), 'convert: the other pieces keep their colors');
+  ok(new Set([...colorsUsed(r.art), ...colorsUsed(made.wordmark), ...colorsUsed(made.helmet)]).size <= 15, `convert: at most 15 colors (${r.merged} merged)`);
 }
 
 // 3. The 2026 Season Edition.

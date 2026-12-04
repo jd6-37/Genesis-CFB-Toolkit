@@ -21,6 +21,7 @@ import { Button, DataTable, Field, FileButton, Note, PageHead, Segments, Select,
 import { PixelEditor, type PixelTool } from '../../ui/pixelEditor';
 import { SpriteCanvas, Swatch, UniformEditor } from '../../components';
 import { HelmetBuilder } from './HelmetBuilder';
+import { convertPicture } from '../../core/designer/convert';
 import { makeRoster, madeOverall, ROSTER_STYLES, teamStrengths, type RosterStyle } from '../../core/designer/roster';
 import { detectGame, jerseyNumber, openRosterRom, teamLayout } from '../../core/rosterRom';
 import './designer.css';
@@ -233,6 +234,20 @@ function ArtStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomTeam>
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
+  const convert = async (f: File) => {
+    setMsg(null);
+    try {
+      const bmp = await createImageBitmap(f);
+      const c = document.createElement('canvas');
+      c.width = bmp.width; c.height = bmp.height;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(bmp, 0, 0);
+      const keep = (['logo', 'wordmark', 'helmet'] as Piece[]).filter((p) => p !== piece).map((p) => team[p]);
+      const r = convertPicture(ctx.getImageData(0, 0, bmp.width, bmp.height).data, bmp.width, bmp.height, art, team.palette, keep);
+      put({ [piece]: r.art, palette: r.palette } as Partial<CustomTeam>);
+      setMsg({ kind: 'ok', text: `${pieceLabel[piece]} made from ${f.name}${r.merged ? `; ${r.merged} of its colors were merged into the nearest to fit the palette` : ''}. Thin lines and small text usually need touching up.` });
+    } catch { setMsg({ kind: 'error', text: `${f.name} isn't a picture the browser can read.` }); }
+  };
   const uploadPng = async (f: File) => {
     setMsg(null);
     try {
@@ -268,6 +283,7 @@ function ArtStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomTeam>
           <p className="des-dim">Tap a color to draw with it; the square under it changes the color itself.</p>
           <SubHead>Size</SubHead>
           <p>Tiles: logo {tiles.logo}, wordmark {tiles.wordmark}, helmet {tiles.helmetTiles} of 36.</p>
+          {(() => { const lw = trimArt(team.logo).w; const over = Math.round(lw / 2 - 26); return over > 0 ? <p className="des-bad">The logo is {lw} pixels wide: on the play-call screen it covers about {over} pixels of the play menu. Up to about 52 pixels wide stays clear.</p> : null; })()}
           <p className={bytes > MAX_BLOCK ? 'des-bad' : undefined}>Team data: {bytes.toLocaleString('en-US')} of {MAX_BLOCK.toLocaleString('en-US')} bytes.</p>
           <SubHead>In the game</SubHead>
           <div className="des-prev">
@@ -280,6 +296,13 @@ function ArtStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomTeam>
             <Button variant="quiet" onClick={() => void downloadPng()}>Download PNG</Button>
             <FileButton variant="quiet" label="Upload PNG" accept="image/png" onFile={(f) => void uploadPng(f)} />
           </div>
+          {piece !== 'helmet' && (
+            <>
+              <SubHead>Start from a picture</SubHead>
+              <div className="des-row"><FileButton variant="quiet" label="Convert a picture" accept="image/*" onFile={(f) => void convert(f)} /></div>
+              <p className="des-dim">Any logo picture, best on a transparent background. It's scaled to the {pieceLabel[piece].toLowerCase()}'s size and its colors fitted into the palette; then touch it up here.</p>
+            </>
+          )}
           <p className="des-dim">Edit the PNG in any paint program and upload it again. It must keep its size and use only the palette's colors.</p>
           {msg && <Note kind={msg.kind}>{msg.text}</Note>}
         </div>
