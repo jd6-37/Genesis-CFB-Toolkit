@@ -14,6 +14,8 @@ import { bbox, packTiles, writeGroups, type Sprite } from '../sprites';
 import { ratingProblems, readRating, writeRating, writeWeather } from '../teamRatings';
 import { parseStyle, readStyle, styleProblems, writeStyle } from '../styles';
 import { asCfTeam, blockBytes, MAX_BLOCK, teamProblems, type CustomTeam } from './team';
+import { writeRoster, type MadeRoster } from './roster';
+import { openRosterRom } from '../rosterRom';
 
 /** The 2026 Season Edition's packed blocks (H-080, logoswap.py). */
 export const PACK = { first: 36, last: 137, at: 0x2317a4, limit: 0x290000 };
@@ -118,8 +120,16 @@ function rateAndStyle(rom: Uint8Array, slot: number, t: CustomTeam) {
   }
 }
 
-/** A copy of `rom` with `t` in place of the team in `slot`. */
-export function writeTeam(rom: Uint8Array, slot: number, t: CustomTeam): Uint8Array {
+/** A copy of `rom` with `t` in place of the team in `slot`; with `roster`, made players instead of the slot's. */
+export function writeTeam(rom: Uint8Array, slot: number, t: CustomTeam, roster?: MadeRoster): Uint8Array {
+  const out = writeTeamOnly(rom, slot, t);
+  if (!roster) return out;
+  writeRoster(openRosterRom(out, true), slot, roster);
+  fixChecksums(out);
+  return out;
+}
+
+function writeTeamOnly(rom: Uint8Array, slot: number, t: CustomTeam): Uint8Array {
   const errs = writeProblems(rom, slot, t);
   if (errs.length) throw new Error(errs.join(' '));
   if (designerRomOf(rom) === '36') {

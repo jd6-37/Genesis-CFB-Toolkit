@@ -16,6 +16,10 @@ import { helmetFrom, wordmarkFromName } from '../src/core/designer/make';
 import { readTeamFile, teamFile } from '../src/core/designer/teamFile';
 import { artTiles, newLogo } from '../src/core/designer/team';
 import { createRequire } from 'node:module';
+import { openRosterRom, readPlayer } from '../src/core/rosterRom';
+import { romIsV8 } from '../src/core/rosterV8';
+import { readFineOffsets } from '../src/core/dynasty/fine';
+import { makeRoster, teamStrengths } from '../src/core/designer/roster';
 import { colorsUsed } from '../src/core/designer/art';
 import { CLASSIC_TEMPLATES, DECAL_DEFAULT, MODERN_TEMPLATES, colorCount, decalFromArt, defaultBuild, fitHelmet, renderBuild, templates, type HelmetData } from '../src/core/designer/helmet';
 
@@ -115,6 +119,26 @@ console.log(`made team: ${blockBytes(made)} bytes, tiles ${JSON.stringify(artTil
   }
 }
 
+// 2d. A made roster: written with the team, read back as made; its strength lands near the target.
+for (const [label, rom] of [['base', base]] as [string, Uint8Array][]) checkRoster(label, rom, pitt);
+function checkRoster(label: string, rom: Uint8Array, slot: number) {
+  const rr = openRosterRom(rom);
+  const made = makeRoster(rr, slot, 50, 'balanced', 3);
+  const out = writeTeam(rom, slot, teamFromBw(parseBw95(rom, slot + 1)[slot]), made);
+  const back = openRosterRom(out);
+  const v8 = romIsV8(back);
+  let same = 0;
+  for (const m of made.players) {
+    const p = readPlayer(back, slot, m.slot);
+    const fine = p.ratings.map((v, i) => (i === 0 ? v : v8 ? 16 * v + readFineOffsets(out, slot, m.slot)[i] : 16 * v + 8));
+    if (p.numberByte === m.numberByte && fine.every((f, i) => i === 0 ? f === m.fine[0] : Math.abs(f - m.fine[i]) <= (v8 ? 0 : 8))) same++;
+  }
+  ok(same === made.players.length, `${label}: made roster reads back (${same} of ${made.players.length})`);
+  ok(new Set(made.players.map((m) => m.numberByte)).size === made.players.length, `${label}: no jersey number twice`);
+  const st = teamStrengths(back).find((t) => t.index === slot)!.strength;
+  ok(st >= 25 && st <= 75, `${label}: strength 50 made, measured ${st}`);
+}
+
 // 3. The 2026 Season Edition.
 if (widePath) {
   const wide = await load(widePath);
@@ -138,6 +162,7 @@ if (widePath) {
     for (let k = Math.min(after, before); k < Math.max(after, before); k++) if (k >= after && out[k] !== 0xff) { ok(false, `2026 (${slot}): FF after the blocks`); break; }
     for (let k = before; k < PACK.limit; k++) if (out[k] !== wide[k]) { ok(false, `2026 (${slot}): bytes past the old end changed at ${k.toString(16)}`); break; }
   }
+  checkRoster('2026', wide, 50);
   const m50 = writeTeam(wide, 50, made);
   drawsAs(m50, 50, made, '2026: a made team in 50');
   let wback = 0;

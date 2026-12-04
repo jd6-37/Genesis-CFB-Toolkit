@@ -16,10 +16,12 @@ import { artTiles, blockBytes, MAX_BLOCK, newHelmet, newLogo, teamFromBw, teamFr
 import { badgeLogo, wordmarkFromName } from '../../core/designer/make';
 import { readTeamFile, teamFile } from '../../core/designer/teamFile';
 import { designerRomOf, PACK, writeProblems, writeTeam } from '../../core/designer/write';
-import { Button, Field, FileButton, Note, PageHead, Segments, Select, Steps, Stepper, SubHead } from '../../ui';
+import { Button, DataTable, Field, FileButton, Note, PageHead, Segments, Select, Steps, Stepper, SubHead } from '../../ui';
 import { PixelEditor, type PixelTool } from '../../ui/pixelEditor';
 import { SpriteCanvas, Swatch, UniformEditor } from '../../components';
 import { HelmetBuilder } from './HelmetBuilder';
+import { makeRoster, madeOverall, ROSTER_STYLES, teamStrengths, type RosterStyle } from '../../core/designer/roster';
+import { jerseyNumber, openRosterRom, teamLayout } from '../../core/rosterRom';
 import './designer.css';
 
 const STEPS = ['Start', 'Names and colors', 'Logo and art', 'Uniforms', 'Replace a team'];
@@ -287,14 +289,23 @@ function UniformStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomT
 function ReplaceStep({ team, rom, bwTeams, onDownload, onEdit }: { team: CustomTeam; rom?: OpenedRom; bwTeams: BwTeam[]; onDownload: DesignerProps['onDownload']; onEdit: DesignerProps['onEdit'] }) {
   const [slot, setSlot] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [players, setPlayers] = useState<'keep' | 'make'>('keep');
+  const [strength, setStrength] = useState(50);
+  const [style, setStyle] = useState<RosterStyle>('balanced');
+  const [seed, setSeed] = useState(1);
+  const rr = useMemo(() => { try { return rom ? openRosterRom(rom.data) : null; } catch { return null; } }, [rom]);
+  const strengths = useMemo(() => (rr ? teamStrengths(rr) : []), [rr]);
   if (!rom || !bwTeams.length) return <section className="des-step"><Note>Load your Bill Walsh College Football '95 ROM in the Patch tab: the original game, a 36-team patch or the 2026 Season Edition.</Note></section>;
   const s = slot === '' ? -1 : +slot;
   const problems = s < 0 ? [] : writeProblems(rom.data, s, team);
+  const made = rr && s >= 0 && players === 'make' ? makeRoster(rr, s, strength, style, seed) : undefined;
+  const like = strengths.filter((t) => t.index !== s).sort((a, b) => Math.abs(a.strength - strength) - Math.abs(b.strength - strength)).slice(0, 2).map((t) => t.school);
+  const labels = rr && s >= 0 ? teamLayout(rr, s) : [];
   const replaced = s >= 0 ? bwTeams[s] : null;
   const fileName = () => rom.name.replace(/\.(md|bin|gen|zip)$/i, '') + ` [${team.school}].md`;
   const build = (then: (name: string, data: Uint8Array) => void) => {
     setError(null);
-    try { then(fileName(), writeTeam(rom.data, s, team)); } catch (e) { setError((e as Error).message); }
+    try { then(fileName(), writeTeam(rom.data, s, team, made)); } catch (e) { setError((e as Error).message); }
   };
   return (
     <section className="des-step" aria-label="Replace a team">
@@ -302,7 +313,27 @@ function ReplaceStep({ team, rom, bwTeams, onDownload, onEdit }: { team: CustomT
         <div className="des-fields">
           <Select label="Replace" value={slot} placeholder="Pick a team" options={[...bwTeams].sort((a, b) => a.school.localeCompare(b.school)).map((t) => ({ value: String(t.index), label: `${t.school} ${t.nickname}` }))} onChange={setSlot} />
           {replaced && <p>{team.school || 'Your team'} takes {replaced.school}'s place: its conference, schedule, players and fight song. {replaced.school} is not in the new ROM.</p>}
-          {replaced && <p className="des-dim">The players stay {replaced.school}'s: change or import them in the Rosters tab (Edit in Season, Teams and Rosters).</p>}
+          {replaced && rr && (
+            <>
+              <Segments label="Players" value={players} onChange={setPlayers} options={[{ value: 'keep', label: `Keep ${replaced.school}'s` }, { value: 'make', label: 'Make new players' }]} />
+              {players === 'keep' && <p className="des-dim">You can change or import them in the Rosters tab afterwards (Edit in Season, Teams and Rosters).</p>}
+              {made && (
+                <div className="des-fields">
+                  <span className="des-dim">Team strength</span>
+                  <Stepper label="Team strength" value={`${strength}`} onDown={() => setStrength((v) => Math.max(5, v - 5))} onUp={() => setStrength((v) => Math.min(95, v + 5))} downLabel="Weaker" upLabel="Stronger" atMin={strength <= 5} atMax={strength >= 95} />
+                  <p className="des-dim">Strength {strength} of 100 among this ROM's teams: about like {like.join(' or ')}.</p>
+                  <Select label="Style" value={style} options={ROSTER_STYLES} onChange={(v) => setStyle(v as RosterStyle)} />
+                  <div className="des-row"><Button variant="quiet" onClick={() => setSeed((x) => x + 1)}>Re-roll</Button><span className="des-dim">Ratings come from what each position looks like across this ROM's teams. Edit any player in the Rosters tab afterwards.</span></div>
+                  {rr?.wide && <p className="des-dim">On the Season Editions the players' names and classes stay {replaced.school}'s for now.</p>}
+                  <DataTable rows={made.players} rowKey={(m) => String(m.slot)} columns={[
+                    { key: 'pos', label: 'Pos', left: true, cell: (m) => labels.find((d) => d.slot === m.slot)?.label ?? m.slot },
+                    { key: 'no', label: '#', num: true, cell: (m) => jerseyNumber(m.numberByte) ?? '' },
+                    { key: 'ovr', label: 'Avg rating', num: true, cell: (m) => madeOverall(rr!, m) },
+                  ]} />
+                </div>
+              )}
+            </>
+          )}
           {problems.map((p) => <Note key={p} kind="error">{p}</Note>)}
           {s >= 0 && !problems.length && <Note kind="ok">It fits: {blockBytes(team).toLocaleString('en-US')} bytes.</Note>}
           {error && <Note kind="error">{error}</Note>}
