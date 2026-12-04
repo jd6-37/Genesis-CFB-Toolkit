@@ -1,4 +1,4 @@
-export const meta = { slug: 'player-ratings', title: 'What each player rating does in the game', dek: 'We read every part of the game’s code that uses a player rating. Some ratings do what their names say. BLOCK is almost unused, kickers kick with QUICK, and blocks are decided by PWR, weight and speed. Here are the formulas, which ratings matter for each position, and what Elevated adds.', date: '2026-11-12', tag: 'Ratings', minutes: 11 }
+export const meta = { slug: 'player-ratings', title: 'What each player rating does in the game', dek: 'We read every part of the game’s code that uses a player rating. Some ratings do what their names say. BLOCK keeps a lineman on his feet, kickers kick with QUICK, and blocks are won with PWR, weight and speed. Here are the formulas, which ratings matter for each position, and what Elevated adds.', date: '2026-11-12', tag: 'Ratings', minutes: 11 }
 
 Team Rosters shows seven ratings for every player. Their names suggest what they do, but the only way to know for sure is to read the code. We read every instruction that uses a player’s ratings during a play. This is what each rating does, with the formulas the game uses.
 
@@ -19,8 +19,8 @@ At the two highest difficulty levels, the CPU team’s players get a boost on ev
 | QB | When he is hit or runs | Acceleration when he runs | Top speed when he runs | **Accuracy on long throws**; the CPU’s reactions | **RANGE: how far he throws, and how far he is exact**; also his fumbles | POWER: breaking tackles when he runs |
 | HB, FB | **Yes** (collisions, blocking) | **Acceleration** | **Top speed** | A CPU runner’s cuts | Catches, **fumbles** | **POWER: breaking tackles** |
 | WR, TE | Yes (blocking, collisions) | **Acceleration** | **Top speed** | Reactions (CPU) | **Catches**, fumbles | POWER: breaking tackles after the catch |
-| OL | **Yes, with PWR the one that counts** | **PWR: the push in a block** | A little (pulling, downfield) | Reactions | Little (loose balls only) | BLOCK: almost unused |
-| DE, DT | **Yes** | **PWR: the push against a block** | **Chasing the ball** | **Reading the play** | Little (deflections, interceptions, loose balls) | **TACKLE** |
+| OL | **Yes, with PWR the one that counts** | **PWR: the push in a block** | A little (pulling, downfield) | Reactions | Little (loose balls only) | **BLOCK: staying on his feet when hit hard** (a lineman on the ground drops his block) |
+| DE, DT | **Yes** | **PWR: the push against a block** | **Chasing the ball** | **Reading the play** | Little (deflections, interceptions, loose balls) | **TACKLE** (also keeps him on his feet when hit hard) |
 | LB | **Yes** (taking on blocks) | **Acceleration** | **Top speed** | **Reading the play, picking up his man** | Deflections and interceptions | **TACKLE** |
 | CB, S | Some (collisions) | **Acceleration** | **Top speed** | **Coverage reactions** | **Deflections and interceptions** | **TACKLE** |
 | K, P | No | **Leg: kick distance** | No | No | RANGE: never read for kicks | **ACCURACY: how far a kick drifts** |
@@ -51,9 +51,15 @@ mass in a collision = 140 + 16 * WT. step     (his weight in pounds)
 
 There is no separate blocking calculation. A block is two players running into each other, and the one with more PWR, more weight and more speed wins. A 330-pound tackle with good PWR pushes a 250-pound end back. A light guard gets pushed into the backfield.
 
-## BLOCK is almost unused
+## BLOCK keeps a lineman on his feet
 
-An offensive lineman’s last rating is labeled **BLOCK**, but no blocking code reads it. It is used only by two checks that every position has: staying up after a hard hit, and making a tackle after a turnover. The 2026 rosters still set it from real blocking ratings. When you edit a lineman, change PWR and weight instead.
+An offensive lineman’s last rating is labeled **BLOCK**, but no blocking contest reads it: who wins the push is decided by PWR, weight and speed. What BLOCK decides is whether he stays on his feet. Linemen collide hard all game, and after every hard hit the game rolls whether a player goes down:
+
+```
+goes down after a hard hit: 2 in (6 + last rating)     (rating 0: 33%   15: 10%)
+```
+
+For an offensive lineman that rating is BLOCK; for a defender it is TACKLE. A lineman on the ground stays down for about half a second, and the man he was blocking is free. In our tests, a line set to the lowest BLOCK was knocked down about 127 times a game and its backs averaged about 2 yards a carry. The same line at the highest BLOCK went down about 51 times, and its backs averaged about 4 yards a carry. When you edit a lineman, PWR and weight decide who wins the push, and BLOCK decides who stays up.
 
 ## The tackle check
 
@@ -67,11 +73,7 @@ tackle if random(140) <= 2 * (16 - carrier POWER + tackler TACKLE)
 
 On a run play, while the ball carrier is still at the line or less than about 2 yards past it, the random range is four times larger. So the first defender to touch a runner at the line rarely stops him alone.
 
-The same slot also decides whether a player stays up after a big hit:
-
-```
-goes down after a hard hit: 2 in (6 + last rating)     (rating 0: 33%   15: 10%)
-```
+The same rating also keeps a player on his feet after a hard hit (see BLOCK above).
 
 <New /> **Impact players in Elevated:** each team has three impact players. When one of them is in the zone, he gets about 3 points on the 0-99 scale on two of his ratings and quicker reactions. A receiver in the zone drops 40% fewer catchable balls; a defender makes tackles 1.3 times as often and interceptions 1.2 times as often; and a back or quarterback in the zone makes the first defender who hits him tackle at 0.6 times the normal rate, until another defender gets a hand on him. More in the manual’s [Rosters and ratings](/manual/rosters) chapter.
 
