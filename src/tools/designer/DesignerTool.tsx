@@ -12,8 +12,8 @@ import { toCss } from '../../core/colors';
 import { defaultCelebration } from '../../core/celebration';
 import { MAX_LEN } from '../../core/defaults';
 import { artRgba, artFromRgba, trimArt, type Art } from '../../core/designer/art';
-import { artTiles, blockBytes, MAX_BLOCK, newLogo, teamFromBw, teamFromCf, teamProblems, type CustomTeam } from '../../core/designer/team';
-import { badgeLogo, helmetFrom, wordmarkFromName } from '../../core/designer/make';
+import { artTiles, blockBytes, MAX_BLOCK, newHelmet, newLogo, teamFromBw, teamFromCf, teamProblems, type CustomTeam } from '../../core/designer/team';
+import { badgeLogo, wordmarkFromName } from '../../core/designer/make';
 import { readTeamFile, teamFile } from '../../core/designer/teamFile';
 import { designerRomOf, PACK, writeProblems, writeTeam } from '../../core/designer/write';
 import { Button, Field, FileButton, Note, PageHead, Segments, Select, Steps, Stepper, SubHead } from '../../ui';
@@ -42,7 +42,7 @@ export interface DesignerProps {
 }
 
 /** Black, white and the three team colors in the first palette slots; the rest gray for shading. */
-export function scratchTeam(colors: [number, number, number], like: BwTeam | undefined, school: string, nickname: string): CustomTeam {
+export function scratchTeam(colors: [number, number, number], like: BwTeam | undefined, school: string, nickname: string, navy?: BwTeam): CustomTeam {
   const [primary, secondary, trim] = colors;
   const palette = [0, primary, secondary, trim, 0x000, 0xeee, 0x222, 0x444, 0x666, 0x888, 0xaaa, 0xccc, 0x000, 0x000, 0x000, 0x000];
   const logo = badgeLogo(school, 1, 3, 5);
@@ -56,7 +56,8 @@ export function scratchTeam(colors: [number, number, number], like: BwTeam | und
     school, city: '', nickname,
     palette, logo,
     wordmark: wordmarkFromName(school, 1, 4),
-    helmet: helmetFrom({ shell: 1, shade: 4, stripe: 3, mask: 5, logo }),
+    // Until the helmet builder (H-080) exists: the ROM's own Navy helmet as it is, or an empty canvas.
+    helmet: navy ? teamFromBw(navy).helmet : newHelmet(),
     home, away, endZone: primary, celebration: defaultCelebration(home),
   };
 }
@@ -107,7 +108,7 @@ function StartStep({ bwTeams, cf, onFiles, onStart }: { bwTeams: BwTeam[]; cf?: 
   const list = src === 'bw' ? bwTeams.map((t) => ({ value: String(t.index), label: `${t.school} ${t.nickname}` })) : (cf ?? []).map((t) => ({ value: String(t.index), label: `${t.school} ${t.nickname}` }));
   const start = () => {
     setError(null);
-    if (way === 'scratch') return onStart(scratchTeam(colors, bwTeams[0], school.trim() || 'New School', nickname.trim()));
+    if (way === 'scratch') return onStart(scratchTeam(colors, bwTeams[0], school.trim() || 'New School', nickname.trim(), bwTeams.find((t) => t.school === 'Navy')));
     if (src === 'bw') { const t = bwTeams[+pick]; if (t) onStart(teamFromBw(t)); return; }
     const t = cf?.find((x) => x.index === +pick);
     if (t) onStart(teamFromCf(t, bwTeams[0]));
@@ -228,7 +229,6 @@ function ArtStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomTeam>
       <div className="des-two">
         <div className="des-fields">
           {piece === 'wordmark' && <div className="des-row"><Button variant="quiet" onClick={() => setArt(wordmarkFromName(team.school, color || 1, 4))}>Make from the school name</Button><span className="des-dim">in the color you draw with, outlined in color 4</span></div>}
-          {piece === 'helmet' && <div className="des-row"><Button variant="quiet" onClick={() => setArt(helmetFrom({ shell: 1, shade: 4, stripe: 3, mask: 5, logo: team.logo }))}>Make from the colors and logo</Button><span className="des-dim">shell color 1, stripe 3, rim 4, facemask 5</span></div>}
           {piece === 'logo' && <div className="des-row"><Button variant="quiet" onClick={() => setArt(newLogo())}>Clear</Button><span className="des-dim">72 × 56: logos wider than about 60 pixels cover part of the play menu.</span></div>}
           <PixelEditor w={art.w} h={art.h} px={art.px} colors={colors} color={color} tool={tool} zoom={zoom} label={pieceLabel[piece]}
             onChange={(px) => setArt({ ...art, px })} onPick={(i) => { if (i) setColor(i); setTool('pencil'); }} />
