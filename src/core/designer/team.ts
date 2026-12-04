@@ -95,6 +95,7 @@ export function teamProblems(t: CustomTeam): string[] {
   if (t.palette.length !== 16) out.push('The palette needs 16 colors.');
   const { mascotTiles, helmetTiles } = artTiles(t);
   if (!mascotTiles) out.push('The logo is empty.');
+  if (!helmetTiles) out.push('The helmet is empty: build it on the Logo and art step.');
   if (helmetTiles > 36) out.push(`The helmet uses ${helmetTiles} tiles; the game takes 36 at most.`);
   const wm = trimArt(t.wordmark);
   if (wm.w > WORDMARK_MAX.w || wm.h > WORDMARK_MAX.h) out.push(`The wordmark is bigger than ${WORDMARK_MAX.w} × ${WORDMARK_MAX.h}.`);

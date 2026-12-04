@@ -47,7 +47,7 @@ export interface DesignerProps {
 }
 
 /** Black, white and the three team colors in the first palette slots; the rest gray for shading. */
-export function scratchTeam(colors: [number, number, number], like: BwTeam | undefined, school: string, nickname: string, navy?: BwTeam): CustomTeam {
+export function scratchTeam(colors: [number, number, number], like: BwTeam | undefined, school: string, nickname: string): CustomTeam {
   const [primary, secondary, trim] = colors;
   const palette = [0, primary, secondary, trim, 0x000, 0xeee, 0x222, 0x444, 0x666, 0x888, 0xaaa, 0xccc, 0x000, 0x000, 0x000, 0x000];
   const logo = badgeLogo(school, 1, 3, 5);
@@ -61,8 +61,8 @@ export function scratchTeam(colors: [number, number, number], like: BwTeam | und
     school, city: '', nickname,
     palette, logo,
     wordmark: wordmarkFromName(school, 1, 4),
-    // Until the helmet builder (H-080) exists: the ROM's own Navy helmet as it is, or an empty canvas.
-    helmet: navy ? teamFromBw(navy).helmet : newHelmet(),
+    // Empty: the helmet builder on the Logo and art step makes it.
+    helmet: newHelmet(),
     home, away, endZone: primary, celebration: defaultCelebration(home),
   };
 }
@@ -128,7 +128,7 @@ function StartStep({ bwTeams, cf, onFiles, onStart }: { bwTeams: BwTeam[]; cf?: 
   const list = src === 'bw' ? bwTeams.map((t) => ({ value: String(t.index), label: `${t.school} ${t.nickname}` })) : (cfTeams ?? []).map((t) => ({ value: String(t.index), label: `${t.school} ${t.nickname}` }));
   const start = () => {
     setError(null);
-    if (way === 'scratch') return onStart(scratchTeam(colors, bwTeams[0], school.trim() || 'New School', nickname.trim(), bwTeams.find((t) => t.school === 'Navy')));
+    if (way === 'scratch') return onStart(scratchTeam(colors, bwTeams[0], school.trim() || 'New School', nickname.trim()));
     if (src === 'bw') { const t = bwTeams[+pick]; if (t) onStart(teamFromBw(t)); return; }
     const t = cfTeams?.find((x) => x.index === +pick);
     if (t) onStart(teamFromCf(t, bwTeams[0]));
