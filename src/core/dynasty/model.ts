@@ -41,6 +41,10 @@ export interface DTeam {
   city: string;
   /** Home uniform colors from the ROM (Genesis color words): team color, helmet, jersey, pants. */
   colors: number[];
+  /** A custom team (H-080, programs.ts): its Team Designer team, written into every season ROM, and its own
+   *  academic grade (absent = the school's). */
+  custom?: import('../designer/team').CustomTeam;
+  academics?: string;
 }
 
 export interface DPlayer {
@@ -76,7 +80,10 @@ export interface DPlayer {
   nil?: number;
   /** The FCS school he transferred up from and his seasons there, with stats (fcs.ts; not in the dynasty's records). */
   fcs?: { school: string; seasons: import('./fcs').FcsSeason[] };
-  status: 'active' | 'graduated' | 'pro' | 'transferred' | 'cut';
+  /** 'away': on a team that's out of the game (programs.ts); he comes back with it, or not. */
+  status: 'active' | 'graduated' | 'pro' | 'transferred' | 'cut' | 'away';
+  /** status 'away': the id of the team he's out of the game with (programs.ts); `team` is null meanwhile. */
+  awayWith?: number;
   /** The CFB 27 player ID for the starting players. */
   srcId?: number;
   /** His archetype (scouting.ts), from the player he was modeled on; older players have none (worked out when shown). */
@@ -156,6 +163,9 @@ export function romBuildOf(rom: Uint8Array): RomBuild | undefined {
 export interface DSeason {
   /** 0 = the first dynasty season. */
   index: number;
+  /** Which program held each slot this season (programs.ts: team ids, AWAY_BASE up for a team now out of the game).
+   *  Absent = every slot its own. */
+  slotTeam?: number[];
   year: number;
   /** Conference of each team this season (0-9, 10 Independents) and the conference names. */
   conf: number[];
@@ -293,6 +303,8 @@ export interface Dynasty {
   /** The user's own pictures for trophies, by art key (Manage → Trophy art): data URLs (user, 2026-11-27). */
   trophyArt?: Record<string, string>;
   teams: DTeam[];
+  /** Teams taken out of the game, with what they took with them (programs.ts; H-080). */
+  away?: import('./programs').DAway[];
   players: DPlayer[];
   seasons: DSeason[];
   /** The offseason in progress (after the last season, before the next one). */

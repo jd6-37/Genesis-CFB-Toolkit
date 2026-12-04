@@ -48,7 +48,10 @@ export interface DCoach {
   alma?: string;
   /** Head coach of this team (the ROM's team number); null = not a head coach. */
   team: number | null;
-  status: 'coach' | 'pool' | 'retired';
+  /** 'away': gone with a school that's out of the game (programs.ts). */
+  status: 'coach' | 'pool' | 'retired' | 'away';
+  /** status 'away': the id of the school he left the game with (programs.ts); `team` is null meanwhile. */
+  awayWith?: number;
   /** In the pool: his job, if any ("OC at Alabama", "Not coaching"). */
   poolNote?: string;
   ratings: CoachRatings;
