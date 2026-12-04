@@ -12,6 +12,9 @@ import { unzipRom } from '../src/core/romfile';
 import { artFromSprites, trimArt, type Art } from '../src/core/designer/art';
 import { blockBytes, teamFromBw, teamFromCf, type CustomTeam } from '../src/core/designer/team';
 import { PACK, writeTeam } from '../src/core/designer/write';
+import { helmetFrom, wordmarkFromName } from '../src/core/designer/make';
+import { readTeamFile, teamFile } from '../src/core/designer/teamFile';
+import { artTiles, newLogo } from '../src/core/designer/team';
 
 let fails = 0, passes = 0;
 const ok = (c: boolean, m: string) => { if (c) passes++; else { fails++; console.log('FAIL', m); } };
@@ -65,6 +68,23 @@ for (const t of bw) {
 }
 console.log(`base: ${back} of 36 teams written back (${bw.filter((t) => blockBytes(teamFromBw(t)) > 3800).length} over 3,800 bytes)`);
 
+// 2b. A team made here from nothing: a drawn logo, the made wordmark and helmet; the team file round trip.
+const logo = newLogo();
+for (let y = 0; y < logo.h; y++) for (let x = 0; x < logo.w; x++) { const d = Math.hypot(x - 36, y - 24); if (d < 22) logo.px[y * logo.w + x] = d > 19 ? 2 : 1; }
+const made: CustomTeam = {
+  school: 'Alabama Tech', city: 'Huntsville', nickname: 'Firebirds',
+  palette: [0, 0x22a, 0xeee, 0x622, 0x0, 0x444, 0x888, 0xccc, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0],
+  logo, wordmark: wordmarkFromName('Alabama Tech', 1, 3), helmet: helmetFrom({ shell: 1, shade: 3, stripe: 2, mask: 2, logo }),
+  home: bw[pitt].home.slice(), away: bw[pitt].away.slice(), endZone: 0x22a, celebration: [0xeee, 0x22a, 0x22a],
+};
+ok(artTiles(made).helmetTiles <= 36, `made: helmet ${artTiles(made).helmetTiles} tiles`);
+const madeRom = writeTeam(base, pitt, made);
+drawsAs(madeRom, pitt, made, 'base: a made team');
+const again = readTeamFile(JSON.stringify(teamFile(made)));
+ok(JSON.stringify(teamFile(again)) === JSON.stringify(teamFile(made)), 'team file: same team back');
+let bad = 0; try { readTeamFile('{"app":"x"}'); } catch { bad++; } ok(bad === 1, 'team file: refuses another file');
+console.log(`made team: ${blockBytes(made)} bytes, tiles ${JSON.stringify(artTiles(made))}`);
+
 // 3. The 2026 Season Edition.
 if (widePath) {
   const wide = await load(widePath);
@@ -88,6 +108,8 @@ if (widePath) {
     for (let k = Math.min(after, before); k < Math.max(after, before); k++) if (k >= after && out[k] !== 0xff) { ok(false, `2026 (${slot}): FF after the blocks`); break; }
     for (let k = before; k < PACK.limit; k++) if (out[k] !== wide[k]) { ok(false, `2026 (${slot}): bytes past the old end changed at ${k.toString(16)}`); break; }
   }
+  const m50 = writeTeam(wide, 50, made);
+  drawsAs(m50, 50, made, '2026: a made team in 50');
   let wback = 0;
   for (const t of all) {
     try { const out = writeTeam(wide, t.index, teamFromBw(t)); drawsAs(out, t.index, teamFromBw(t), `2026: ${t.school} back`); wback++; }
