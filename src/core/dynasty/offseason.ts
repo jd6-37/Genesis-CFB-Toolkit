@@ -1042,10 +1042,11 @@ export const newRomId = (rand: () => number = Math.random) => Array.from({ lengt
  * Designer, a game team that came back in another team's place moved there from its own slot. Unchanged when the
  * season has every game team in its own slot.
  */
-export function withSeasonTeams(d: Dynasty, season: DSeason, rom: Uint8Array): Uint8Array {
+export function withSeasonTeams(d: Dynasty, season: DSeason | null, rom: Uint8Array): Uint8Array {
   let out = rom;
   for (let slot = 0; slot < d.teams.length; slot++) {
-    const t = teamOf(d, idIn(season, slot));
+    // null: the teams in the game now (d.teams)
+    const t = season ? teamOf(d, idIn(season, slot)) : d.teams[slot];
     if (t.custom) out = writeTeam(out, slot, { ...t.custom, ovr: undefined });
     else if ((t.romSlot ?? slot) !== slot) out = moveTeam(out, slot, rom, t.romSlot!);
   }

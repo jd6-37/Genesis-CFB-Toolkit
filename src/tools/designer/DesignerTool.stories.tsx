@@ -17,3 +17,10 @@ export const LogoAndArtPortal: Story = { name: 'Logo and art (Odin 2 Portal)', p
 export const Uniforms: Story = { render: () => at(3) };
 /** No ROM loaded yet: the step asks for one. */
 export const ReplaceWithoutRom: Story = { render: () => at(4) };
+
+/** In the Dynasty app (TeamsPanel.tsx): no Replace step; the last step hands the team back ("Use this team"). */
+export const DynastyMode: Story = {
+  name: 'In the Dynasty app (last step)',
+  parameters: { viewport: { defaultViewport: 'portal' } },
+  render: () => <DesignerTool onSave={noop} onUse={noop} onCancel={noop} initial={{ step: 3, team }} />,
+};

@@ -1,6 +1,6 @@
 // The Dynasty's reading pages: the news front page, scores, standings, rankings, teams, players,
 // stat leaders and history.
-import { idIn } from '../../core/dynasty/programIds';
+import { gradeOfTeam, idIn } from '../../core/dynasty/programIds';
 import { tierOf, usesTiers } from '../../core/dynasty/recruitTier';
 import { outsideName, outsideOf } from '../../core/dynasty/outside';
 import { TierIcon } from './RecruitTier';
@@ -682,9 +682,9 @@ export function Team({ team, tab = 'overview' }: { team: number; tab?: TeamTab }
             <p>
               <Prestige stars={prestigeStars(d, team)} />
               <span>{conf === INDEPENDENT ? 'Independent' : v.season.confNames[conf]}</span>
-              <span className="dy-academics" role="img" aria-label={`Academics: ${academicGrade(t.school)}`} title={`Academics: ${academicGrade(t.school)}`}>
+              <span className="dy-academics" role="img" aria-label={`Academics: ${gradeOfTeam(t)}`} title={`Academics: ${gradeOfTeam(t)}`}>
                 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 4 1 9l11 5 8-3.6V16h2V9L12 4zM5 12.7V16c0 1.7 3.1 3 7 3s7-1.3 7-3v-3.3l-7 3.2-7-3.2z" /></svg>
-                {academicGrade(t.school)}
+                {gradeOfTeam(t)}
               </span>
               {v.save && <span className="dy-record"><strong>{recordText(r)}</strong>{conf !== INDEPENDENT && <>{' '}({r.cw}-{r.cl} in conference)</>}</span>}
             </p>

@@ -3,7 +3,7 @@
 
 import type { DSeason, DTeam, Dynasty } from './model';
 import type { CustomTeam } from '../designer/team';
-import { academicGrade } from './academics';
+import { academicGrade, gradeValue } from './academics';
 
 export const AWAY_BASE = 1000;
 
@@ -63,6 +63,8 @@ export const allPrograms = (d: Dynasty): DTeam[] => [...d.teams, ...(d.away ?? [
 
 /** A program's academic grade (a custom team's own, else the school's). */
 export const gradeOfTeam = (t: DTeam) => t.academics ?? academicGrade(t.school);
+/** A program's academics, 0-1 (a custom team's own grade, else the school's). */
+export const academicsOfTeam = (t: DTeam) => gradeValue(gradeOfTeam(t));
 
 
 /** The team id that held `slot` in the season of `year` (a player's or coach's past season; the slot itself if no

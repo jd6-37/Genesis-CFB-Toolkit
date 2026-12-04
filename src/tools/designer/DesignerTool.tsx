@@ -35,10 +35,15 @@ export interface DesignerProps {
   /** College Football USA '97's teams, when its ROM is loaded. */
   cf?: CfTeam[];
   /** Load ROM files (the Toolkit's shared loader: a BW95 ROM goes to the Patch tab, a CF97 ROM to Team Swap and here). */
-  onFiles: (files: FileList | File[]) => void;
+  onFiles?: (files: FileList | File[]) => void;
   /** Hand the finished ROM out: download it, or open it in Season, Teams and Rosters. */
-  onDownload: (name: string, data: Uint8Array) => void;
-  onEdit: (name: string, data: Uint8Array) => void;
+  onDownload?: (name: string, data: Uint8Array) => void;
+  onEdit?: (name: string, data: Uint8Array) => void;
+  /** In the Dynasty app (H-080): no Replace step; the finished team goes back to the dynasty, which picks the team it
+   *  replaces. */
+  onUse?: (team: CustomTeam) => void;
+  /** A Cancel button (the Dynasty app). */
+  onCancel?: () => void;
   /** Save a text file (the team file). */
   onSave: (name: string, text: string) => void;
   /** For stories: open on this step with this team. */
@@ -66,7 +71,8 @@ export function scratchTeam(colors: [number, number, number], like: BwTeam | und
   };
 }
 
-export function DesignerTool({ rom, cf, onFiles, onDownload, onEdit, onSave, initial }: DesignerProps) {
+export function DesignerTool({ rom, cf, onFiles = () => {}, onDownload = () => {}, onEdit = () => {}, onSave, initial, onUse, onCancel }: DesignerProps) {
+  const steps = onUse ? STEPS.slice(0, 4) : STEPS;
   const [step, setStep] = useState(initial?.step ?? 0);
   const [team, setTeam] = useState<CustomTeam | null>(initial?.team ?? null);
   const bwTeams = useMemo(() => (rom?.known?.kind === 'bw95' ? parseBw95(rom.data, Math.min(teamsOf(rom.data), (designerRomOf(rom.data) === '1994' ? PACK94 : PACK).last + 1)) : []), [rom]);
@@ -77,23 +83,27 @@ export function DesignerTool({ rom, cf, onFiles, onDownload, onEdit, onSave, ini
   return (
     <div className="des">
       <PageHead title="Team Designer">Design your own school and put it in the game in place of one of its teams.</PageHead>
-      <Note>A custom team always replaces a team that's in the game: it takes that team's conference, schedule, players and fight song. You pick the team in the last step.</Note>
+      <Note>A custom team always replaces a team that's in the game: it takes that team's conference, schedule and fight song. {onUse ? 'You pick the team when you use this one.' : 'You pick the team in the last step.'}</Note>
       <div onClickCapture={(e) => {
         const m = (e.target as HTMLElement).closest('a')?.getAttribute('href')?.match(/^#design-(\d)$/);
         if (m) { e.preventDefault(); go(+m[1]); }
       }}>
-        <Steps label="Design a team" steps={STEPS.map((label, i) => ({ label, href: team && i !== step ? `#design-${i}` : undefined }))} current={step} />
+        <Steps label="Design a team" steps={steps.map((label, i) => ({ label, href: team && i !== step ? `#design-${i}` : undefined }))} current={step} />
       </div>
       {step === 0 && <StartStep bwTeams={bwTeams} cf={cf} onFiles={onFiles} onStart={(t) => { setTeam(t); go(1); }} />}
       {team && step === 1 && <NamesStep team={team} put={put} />}
       {team && step === 2 && <ArtStep team={team} put={put} />}
       {team && step === 3 && <UniformStep team={team} put={put} />}
-      {team && step === 4 && <ReplaceStep team={team} rom={rom} bwTeams={bwTeams} onDownload={onDownload} onEdit={onEdit} />}
+      {team && onUse && step === steps.length - 1 && teamProblems(team).length > 0 && <Note kind="error">{teamProblems(team).join(' ')}</Note>}
+      {team && !onUse && step === 4 && <ReplaceStep team={team} rom={rom} bwTeams={bwTeams} onDownload={onDownload} onEdit={onEdit} />}
+      {!team && onCancel && <div className="des-actions"><Button variant="link" onClick={onCancel}>Cancel</Button></div>}
       {team && (
         <div className="des-actions">
           {step > 0 && <Button variant="quiet" onClick={() => go(step - 1)}>Back</Button>}
-          {step < STEPS.length - 1 && <Button onClick={() => go(step + 1)}>Next: {STEPS[step + 1].toLowerCase()}</Button>}
+          {step < steps.length - 1 && <Button onClick={() => go(step + 1)}>Next: {steps[step + 1].toLowerCase()}</Button>}
+          {onUse && step === steps.length - 1 && <Button disabled={teamProblems(team).length > 0} onClick={() => onUse(team)}>Use this team</Button>}
           <Button variant="quiet" onClick={() => onSave(`${team.school || 'team'}.bw95team.json`, JSON.stringify(teamFile(team), null, 2))}>Save team file</Button>
+          {onCancel && <Button variant="link" onClick={onCancel}>Cancel</Button>}
         </div>
       )}
     </div>
@@ -323,12 +333,12 @@ function UniformStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomT
           <span key={label} className="des-colorpick"><Swatch color={team.celebration[i]} label={label} onPick={(c) => put({ celebration: team.celebration.map((v, k) => (k === i ? c : v)) as [number, number, number] })} /> {label}</span>
         ))}
       </div>
-      <p className="des-dim">Facemasks are white for every team. The end zone and the cheer colors are written on the original game; the 2026 Season Edition keeps the replaced team's for now.</p>
+      <p className="des-dim">Facemasks are white for every team. The cheerleaders' card colors show with the game's GO TEAM! card stunt.</p>
     </section>
   );
 }
 
-function ReplaceStep({ team, rom, bwTeams, onDownload, onEdit }: { team: CustomTeam; rom?: OpenedRom; bwTeams: BwTeam[]; onDownload: DesignerProps['onDownload']; onEdit: DesignerProps['onEdit'] }) {
+function ReplaceStep({ team, rom, bwTeams, onDownload, onEdit }: { team: CustomTeam; rom?: OpenedRom; bwTeams: BwTeam[]; onDownload: NonNullable<DesignerProps['onDownload']>; onEdit: NonNullable<DesignerProps['onEdit']> }) {
   const [slot, setSlot] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [players, setPlayers] = useState<'keep' | 'make'>('keep');

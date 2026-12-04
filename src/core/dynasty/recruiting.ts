@@ -17,6 +17,7 @@
 // reaches the threshold for his stars, leads the second by 25% and has offered with a spot open; the
 // best prospects don't decide before week 3 (4★) or 4 (5★).
 
+import { academicsOfTeam } from './programIds';
 import { CLASSES, rng, type DPlayer, type Dynasty, type OffseasonEvent } from './model';
 import { rulesOf, type OffseasonRules } from './rules';
 import { expectedGain } from './progression';
@@ -505,7 +506,7 @@ export function pitchScores(d: Dynasty, ctx: WeekContext, pr: Prospect, team: nu
   const pt = ahead < starters ? 1 : ahead < starters + 1 ? 0.65 : ahead < starters + 3 ? 0.35 : 0.15;
   return {
     pt, prestige: ctx.prestige.get(team)!, home: closeness(pr.player.state, d.teams[team].school),
-    academics: academicsOf(d.teams[team].school), contender: ctx.contender.get(team)!, conference: ctx.conference.get(team) ?? 0, nil: ctx.nil?.get(team) ?? 0,
+    academics: academicsOfTeam(d.teams[team]), contender: ctx.contender.get(team)!, conference: ctx.conference.get(team) ?? 0, nil: ctx.nil?.get(team) ?? 0,
   };
 }
 

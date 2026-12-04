@@ -1,6 +1,7 @@
 // The offseason's first step, the coaching carousel (carousel.ts; mockups: "Offseason step 1" and "Job offers" on
 // the coaches canvas): retirements and firings, the job offers to the coaches the user manages (a school's
 // situation in a window), the user's own changes, then the computer's hiring.
+import { gradeOfTeam } from '../../core/dynasty/programIds';
 import { tierOf, usesTiers } from '../../core/dynasty/recruitTier';
 import { clsLabel } from '../../core/dynasty/redshirts';
 import { useMemo, useState } from 'react';
@@ -51,7 +52,7 @@ function SchoolSheet({ team, onClose, onPick, picked }: { team: number; onClose:
     <Modal
       title={d.teams[team].school}
       media={<TeamMark team={team} size={48} />}
-      sub={<>{schoolStars(prestigeStars(d, team))} · Academics {academicGrade(d.teams[team].school)}</>}
+      sub={<>{schoolStars(prestigeStars(d, team))} · Academics {gradeOfTeam(d.teams[team])}</>}
       onClose={onClose}
       actions={<><Button onClick={onPick}>{picked ? 'Picked' : 'Pick this offer'}</Button><Button variant="quiet" onClick={onClose}>Close</Button></>}
     >

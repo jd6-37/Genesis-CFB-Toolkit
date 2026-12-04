@@ -136,7 +136,7 @@ export function GetStarted({ actions, busy }: { actions: StartActions; busy: boo
 
   const go = (n: number) => { setStep(n); window.scrollTo(0, 0); };
   // Step 2 makes the dynasty (saved in the browser), then setup goes on with it (SetupPage).
-  const create = (to: 'coaches' | 'download') => work('Creating the dynasty…', async () => {
+  const create = (to: 'teams' | 'download') => work('Creating the dynasty…', async () => {
     await actions.finish(prep!, { name, teams, generated: false, coachSim: false, year: yearN });
     window.location.hash = href(`setup/${to}`);
     window.scrollTo(0, 0);
@@ -274,7 +274,7 @@ export function GetStarted({ actions, busy }: { actions: StartActions; busy: boo
             <Button variant="quiet" onClick={() => go(0)}>Back</Button>
             <span className="dy-setup-gap" />
             <Button variant="link" disabled={!yearOk || off} onClick={() => void create('download')}>Skip to the download</Button>
-            <Button disabled={!yearOk || off} onClick={() => void create('coaches')}>Next: coaches</Button>
+            <Button disabled={!yearOk || off} onClick={() => void create('teams')}>Next: custom team</Button>
           </div>
         </section>
       )}
@@ -503,7 +503,7 @@ export function WhatsNext() {
     title = `Download the ${s.year} ROM`;
     text = 'Load it in RetroArch and start a new season in Season mode. A save from a season started on another ROM can\'t be imported.';
     action = d.seasons.length === 1
-      ? <><Button href={href('setup/download')}>Download the {s.year} ROM</Button><Button variant="quiet" href={href('setup/coaches')}>Set up the season</Button></>
+      ? <><Button href={href('setup/download')}>Download the {s.year} ROM</Button><Button variant="quiet" href={href('setup/teams')}>Set up the season</Button></>
       : <Button onClick={() => downloadRom(s.year)}>Download the {s.year} ROM</Button>;
   } else if (!s.imports.length) {
     label = `${s.year} season`;

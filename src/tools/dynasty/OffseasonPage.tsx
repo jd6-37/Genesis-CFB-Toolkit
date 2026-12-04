@@ -1,4 +1,5 @@
 // The offseason, step by step: departures, the transfer portal, signing day, cuts, the next season.
+import { TeamsInGame } from './TeamsPanel';
 import { usesTiers } from '../../core/dynasty/recruitTier';
 import { TierIcon } from './RecruitTier';
 import { clsLabel, hasRedshirts, redshirting } from '../../core/dynasty/redshirts';
@@ -247,6 +248,7 @@ export function Offseason({ actions, busy, arg }: { actions: OffseasonActions; b
       {st.step !== 'carousel' && st.step !== 'xp' && <CarouselSummary />}
 
       {st.step === 'depth' && <ProjectedDepth actions={actions} busy={busy} />}
+      {st.step === 'depth' && <TeamsInGame />}
 
       {/* What happened so far, newest step first */}
       {st.step === 'portal' && <Leaving actions={actions} busy={busy} />}

@@ -1,6 +1,7 @@
 // Starting a dynasty, steps 3-7 (user, 2026-11-20, mockups approved): Coaches, Rosters, Conferences, Schedule and the
 // first season's ROM, on the dynasty Get started just made (route #setup/<step>). Every step is optional: Next keeps
 // it as it is, "Skip to the download" keeps the changes so far and the defaults for the rest.
+import { TeamsInGame } from './TeamsPanel';
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { Button, Check, Field, Modal, Note, Select, Steps, Table } from '../../ui';
 import type { Dynasty } from '../../core/dynasty/model';
@@ -30,7 +31,7 @@ export interface SetupActions {
   exportFile: (d: Dynasty) => void;
 }
 
-const NEXT: Record<SetupStep, string> = { coaches: 'Next: rosters', rosters: 'Next: conferences', conferences: 'Next: schedule', schedule: 'Next: download', download: '' };
+const NEXT: Record<SetupStep, string> = { teams: 'Next: coaches', coaches: 'Next: rosters', rosters: 'Next: conferences', conferences: 'Next: schedule', schedule: 'Next: download', download: '' };
 
 /** The coach switch's text (user, 2026-11-20). */
 export const COACH_SIM_TEXT =
@@ -63,6 +64,7 @@ export function SetupPage({ step, actions, busy }: { step: SetupStep; actions: S
     <div className="dy-setup">
       <Steps label="Start a dynasty" steps={SETUP_LABELS.map((label, k) => ({ label, href: k >= 2 && k - 2 !== i ? href(`setup/${SETUP_STEPS[k - 2]}`) : undefined }))} current={i + 2} />
       {lock && step !== 'download' && <Note>{lock}</Note>}
+      {step === 'teams' && <TeamsInGame setup />}
       {step === 'coaches' && <CoachesStep actions={actions} busy={busy || !!lock} />}
       {step === 'rosters' && <RostersStep actions={actions} busy={busy || !!lock} before={benchBefore} />}
       {step === 'conferences' && <ConferencesSetup actions={actions} busy={busy || !!lock} />}
@@ -305,7 +307,9 @@ function DownloadStep({ actions, busy }: { actions: SetupActions; busy: boolean 
   const changes = coachChanges(d, start).length;
   const romConfChanged = !!d.setupConf && d.setupConf.some((c, t) => c !== s.conf[t]);
   const name = zipName(seasonRomName(d, s));
+  const custom = d.teams.filter((t) => t.custom);
   const rows: [string, string, string][] = [
+    ['Custom team', custom.length ? custom.map((t) => t.school).join(', ') : 'None', 'teams'],
     ['Coaches', `${changes ? `${changes} ${changes === 1 ? 'change' : 'changes'}` : 'The real coaches'}; coaches affect the sim: ${d.coachSim ? 'on' : 'off'}`, 'coaches'],
     ['Rosters', `${d.benchGenerated ? 'Generated' : 'Real'} backups${Object.keys(s.impact ?? {}).length ? ', your impact players' : ''}`, 'rosters'],
     ['Conferences', romConfChanged ? 'Changed' : `As in ${s.year}`, 'conferences'],

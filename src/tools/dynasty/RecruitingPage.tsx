@@ -1,4 +1,5 @@
 // Full recruiting: five weeks of points and offers for the user teams' boards, then signing day.
+import { academicsOfTeam, gradeOfTeam } from '../../core/dynasty/programIds';
 import { clsLabel } from '../../core/dynasty/redshirts';
 import { Button, Check, Field, Meter, Note, Segments, Select, Stepper, SubHead, Table, Tabs } from '../../ui';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -806,7 +807,7 @@ function SchoolTab({ team, board }: { team: number; board: Prospect[] }) {
       why: myConf ? `The average prestige of the ${myConf.name}'s schools, ${ordinal(confs.indexOf(myConf) + 1)} of ${confs.length} conferences, against the best one. It moves when its schools win or lose, or when teams change conferences.` : 'An independent pitches its own prestige here, against the best conference.',
     },
     { name: PITCH.contender, v: ctx.contender.get(team)!, fig: `${gradeOf(ctx.contender.get(team)!)}, ${ordinal(place((t) => ctx.contender.get(t)!))}`, why: 'Last season\'s final poll and the roster as it stands, commitments included.' },
-    { name: PITCH.academics, v: academicsOf(school), fig: `${academicGrade(school)}, ${ordinal(place((t) => academicsOf(d.teams[t].school)))}`, why: 'Fixed for the school.' },
+    { name: PITCH.academics, v: academicsOfTeam(d.teams[team]), fig: `${gradeOfTeam(d.teams[team])}, ${ordinal(place((t) => academicsOfTeam(d.teams[t])))}`, why: 'Fixed for the school.' },
   ];
   const got = rs.reactions?.[team] ?? {};
   const landed = PITCHES.map((k) => {

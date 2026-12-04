@@ -2,12 +2,12 @@
 // seasons, play on, bring the old team back in place of another, and check the history follows each program.
 // npm run test:programs -- ELEVATED_2026_138
 import { loadRom, newDynasty, playSeason, runOffseason } from './dynastysim';
-import { AWAY_BASE, bringBack, idIn, replaceTeam, seasonTeams, slotIn, teamOf } from '../src/core/dynasty/programs';
+import { AWAY_BASE, bringBack, idIn, incomingOf, replaceTeam, seasonTeams, slotIn, teamOf } from '../src/core/dynasty/programs';
 import type { Dynasty } from '../src/core/dynasty/model';
 import { champions, seasonRecords, RECORD_STATS, teamHistory } from '../src/core/dynasty/derive';
 import { careerRecords, teamRecords } from '../src/core/dynasty/records';
 import { trophyRoom } from '../src/core/dynasty/trophyRoom';
-import { withSeasonTeams } from '../src/core/dynasty/offseason';
+import { seasonRom, withSeasonTeams } from '../src/core/dynasty/offseason';
 import { parseBw95 } from '../src/core/bw95';
 import { teamFromBw } from '../src/core/designer/team';
 import { artFromSprites, trimArt } from '../src/core/designer/art';
@@ -88,5 +88,21 @@ const art = (t: typeof base[number]) => { const a = trimArt(artFromSprites(t.hel
 ok(s1[A].school === 'Alabama Tech' && art(s1[A]) === art(base[5]), 'season 2: the custom team in A');
 ok(s2[A].school === 'Alabama Tech' && s2[B].school === nameA && art(s2[B]) === art(base[A]), `season 3: the custom team in A, ${nameA} (its own art) in B`);
 ok(s2.every((t, i) => i === A || i === B || t.school === base[i].school), 'season 3: every other team as it was');
+// At setup (before the first season): the first season's depth chart, coach and ROM follow; the user coaches it.
+{
+  let e: Dynasty = { ...newDynasty(rom, 9), userTeams: [30] };
+  const slot = 20, u = 30;
+  e = replaceTeam(e, u, incomingOf(custom, 'B'), { coach: 'pool', strength: 70, seed: 5, userTeam: true });
+  ok(e.userTeams.includes(u) && e.teams[u].school === 'Alabama Tech', 'setup: the user coaches the custom team');
+  const ids = new Set(e.players.filter((p) => p.team === u && p.status === 'active').map((p) => p.id));
+  ok(e.seasons[0].slots[u].filter(Boolean).every((id) => ids.has(id!)), 'setup: the first season\'s depth chart is the new players');
+  ok(e.seasons[0].slots[slot].join() === newDynasty(rom, 9).seasons[0].slots[slot].join(), 'setup: other depth charts unchanged');
+  const hc = e.coaches?.find((c) => c.team === u && c.status === 'coach');
+  ok(!e.coaches || (!!hc && e.seasons[0].coach?.[u] === hc.id), 'setup: a head coach, in the season\'s coaches');
+  const r = seasonRom(e, e.seasons[0], rom);
+  ok(parseBw95(r, n)[u].school === 'Alabama Tech', 'setup: the first season\'s ROM has the custom team');
+  ok(e.teams[u].academics === 'B', 'setup: its academic grade');
+  ok(idIn(e.seasons[0], u) === u && teamHistory(e, e.away![0].id).every((h) => h.away), 'setup: the first season is the new team\'s; the old one has no seasons');
+}
 console.log(`${checks - fails}/${checks} checks passed`);
 process.exit(fails ? 1 : 0);

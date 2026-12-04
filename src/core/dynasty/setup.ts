@@ -10,10 +10,10 @@ import { editionOf } from './edition';
 import { readWideSeason, wideSeasonProblems } from '../seasonWide';
 
 /** The setup steps after Get started's ROM and Dynasty steps (route #setup/<step>). */
-export const SETUP_STEPS = ['coaches', 'rosters', 'conferences', 'schedule', 'download'] as const;
+export const SETUP_STEPS = ['teams', 'coaches', 'rosters', 'conferences', 'schedule', 'download'] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
 /** The steps bar: Get started's two, then these. */
-export const SETUP_LABELS = ['ROM', 'Dynasty', 'Coaches', 'Rosters', 'Conferences', 'Schedule', 'Download'];
+export const SETUP_LABELS = ['ROM', 'Dynasty', 'Custom team', 'Coaches', 'Rosters', 'Conferences', 'Schedule', 'Download'];
 
 /** A new dynasty's first season on an app-built ROM, with the ROM's real schedule when it has one. */
 export function startSetup(d: Dynasty, rom: Uint8Array): Dynasty {

@@ -20,10 +20,10 @@ import { editionOf, editionOfRom } from '../../core/dynasty/edition';
 import { fetchRosters1994 } from '../../core/dynasty/rosters1994';
 import { applyEdits, editLock, playersCsv, readPlayersCsv, type CsvImport } from '../../core/dynasty/edit';
 import { seasonView, weekName } from '../../core/dynasty/derive';
-import { teamArt } from '../../core/dynasty/art';
+import { dynastyArt, teamArt } from '../../core/dynasty/art';
 import { assetRomProblem, refreshRomAssets } from '../../core/dynasty/assets';
 import {
-  deleteDynasty, dynastyFileName, dynastyFileText, listDynasties, loadArt, loadDynasty, loadRom, readDynastyFile, saveArt, saveDynasty, saveRom,
+  deleteDynasty, dynastyFileName, dynastyFileText, listDynasties, loadArt, loadAwayArt, loadDynasty, loadRom, readDynastyFile, saveArt, saveAwayArt, saveDynasty, saveRom,
   type DynastySummary, type TeamArt,
 } from '../../core/dynasty/storage';
 import { Ctx, href, TeamMark, type DynCtx } from './ui';
@@ -183,6 +183,7 @@ export default function DynastyApp({ toolkitHref }: { toolkitHref: string }) {
   // The v8 numbers for a dynasty made on a v8 ROM (ratings.ts), set before any page renders a rating.
   setRatingScale(d?.ratingsV === 8);
   const [art, setArt] = useState<TeamArt[] | null>(null);
+  const [awayArt, setAwayArt] = useState<Record<number, TeamArt> | null>(null);
   // A dynasty file opened in a browser that has neither its logos nor its ROM (user, 2026-11-24: moved to another
   // browser, then no logos; "it's not intuitive to do it after the fact"): a window asks for the ROM right away.
   const [askRom, setAskRom] = useState(false);
@@ -215,6 +216,7 @@ export default function DynastyApp({ toolkitHref }: { toolkitHref: string }) {
     }
     setD(dyn);
     setArt(await loadArt(id));
+    setAwayArt(await loadAwayArt(id));
     setCurrent(id);
     // A dynasty made before coaches gets them now (the coaches file is fetched once; if it can't be, next time).
     if (!dyn.coaches) {
@@ -289,11 +291,13 @@ export default function DynastyApp({ toolkitHref }: { toolkitHref: string }) {
   // A ROM's logos and helmets for this dynasty (an upgrade, Manage's update).
   const refreshArt = useCallback(async (rom: Uint8Array) => {
     if (!d) return;
-    const pics = teamArt(rom);
+    const { art: pics, away } = dynastyArt(d, rom);
     // The teams' art, and after it the hidden opponents' shared logo when the ROM has them (art.ts).
     if (pics.length < d.teams.length || pics.length > d.teams.length + 1) return;
     await saveArt(d.id, pics);
+    await saveAwayArt(d.id, away);
     setArt(pics);
+    setAwayArt(away);
   }, [d]);
   // The app menu on smaller screens (AppBar's button, Start on a controller); closes on a page change too.
   const [menu, setMenu] = useState(false);
@@ -317,8 +321,11 @@ export default function DynastyApp({ toolkitHref }: { toolkitHref: string }) {
   }, [d?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const setFocus = (t: number) => { setFocusState(t); try { if (d) localStorage.setItem(`dynasty.focus.${d.id}`, String(t)); } catch { /* private mode */ } };
   const ctx: DynCtx | null = useMemo(
-    () => (d && v ? { d, v, art, go: (p: string) => (window.location.hash = href(p)), commit, downloadRom: (y: number) => dlRef.current(y), dark, focus, backup: () => void backupRef.current(d), getRom: () => romRef.current(), upgradeLine: upLine } : null),
-    [d, v, art, commit, dark, focus, upLine],
+    () => (d && v ? {
+      d, v, art, awayArt, go: (p: string) => (window.location.hash = href(p)), commit, downloadRom: (y: number) => dlRef.current(y), dark, focus, backup: () => void backupRef.current(d), getRom: () => romRef.current(), upgradeLine: upLine,
+      setTeamArt: async (a: TeamArt[], away: Record<number, TeamArt>) => { await saveArt(d.id, a); await saveAwayArt(d.id, away); setArt(a); setAwayArt(away); },
+    } : null),
+    [d, v, art, awayArt, commit, dark, focus, upLine],
   );
 
   const run = async (what: string, fn: () => Promise<void>) => {
@@ -372,8 +379,10 @@ export default function DynastyApp({ toolkitHref }: { toolkitHref: string }) {
       const rom = (await openRom(romFile.name, await readFile(romFile))).data;
       const problem = assetRomProblem(d, await loadRom(d.id).catch(() => null), rom);
       if (problem) throw new Error(problem);
-      const pics = teamArt(rom);
+      const { art: pics, away } = dynastyArt(d, rom);
       await saveArt(d.id, pics);
+      await saveAwayArt(d.id, away);
+      setAwayArt(away);
       await saveRom(d.id, rom);
       setArt(pics);
       await commit({ ...refreshRomAssets(d, rom), romFile: romStem(romFile.name) });
@@ -547,7 +556,7 @@ export default function DynastyApp({ toolkitHref }: { toolkitHref: string }) {
       case 'rules': return <Rules actions={offActions} busy={busy} />;
       case 'training': return <TrainingResults arg={arg} />;
       case 'guide': return <Guide />;
-      case 'setup': return <SetupPage step={(SETUP_STEPS as readonly string[]).includes(arg ?? '') ? (arg as SetupStep) : 'coaches'} busy={!!busy} actions={{
+      case 'setup': return <SetupPage step={(SETUP_STEPS as readonly string[]).includes(arg ?? '') ? (arg as SetupStep) : 'teams'} busy={!!busy} actions={{
         commit, downloadRom: offActions.downloadRom, getRom, exportFile: (x) => void backupRef.current(x),
         playersCsv: <PlayersCsv d={d!} actions={actions} />,
       }} />;
@@ -634,7 +643,7 @@ export default function DynastyApp({ toolkitHref }: { toolkitHref: string }) {
               actions={<>
                 <Button disabled={!!busy} onClick={() => offActions.downloadRom(s.year)}>Download the {s.year} ROM</Button>
                 {s.index === 0
-                  ? <Button variant="quiet" onClick={() => { location.hash = href('setup/coaches'); }}>Set up the season first</Button>
+                  ? <Button variant="quiet" onClick={() => { location.hash = href('setup/teams'); }}>Set up the season first</Button>
                   : <Button variant="quiet" onClick={() => { location.hash = href('offseason/players'); }}>Players, depth chart and schedule first</Button>}
                 <Button variant="quiet" onClick={() => setRomLater(s.year)}>Later</Button>
               </>}

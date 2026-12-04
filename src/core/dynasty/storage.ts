@@ -88,6 +88,7 @@ export async function saveDynasty(d: Dynasty): Promise<void> {
 export async function deleteDynasty(id: string): Promise<void> {
   await run(DYN, 'readwrite', (s) => s.delete(id));
   await run(ART, 'readwrite', (s) => s.delete(id));
+  await run(ART, 'readwrite', (s) => s.delete(awayKey(id)));
   await run(ROM, 'readwrite', (s) => s.delete(id));
 }
 
@@ -116,6 +117,15 @@ export async function loadArt(id: string): Promise<TeamArt[] | null> {
 
 export async function saveArt(id: string, art: TeamArt[]): Promise<void> {
   await run(ART, 'readwrite', (s) => s.put(art, id));
+}
+
+/** The art of the dynasty's teams that are out of the game, by team id (programs.ts, H-080). */
+const awayKey = (id: string) => `${id}#away`;
+export async function loadAwayArt(id: string): Promise<Record<number, TeamArt> | null> {
+  return (await run<Record<number, TeamArt> | undefined>(ART, 'readonly', (s) => s.get(awayKey(id)) as IDBRequest<Record<number, TeamArt> | undefined>)) ?? null;
+}
+export async function saveAwayArt(id: string, art: Record<number, TeamArt>): Promise<void> {
+  await run(ART, 'readwrite', (s) => s.put(art, awayKey(id)));
 }
 
 // ---- dynasty files

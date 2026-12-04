@@ -39,6 +39,8 @@ export interface DynCtx {
   readOnly?: boolean;
   /** The user's ROM (kept in the browser, else he picks it); null when he doesn't. */
   getRom?: () => Promise<Uint8Array | null>;
+  /** Saves new team art (a team replaced or brought back, programs.ts): the slots' art and the away teams'. */
+  setTeamArt?: (art: TeamArt[], away: Record<number, TeamArt>) => Promise<void>;
   /** A newer Elevated version that can be taken now, for the What's next card (Upgrade.tsx). */
   upgradeLine?: string | null;
 }

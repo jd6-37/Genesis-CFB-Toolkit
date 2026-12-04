@@ -37,6 +37,11 @@ const GRADE_VALUE: Record<string, number> = {
   'D+': 0.37, D: 0.3, 'D-': 0.23, F: 0.1,
 };
 
+/** The letter grades, best first. */
+export const GRADES = Object.keys(GRADE_VALUE);
+/** A letter grade's 0-1 value. */
+export const gradeValue = (g: string) => GRADE_VALUE[g] ?? GRADE_VALUE.C;
+
 /** A school's academics, 0-1 (A+ = 1, F = 0.1; unknown = C). */
 export const academicsOf = (school: string) => GRADE_VALUE[CFB27_ACADEMICS[school] ?? 'C'];
 /** Its letter grade (or "C" when unknown). */

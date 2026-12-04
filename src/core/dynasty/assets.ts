@@ -22,7 +22,10 @@ export function refreshRomAssets(d: Dynasty, rom: Uint8Array): Dynasty {
   if (teamsOf(rom) !== n) throw new Error(`This ROM has ${teamsOf(rom)} teams; the dynasty has ${n}.`);
   const colors = teamColorsOf(rom, n);
   const uniforms = romUniformsOf(rom, n);
-  return { ...d, teams: d.teams.map((t, i) => ({ ...t, colors: colors[i] })), ...(uniforms ? { romUniforms: uniforms } : {}) };
+  // A custom team keeps its own colors; a team in another slot takes its own slot's (programs.ts, H-080).
+  const teams = d.teams.map((t, i) => (t.custom ? t : { ...t, colors: colors[t.romSlot ?? i] }));
+  const away = d.away?.map((a) => (a.team.custom ? a : { ...a, team: { ...a.team, colors: colors[a.team.romSlot ?? a.slot] } }));
+  return { ...d, teams, ...(away ? { away } : {}), ...(uniforms ? { romUniforms: uniforms } : {}) };
 }
 
 /**

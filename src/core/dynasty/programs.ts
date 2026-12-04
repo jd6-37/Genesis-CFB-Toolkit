@@ -18,10 +18,16 @@ import { rng } from './model';
 import { tierOfRank } from './prestige';
 
 export * from './programIds';
-import { AWAY_BASE, gradeOfTeam, idIn, type DAway } from './programIds';
+import { AWAY_BASE, gradeOfTeam, idIn, slotIn, type DAway } from './programIds';
+import { seasonView } from './derive';
+import { depthChart } from './depth';
+
+const recordsOf = (d: Dynasty, s: DSeason) => seasonView(d, s).records;
 
 function remap(d: Dynasty, from: number, to: number) {
-  for (const s of d.seasons) {
+  // Before the first season is played (setup), that season is the new team's already.
+  const played = d.offseason ? d.seasons : d.seasons.slice(0, -1);
+  for (const s of played) {
     const n = d.teams.length;
     for (let slot = 0; slot < n; slot++) {
       if (idIn(s, slot) !== from) continue;
@@ -44,6 +50,8 @@ export interface ReplaceOptions {
   /** Prestige stars from the roster unless set; the academic grade from the team unless set. */
   prestige?: number;
   academics?: string;
+  /** The user coaches the new team (it joins d.userTeams). */
+  userTeam?: boolean;
 }
 
 const lastSeason = (d: Dynasty) => d.seasons[d.seasons.length - 1];
@@ -57,7 +65,7 @@ function sendAway(d: Dynasty, slot: number, replacedBy: string, coachChoice: 'po
   const players = d.players.filter((p) => p.team === slot && p.status === 'active').map((p) => p.id);
   const away: DAway = {
     id, team: { ...team, index: id, ...(team.custom ? {} : { romSlot: team.romSlot ?? slot }) }, ...(team.custom ? { custom: team.custom } : {}),
-    lastYear: s.year, slot, replacedBy, coach: coachChoice === 'stay' && coach ? coach.id : null, players,
+    lastYear: d.offseason ? s.year : s.year - 1, slot, replacedBy, coach: coachChoice === 'stay' && coach ? coach.id : null, players,
     prestige: (d.offseason?.prestige ?? s.prestige)?.[slot] ?? 3, academics: gradeOfTeam(team),
   };
   remap(d, slot, id);
@@ -87,7 +95,8 @@ export function starsOfStrength(teams: number, strength: number): number {
 /** New players for `slot` in the leaving team's shape, recruited and developed like a team of this strength. */
 function makeRoster(d: Dynasty, tpl: RecruitTemplates, slot: number, shape: { pos: string; cls: DPlayer['cls'] }[], strength: number, seed: number): DPlayer[] {
   const r = rng(seed);
-  const year = (d.offseason?.year ?? lastSeason(d).year) + 1;
+  // the season the players play first: the next one, or (before the first season) the first
+  const year = d.offseason ? d.offseason.year + 1 : lastSeason(d).year;
   const pres = starsOfStrength(d.teams.length, strength);
   let id = Math.max(0, ...d.players.map((p) => p.id)) + 1;
   return shape.map(({ pos, cls }) => {
@@ -120,10 +129,25 @@ export function canChangeTeams(d: Dynasty): string | null {
   return 'Teams can be changed between seasons (start the offseason) or before the first season is played.';
 }
 
+/** Before the first season (setup): its depth charts, game ratings, team OVR and head coaches follow the change. */
+function firstSeason(d: Dynasty, slot: number) {
+  const s = lastSeason(d);
+  const dc = depthChart(d);
+  const put = <T,>(a: T[] | undefined, v: T[] | undefined) => { if (a && v) a[slot] = v[slot]; };
+  s.slots = s.slots.slice(); s.slots[slot] = dc.slots[slot];
+  if (s.bw) { s.bw = s.bw.slice(); put(s.bw, dc.bw); }
+  if (s.bench) { s.bench = s.bench.slice(); put(s.bench, dc.bench); }
+  if (s.benchBw) { s.benchBw = s.benchBw.slice(); put(s.benchBw, dc.benchBw); }
+  if (s.teamOvr) { s.teamOvr = s.teamOvr.slice(); put(s.teamOvr, dc.teamOvr); }
+  // a first-season ROM already downloaded: download it again (as setup's own changes do)
+  if (s.romDownloaded) { s.rosterVersion = s.lineupEdited ? s.rosterVersion ?? 1 : (s.rosterVersion ?? 1) + 1; s.lineupEdited = true; }
+  if (d.coaches && s.coach) s.coach = d.teams.map((t) => d.coaches!.find((c) => c.team === t.index && c.status === 'coach')?.id ?? null);
+}
+
 /** The offseason's start-over copy of the players (OffseasonState.before) gets the same changes, so starting a step
  *  over doesn't bring a team's players back. */
-function patchBefore(d: Dynasty, d0: Dynasty) {
-  if (!d.offseason) return;
+function patchBefore(d: Dynasty, d0: Dynasty, slot: number) {
+  if (!d.offseason) return firstSeason(d, slot);
   const was = new Map(d0.players.map((p) => [p.id, p]));
   const now = new Map(d.players.map((p) => [p.id, p]));
   const changed = new Set(d.players.filter((p) => was.get(p.id) !== undefined && JSON.stringify(was.get(p.id)) !== JSON.stringify(p)).map((p) => p.id));
@@ -148,7 +172,8 @@ export function replaceTeam(d0: Dynasty, slot: number, incoming: Incoming, o: Re
   d.players = [...d.players, ...makeRoster(d, tpl, slot, shape, o.strength, o.seed)];
   setPrestige(d, slot, o.prestige ?? starsOfStrength(d.teams.length, o.strength));
   hireIfVacant(d, slot, leaving);
-  patchBefore(d, d0);
+  if (o.userTeam && !d.userTeams.includes(slot)) d.userTeams = [...d.userTeams, slot];
+  patchBefore(d, d0, slot);
   return d;
 }
 
@@ -168,6 +193,8 @@ export interface BringBackOptions {
   seed: number;
   /** The team it replaces: its coach's choice, as for replaceTeam. */
   coach: 'pool' | 'stay';
+  /** The user coaches it (it joins d.userTeams). */
+  userTeam?: boolean;
 }
 
 /** Brings a team that's out of the game back, in place of the team in `slot`, with its history (H-080). */
@@ -185,7 +212,7 @@ export function bringBack(d0: Dynasty, awayId: number, slot: number, o: BringBac
   d.away = d.away!.filter((a) => a.id !== awayId);
   const { index: _i, ...ident } = back.team;
   d.teams = d.teams.map((t) => (t.index === slot ? { ...ident, index: slot, ...(back.custom ? { custom: back.custom } : {}) } : t));
-  const year = (d.offseason?.year ?? lastSeason(d).year) + 1;
+  const year = d.offseason ? d.offseason.year + 1 : lastSeason(d).year;
   const away = year - 1 - back.lastYear; // seasons it missed
   const own = new Set(back.players);
   const tpl = recruitTemplates(d);
@@ -222,10 +249,31 @@ export function bringBack(d0: Dynasty, awayId: number, slot: number, o: BringBac
   }
   hireIfVacant(d, slot, leaving);
   setPrestige(d, slot, back.prestige);
-  patchBefore(d, d0);
+  if (o.userTeam && !d.userTeams.includes(slot)) d.userTeams = [...d.userTeams, slot];
+  patchBefore(d, d0, slot);
   return d;
 }
 
 /** The custom teams in the game now, by slot (written into every season ROM). */
 export const customTeams = (d: Dynasty): { slot: number; team: CustomTeam }[] =>
   d.teams.filter((t) => t.custom).map((t) => ({ slot: t.index, team: t.custom! }));
+
+/** A custom team as the dynasty's team: its names and its home uniform's colors (team color, helmet, jersey, pants,
+ *  as createDynasty reads them from a ROM). */
+export function incomingOf(custom: CustomTeam, academics?: string): Incoming {
+  const h = custom.home;
+  return { team: { school: custom.school, nickname: custom.nickname, city: custom.city, colors: [h[3], h[5], h[11], h[14]], ...(academics ? { academics } : {}) }, custom };
+}
+
+/** A program's seasons in the game so far, and its record in them (the "Bring back" list). */
+export function programSummary(d: Dynasty, id: number): { seasons: number; w: number; l: number; t: number } {
+  let seasons = 0, w = 0, l = 0, t = 0;
+  for (const s of d.seasons) {
+    const slot = slotIn(d, s, id);
+    if (slot === null || !s.imports.length) continue; // seasons with a save imported
+    seasons++;
+    const r = recordsOf(d, s)[slot];
+    if (r) { w += r.w; l += r.l; t += r.t; }
+  }
+  return { seasons, w, l, t };
+}
