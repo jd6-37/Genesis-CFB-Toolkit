@@ -39,9 +39,12 @@ export function readString(d: Uint8Array, a: number): { s: string; next: number 
 
 const line = (d: Uint8Array, a: number): number[] => Array.from({ length: 16 }, (_, i) => rw(d, a + 2 * i));
 
-export function parseCf97(d: Uint8Array): CfTeam[] {
+/** College Football USA '96 keeps its 108 team records in the same table and format as '97 (H-080: Pacific). */
+export const CF96_RECORDS = 108;
+
+export function parseCf97(d: Uint8Array, records = CF97_RECORDS): CfTeam[] {
   const teams: CfTeam[] = [];
-  for (let i = 0; i < CF97_RECORDS; i++) {
+  for (let i = 0; i < records; i++) {
     const r = rl(d, CF97_TABLE + 4 * i);
     let a = r + rw(d, r + 2);
     const names: string[] = [];

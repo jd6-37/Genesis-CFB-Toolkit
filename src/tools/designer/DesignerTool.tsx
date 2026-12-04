@@ -4,7 +4,8 @@
 // song. Works on the original game and its 36-team patches and the 2026 Season Edition; the 1994 Season Edition waits
 // for the ROM lane's packing rule.
 import { useMemo, useState } from 'react';
-import type { CfTeam } from '../../core/cf97';
+import { CF96_RECORDS, parseCf97, type CfTeam } from '../../core/cf97';
+import { unzipRom } from '../../core/romfile';
 import type { OpenedRom } from '../../core/romfile';
 import { parseBw95, type BwTeam } from '../../core/bw95';
 import { teamsOf } from '../../core/wide';
@@ -21,7 +22,7 @@ import { PixelEditor, type PixelTool } from '../../ui/pixelEditor';
 import { SpriteCanvas, Swatch, UniformEditor } from '../../components';
 import { HelmetBuilder } from './HelmetBuilder';
 import { makeRoster, madeOverall, ROSTER_STYLES, teamStrengths, type RosterStyle } from '../../core/designer/roster';
-import { jerseyNumber, openRosterRom, teamLayout } from '../../core/rosterRom';
+import { detectGame, jerseyNumber, openRosterRom, teamLayout } from '../../core/rosterRom';
 import './designer.css';
 
 const STEPS = ['Start', 'Names and colors', 'Logo and art', 'Uniforms', 'Replace a team'];
@@ -106,14 +107,29 @@ function StartStep({ bwTeams, cf, onFiles, onStart }: { bwTeams: BwTeam[]; cf?: 
   const [school, setSchool] = useState('');
   const [nickname, setNickname] = useState('');
   const [src, setSrc] = useState<'bw' | 'cf'>('bw');
+  // A College Football USA '96 or '97 ROM loaded here (the Toolkit's own '97 ROM is used when there is one).
+  const [cfOwn, setCfOwn] = useState<{ title: string; teams: CfTeam[] } | null>(null);
+  const cfTeams = cfOwn?.teams ?? cf;
+  const loadCf = async (f: File) => {
+    setError(null);
+    try {
+      let data: Uint8Array = new Uint8Array(await f.arrayBuffer());
+      if (/\.zip$/i.test(f.name)) data = (await unzipRom(data)).data;
+      const game = detectGame(data);
+      if (game !== 'cf96' && game !== 'cf97') throw new Error(`${f.name} isn't College Football USA '96 or '97.`);
+      const teams = parseCf97(data, game === 'cf96' ? CF96_RECORDS : undefined);
+      setCfOwn({ title: game === 'cf96' ? "College Football USA '96" : "College Football USA '97", teams });
+      setPick(String(teams[0]?.index ?? 0));
+    } catch (e) { setError((e as Error).message); }
+  };
   const [pick, setPick] = useState('0');
   const [error, setError] = useState<string | null>(null);
-  const list = src === 'bw' ? bwTeams.map((t) => ({ value: String(t.index), label: `${t.school} ${t.nickname}` })) : (cf ?? []).map((t) => ({ value: String(t.index), label: `${t.school} ${t.nickname}` }));
+  const list = src === 'bw' ? bwTeams.map((t) => ({ value: String(t.index), label: `${t.school} ${t.nickname}` })) : (cfTeams ?? []).map((t) => ({ value: String(t.index), label: `${t.school} ${t.nickname}` }));
   const start = () => {
     setError(null);
     if (way === 'scratch') return onStart(scratchTeam(colors, bwTeams[0], school.trim() || 'New School', nickname.trim(), bwTeams.find((t) => t.school === 'Navy')));
     if (src === 'bw') { const t = bwTeams[+pick]; if (t) onStart(teamFromBw(t)); return; }
-    const t = cf?.find((x) => x.index === +pick);
+    const t = cfTeams?.find((x) => x.index === +pick);
     if (t) onStart(teamFromCf(t, bwTeams[0]));
   };
   return (
@@ -136,9 +152,14 @@ function StartStep({ bwTeams, cf, onFiles, onStart }: { bwTeams: BwTeam[]; cf?: 
       {way === 'rom' && (
         <div className="des-fields">
           <p>Start from a team's logo, wordmark, helmet, colors and uniforms. The art is read from your own ROM, in this browser; nothing is uploaded.</p>
-          <Segments label="From" value={src} onChange={(v) => { setSrc(v); setPick(String(v === 'bw' ? 0 : cf?.[0]?.index ?? 0)); }} options={[{ value: 'bw', label: 'This Bill Walsh ROM' }, { value: 'cf', label: "College Football USA '97" }]} />
+          <Segments label="From" value={src} onChange={(v) => { setSrc(v); setPick(String(v === 'bw' ? 0 : cfTeams?.[0]?.index ?? 0)); }} options={[{ value: 'bw', label: 'This Bill Walsh ROM' }, { value: 'cf', label: "College Football USA '96 or '97" }]} />
           {src === 'bw' && !bwTeams.length && <p className="des-dim">Load your Bill Walsh College Football '95 ROM in the Patch tab first.</p>}
-          {src === 'cf' && !cf && <FileButton label="Choose College Football USA '97 ROM" accept=".md,.bin,.gen,.zip" onFile={(f) => onFiles([f])} />}
+          {src === 'cf' && (
+            <div className="des-row">
+              <FileButton variant={cfTeams ? 'quiet' : undefined} label={cfTeams ? 'Choose another ROM' : "Choose College Football USA '96 or '97 ROM"} accept=".md,.bin,.gen,.zip" onFile={(f) => void loadCf(f)} />
+              {cfTeams && <span className="des-dim">{cfOwn?.title ?? "College Football USA '97"} loaded</span>}
+            </div>
+          )}
           {list.length > 0 && <Select label="Team" value={pick} options={list} onChange={setPick} />}
         </div>
       )}
