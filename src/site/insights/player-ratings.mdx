@@ -37,7 +37,7 @@ top speed    = 6144 + 800 * SPEED      (SPEED 15 is about 3 times as fast as SPE
 acceleration = (10 + QUICK) * push     (QUICK 15 is 2.5 times QUICK 0)
 ```
 
-<New /> **Pass rush in Elevated:** a defender chasing the quarterback while he holds the ball behind the line runs with extra top speed, about 25 points on the 0-99 scale in the 2026 Season Edition and about half that in the 1994 edition. The boost ends when the ball is thrown, handed off or crosses the line.
+<New /> **Pass rush in Elevated.** In the original game, pass blockers only step into a rusher’s path, rushers run straight at the quarterback, and nothing ever lets a rusher shed a block. A rusher gets home only by beating his blocker to the spot. With today’s mobile quarterbacks that almost never happened: about 0.7 sacks per team per game, where real college football has about two. We tested each thing that could help, one at a time over full CPU games: more power, more awareness, more weight on the defensive front, and a weaker offensive line all changed almost nothing; only speed did. So in Elevated a defender chasing the quarterback, while he holds the ball behind the line, runs faster: about 25 points on the 0-99 scale in the 2026 Season Edition and about half that in the 1994 edition. The boost ends the moment the ball is thrown, handed off or crosses the line, so it doesn’t help against the run. We set the size by playing 60 games at each of several sizes and picked the one that lands at about 1.5 to 1.75 sacks per team per game.
 
 ## WT. (weight)
 
@@ -89,7 +89,7 @@ A fumble after a tackle happens about 1 time in 55, minus the force of the hit, 
 
 A quarterback has RANGE in the HANDS slot, so his fumbles and loose-ball recoveries are decided by his RANGE.
 
-## A hidden interception rule
+## The one rubber band: interceptions
 
 When a team is ahead and keeps passing, its passes are intercepted more often. The game counts the leading team’s last 10 plays: 10 points if the last play was a pass, 9 if the one before was, and so on down to 1. The count makes the interception roll easier and the deflection roll harder:
 
@@ -100,7 +100,7 @@ deflection    if random(32 + count) - 8 < HANDS
 
 With HANDS 8, the interception chance goes from 6.5% with no count to 11.3% when all 10 plays were passes, and the deflection chance drops from 50% to 18%. This applies to human and CPU teams.
 
-**There is no rubber band.** That rule is the only thing in a play that depends on the score, and it works against the team that is ahead. Nothing helps a team that is behind: no rating, speed, tackle or catch roll reads the score, the quarter or the clock. We checked the code and then tested it: with the same game situation and only the score changed, the CPU’s players had identical ratings, and a CPU ball carrier was tackled as often when down 21 late in the 4th quarter as when tied (about 20 to 22% of contacts). What does change with the score is the CPU’s play calling: hurry-up, more passes, 4th-down tries and onside kicks.
+**One small rubber band.** That interception rule is the only place the score changes a play, and it works against the team that is ahead, human or CPU. Nothing else helps a team that is behind: no rating, speed, tackle or catch roll reads the score, the quarter or the clock. We checked the code and then tested it: with the same game situation and only the score changed, the CPU’s players had identical ratings, and a CPU ball carrier was tackled as often when down 21 late in the 4th quarter as when tied (about 20 to 22% of contacts). What does change with the score is the CPU’s play calling: hurry-up, more passes, 4th-down tries and onside kicks.
 
 ## Quarterback: RANGE and INTEL
 
