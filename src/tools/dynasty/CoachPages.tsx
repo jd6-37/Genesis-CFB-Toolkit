@@ -1,6 +1,7 @@
 // The coaches' pages (spec: claude.ai project notes bw95-dynasty-coaches-spec.md; mockups: the "Dynasty coaches
 // mockups" canvas): the Coaches page (every coach, by job) and a page per coach (ratings against the average
 // head coach, his record and career, real seasons marked IRL).
+import { idAtYear } from '../../core/dynasty/programIds';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AGE_LABELS, BEARD_LABELS, BUILD_LABELS, BUILDS, drawHeadshot, HEAD_SIZE, JAWS, MOUTH_LABELS, MOUTHS, NECKS, SIZE_LABELS } from '../../core/dynasty/headshot';
 import { SKIN16 } from '../../core/dynasty/portrait';
@@ -489,7 +490,7 @@ function PlayerCareer({ id, drafted }: { id: number; drafted: boolean }) {
           <thead><tr><th className="ui-left">Season</th><th className="ui-left">School</th><th className="ui-left">Pos</th><th className="ui-left">Class</th><th>OVR</th></tr></thead>
           <tbody>
             {years.map((y) => (
-              <tr key={y.year}><td className="ui-left ui-num">{y.year}</td><td className="ui-left"><TeamLink team={y.team} rank={false} /></td><td className="ui-left">{y.pos}</td><td className="ui-left">{y.cls}</td><td className="ui-num">{y.ovr}</td></tr>
+              <tr key={y.year}><td className="ui-left ui-num">{y.year}</td><td className="ui-left"><TeamLink team={idAtYear(d, y.year, y.team)} rank={false} /></td><td className="ui-left">{y.pos}</td><td className="ui-left">{y.cls}</td><td className="ui-num">{y.ovr}</td></tr>
             ))}
           </tbody>
         </Table>

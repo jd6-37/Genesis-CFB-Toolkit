@@ -1,5 +1,6 @@
 // Small pieces the Dynasty pages share: the data they read, team marks and story art.
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { AWAY_BASE, idIn, teamOf } from '../../core/dynasty/programIds';
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { drawHeadshot, HEAD_SIZE, lookOf } from '../../core/dynasty/headshot';
 import { SpriteCanvas } from '../../components';
 import { toLevels, LEVELS } from '../../core/colors';
@@ -17,6 +18,11 @@ export interface DynCtx {
   d: Dynasty;
   v: SeasonView;
   art: TeamArt[] | null;
+  /** Pages of a past season: the team numbers they pass are that season's slots, shown as the teams that held them
+   *  then (AsOfSeason; programs.ts). */
+  asOf?: import('../../core/dynasty/model').DSeason;
+  /** Art of the teams out of the game, by team id (programs.ts; H-080). */
+  awayArt?: Record<number, TeamArt> | null;
   /** Hash path on /dynasty, e.g. "team/12". */
   go: (path: string) => void;
   /** Saves a changed dynasty (the lineup editor). */
@@ -41,6 +47,15 @@ export interface DynCtx {
 export const firstTeam = (d: Dynasty, focus?: number) => (focus !== undefined && d.userTeams.includes(focus) ? focus : d.userTeams[0]);
 export const Ctx = createContext<DynCtx | null>(null);
 export const useDyn = () => useContext(Ctx)!;
+
+/** Shows its children as of a past season: team numbers in them are that season's slots (programs.ts, H-080). */
+export function AsOfSeason({ season, children }: { season: import('../../core/dynasty/model').DSeason; children: ReactNode }) {
+  const c = useDyn();
+  const value = useMemo(() => (season.slotTeam ? { ...c, asOf: season } : c), [c, season]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+/** A team number on a page: the team id it stands for (that season's slot under AsOfSeason). */
+const idOf = (c: DynCtx, team: number) => (c.asOf && team < AWAY_BASE ? idIn(c.asOf, team) : team);
 
 export const href = (path: string) => `#${path}`;
 
@@ -79,9 +94,10 @@ export const teamCss = (c: string) => c;
 export const onColor = (c: string) => (lum(c) > 150 ? '#000' : '#fff');
 /** The school's primary color: its official one, or the ROM's team color (the jersey when that is near black or white). */
 export function mainColor(d: Dynasty, t: number): string {
-  const official = SCHOOL_COLORS[d.teams[t].school];
+  const x = teamOf(d, t);
+  const official = SCHOOL_COLORS[x.school];
   if (official) return official[0];
-  const [team, , jersey] = d.teams[t].colors;
+  const [team, , jersey] = x.colors;
   const l = lum(css(team));
   return css(l < 24 || l > 235 ? jersey : team);
 }
@@ -102,10 +118,12 @@ export const rankText = (v: SeasonView, t: number) => (v.save && v.rank[t] <= 25
 const scaleFor = (pic: Picture, height: number) => Math.max(1, Math.floor(height / pic.height)) || 1;
 
 /** The team's logo from the ROM at an integer scale (or a color chip with initials without art). */
-export function TeamMark({ team, size = 24, kind = 'logo', exact = false }: { team: number; size?: number; kind?: 'logo' | 'helmet'; exact?: boolean }) {
-  const { d, art } = useDyn();
-  const pic = art?.[team]?.[kind] ?? null;
-  const t = d.teams[team];
+export function TeamMark({ team: slot, size = 24, kind = 'logo', exact = false }: { team: number; size?: number; kind?: 'logo' | 'helmet'; exact?: boolean }) {
+  const ctx = useDyn();
+  const { d, art, awayArt } = ctx;
+  const team = idOf(ctx, slot);
+  const pic = (team >= AWAY_BASE ? awayArt?.[team] : art?.[team])?.[kind] ?? null;
+  const t = teamOf(d, team);
   if (pic) {
     // Whole-number scales keep the pixels even; `exact` fills the size anyway.
     const scale = size >= pic.height && !exact ? scaleFor(pic, size) : size / pic.height;
@@ -144,18 +162,25 @@ export function OutsideTeam({ team, size = 20 }: { team: number; size?: number }
 }
 
 /** A team name that links to its page, with its logo and rank. */
-export function TeamLink({ team, mark = true, rank = true, full = false, size = 20, rankAt, rankNow = false }: {
+export function TeamLink({ team: slot, mark = true, rank = true, full = false, size = 20, rankAt, rankNow = false }: {
   team: number; mark?: boolean; rank?: boolean; full?: boolean; size?: number;
   /** A rank to show in place of today's (Scores: the rank going into the game); 0 or over 25 shows none. */
   rankAt?: number;
   /** rankAt is today's rank standing in for one no save has (Scores; user, 2026-11-26): drawn in another color. */
   rankNow?: boolean;
 }) {
-  const { d, v } = useDyn();
+  const ctx = useDyn();
+  const { d, v } = ctx;
+  const team = idOf(ctx, slot);
+  // A team out of the game (programs.ts) has no page and no rank this season.
+  if (team >= AWAY_BASE) {
+    const x = teamOf(d, team);
+    return <span className="dy-team">{mark && <TeamMark team={slot} size={size} />}<span>{full ? `${x.school} ${x.nickname}` : x.school}</span></span>;
+  }
   const r = !rank ? '' : rankAt !== undefined ? (rankAt >= 1 && rankAt <= 25 ? String(rankAt) : '') : rankText(v, team);
   return (
     <a className="dy-team" href={href(`team/${team}`)}>
-      {mark && <TeamMark team={team} size={size} />}
+      {mark && <TeamMark team={slot} size={size} />}
       {r && <span className={rankNow ? 'dy-rank dy-rank-now' : 'dy-rank'} title={rankNow ? 'Current rank: no save from that week has the ranks' : undefined}>{r}</span>}
       <span>{full ? `${d.teams[team].school} ${d.teams[team].nickname}` : d.teams[team].school}</span>
     </a>
@@ -165,8 +190,11 @@ export function TeamLink({ team, mark = true, rank = true, full = false, size = 
 /** A school's name with its Top 25 rank in front (user, 2026-11-27: "show the top 25 ranking before the team name …
  * basically everywhere"), for names inside a line of text, link or not: "#10 Ohio State" (user, 2026-11-28: "#11", not "No. 11"; TeamLink's small number
  * would read as part of a player's name or a jersey number next to it). */
-export function Ranked({ team }: { team: number }) {
-  const { d, v } = useDyn();
+export function Ranked({ team: slot }: { team: number }) {
+  const ctx = useDyn();
+  const { d, v } = ctx;
+  const team = idOf(ctx, slot);
+  if (team >= AWAY_BASE) return <>{teamOf(d, team).school}</>;
   const r = rankText(v, team);
   return <>{r ? `#${r} ` : ''}{d.teams[team].school}</>;
 }

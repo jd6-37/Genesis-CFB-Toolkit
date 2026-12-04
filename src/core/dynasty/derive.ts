@@ -1,6 +1,7 @@
 // Views of a dynasty season computed from its latest import: week names, results, standings,
 // rankings, player stats, champions, and records across seasons. Pure functions.
 
+import { idIn, slotIn } from './programIds';
 import { ranksFromPower, type DynastySave, type SaveGame, type TeamSaveStats } from './save';
 import { latestSave, type DPlayer, type DSeason, type Dynasty } from './model';
 import { editionOf } from './edition';
@@ -223,7 +224,7 @@ export function champions(d: Dynasty): ChampionEntry[] {
   const out: ChampionEntry[] = [];
   for (const s of d.seasons) {
     const v = seasonView(d, s);
-    if (v.champion !== null) out.push({ year: s.year, team: v.champion, record: v.records[v.champion] });
+    if (v.champion !== null) out.push({ year: s.year, team: idIn(s, v.champion), record: v.records[v.champion] });
   }
   return out;
 }
@@ -245,24 +246,29 @@ export const RECORD_STATS: { label: string; cat: StatCategory; key: string }[] =
   { label: 'Field goals', cat: 'kicking', key: 'fgm' },
 ];
 
-/** The top single-season marks of a stat across the dynasty (optionally one school's). */
+/** The top single-season marks of a stat across the dynasty (optionally one school's: a team id, programIds.ts). */
 export function seasonRecords(d: Dynasty, stat: (typeof RECORD_STATS)[number], team?: number, n = 10): RecordEntry[] {
   const out: RecordEntry[] = [];
   for (const s of d.seasons) {
+    const slot = team === undefined ? undefined : slotIn(d, s, team);
+    if (slot === null) continue;
     const v = seasonView(d, s);
     for (const l of playerLines(v)) {
-      if (l.cat !== stat.cat || (team !== undefined && l.team !== team)) continue;
+      if (l.cat !== stat.cat || (slot !== undefined && l.team !== slot)) continue;
       const value = statValue(l, stat.key);
-      if (value > 0) out.push({ label: stat.label, value, player: l.player, team: l.team, year: s.year });
+      if (value > 0) out.push({ label: stat.label, value, player: l.player, team: idIn(s, l.team), year: s.year });
     }
   }
   return out.sort((a, b) => b.value - a.value).slice(0, n);
 }
 
-/** A school's seasons: record, final rank, title. */
+/** A school's seasons (a team id, programIds.ts): record, final rank, title; `away` for a season it wasn't in the
+ *  game ("Not in FBS", H-080). */
 export function teamHistory(d: Dynasty, team: number) {
   return d.seasons.map((s) => {
+    const slot = slotIn(d, s, team);
+    if (slot === null) return { year: s.year, slot: null, record: null, rank: 0, champion: false, imported: false, away: true as const };
     const v = seasonView(d, s);
-    return { year: s.year, record: v.records[team], rank: v.rank[team], champion: v.champion === team, imported: !!v.save };
+    return { year: s.year, slot, record: v.records[slot], rank: v.rank[slot], champion: v.champion === slot, imported: !!v.save, away: false as const };
   });
 }

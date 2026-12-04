@@ -11,7 +11,7 @@ import { buildRom, defaultSlot } from '../src/core/build';
 import { unzipRom } from '../src/core/romfile';
 import { artFromSprites, trimArt, type Art } from '../src/core/designer/art';
 import { blockBytes, teamFromBw, teamFromCf, type CustomTeam } from '../src/core/designer/team';
-import { PACK, PACK94, SEASON_TABLES, writeTeam } from '../src/core/designer/write';
+import { moveTeam, PACK, PACK94, SEASON_TABLES, writeTeam } from '../src/core/designer/write';
 import { helmetFrom, wordmarkFromName } from '../src/core/designer/make';
 import { readTeamFile, teamFile } from '../src/core/designer/teamFile';
 import { artTiles, newLogo } from '../src/core/designer/team';
@@ -187,6 +187,24 @@ if (widePath) {
   }
   console.log(`2026: ${wback} of ${all.length} teams written back`);
   seasonTableChecks('2026', wide, 20, teamFromCf(tulane, all[20]));
+  moveChecks('2026', wide, [[10, 60], [60, 40], [100, 137], [40, 0]], PACK.last + 1);
+}
+
+/** A team moved into another slot (a dynasty's team back in another team's place) draws as it did. */
+function moveChecks(ed: string, rom: Uint8Array, pairs: [number, number][], teams: number) {
+  const all = parseBw95(rom, teams);
+  for (const [from, to] of pairs) {
+    let out: Uint8Array;
+    try { out = moveTeam(rom, to, rom, from); } catch (e) { ok(false, `${ed}: move ${from} → ${to}: ${(e as Error).message}`); continue; }
+    const a = all[from], b = parseBw95(out, teams)[to];
+    ok(a.school === b.school && a.city === b.city && a.nickname === b.nickname && a.home.join() === b.home.join(), `${ed}: ${a.school} in ${all[to].school}'s place: names, uniforms`);
+    for (const g of [0, 1, 2]) ok(same(artFromSprites(a.mascot.tiles, a.mascot.groups[g]), artFromSprites(b.mascot.tiles, b.mascot.groups[g])), `${ed}: ${a.school} → ${to}: mascot group ${g}`);
+    ok(same(artFromSprites(a.helmet.tiles, a.helmet.groups[0]), artFromSprites(b.helmet.tiles, b.helmet.groups[0])), `${ed}: ${a.school} → ${to}: helmet`);
+    const T = SEASON_TABLES;
+    ok(rw(out, T.endZone + 2 * to) === rw(rom, T.endZone + 2 * from) && rl(out, T.stunt + 4 * to) === rl(rom, T.stunt + 4 * from), `${ed}: ${a.school} → ${to}: end zone and card stunt`);
+    const x = rl(out, BW_TABLE + 4 * to), x0 = rl(rom, BW_TABLE + 4 * to);
+    ok(out.subarray(x + rw(out, x), x + rw(out, x) + 0x80).join() === rom.subarray(x0 + rw(rom, x0), x0 + rw(rom, x0) + 0x80).join(), `${ed}: ${a.school} → ${to}: the slot's roster kept`);
+  }
 }
 
 /** End zone, card stunt and short names in a Season Edition (H-080, ROM lane's reply 2 and 3). */
@@ -247,6 +265,7 @@ if (path94) {
   console.log(`1994: ${back} of ${all.length} teams written back`);
   seasonTableChecks('1994', r94, 33, teamFromCf(tulane, all[33]));
   checkRoster('1994', r94, 40);
+  moveChecks('1994', r94, [[10, 60], [60, 40], [100, 106], [40, 0], [5, 120]], PACK94.last + 1);
 }
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

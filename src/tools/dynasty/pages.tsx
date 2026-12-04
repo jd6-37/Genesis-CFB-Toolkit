@@ -1,5 +1,6 @@
 // The Dynasty's reading pages: the news front page, scores, standings, rankings, teams, players,
 // stat leaders and history.
+import { idIn } from '../../core/dynasty/programIds';
 import { tierOf, usesTiers } from '../../core/dynasty/recruitTier';
 import { outsideName, outsideOf } from '../../core/dynasty/outside';
 import { TierIcon } from './RecruitTier';
@@ -745,8 +746,8 @@ export function Team({ team, tab = 'overview' }: { team: number; tab?: TeamTab }
               {hist.map((h, i) => (
                 <tr key={h.year}>
                   <td className="ui-left">{h.year}</td>
-                  <td className="ui-left"><SeasonCoach team={team} seasonIndex={i} /></td>
-                  <td>{h.imported ? recordText(h.record) : ''}</td>
+                  <td className="ui-left">{h.slot !== null && <SeasonCoach team={h.slot} seasonIndex={i} />}</td>
+                  <td className={h.away ? 'ui-text' : undefined}>{h.away ? 'Not in FBS' : h.imported && h.record ? recordText(h.record) : ''}</td>
                   <td>{h.imported && h.rank <= 25 ? h.rank : ''}</td>
                   <td className="ui-text">{h.champion ? 'National champions' : ''}</td>
                 </tr>
@@ -970,7 +971,7 @@ export function Player({ id }: { id: number }) {
     return d.seasons.slice().reverse().map((s) => {
       const sv = s === v.season ? v : seasonView(d, s);
       const lines = playerLines(sv).filter((l) => l.player === p.id);
-      return { year: s.year, team: lines[0]?.team ?? null, lines };
+      return { year: s.year, team: lines[0] ? idIn(s, lines[0].team) : null, lines };
     });
   }, [d, v, p]);
   if (!p) return <Empty><p>There's no such player.</p></Empty>;
@@ -1276,7 +1277,7 @@ export function History() {
                   {teamHistory(d, t).map((h) => (
                     <tr key={h.year}>
                       <td className="ui-left">{h.year}</td>
-                      <td className={h.imported ? undefined : 'ui-text'}>{h.imported ? recordText(h.record) : 'No save yet'}</td>
+                      <td className={h.imported ? undefined : 'ui-text'}>{h.away ? 'Not in FBS' : h.imported && h.record ? recordText(h.record) : 'No save yet'}</td>
                       <td>{h.imported && h.rank <= 25 ? `#${h.rank}` : ''}</td>
                       <td className="ui-text">{h.champion ? 'National champions' : ''}</td>
                     </tr>

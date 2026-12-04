@@ -158,9 +158,9 @@ function writeTeamOnly(rom: Uint8Array, slot: number, t: CustomTeam): Uint8Array
     return buildRom(rom, bw, [asCfTeam(t, index)], [sc]).rom;
   }
   const out = rom.slice();
-  if (designerRomOf(rom) === '1994') write1994(out, slot, t);
-  else writeWide(out, slot, t);
-  seasonTables(out, slot, t, designerRomOf(rom) as '2026' | '1994');
+  if (designerRomOf(rom) === '1994') write1994(out, slot, designed(t));
+  else writeWide(out, slot, designed(t));
+  seasonTables(out, slot, { endZone: t.endZone, celebration: t.celebration }, designerRomOf(rom) as '2026' | '1994');
   rateAndStyle(out, slot, t);
   fixChecksums(out);
   return out;
@@ -170,7 +170,10 @@ function blockAt(d: Uint8Array, i: number) { return rl(d, BW_TABLE + 4 * i); }
 const blockLen = (d: Uint8Array, b: number) => rw(d, b) + 0x80;
 
 /** The 2026 edition: rebuild in place (0-35) or repack the season blocks (36-137). */
-function writeWide(d: Uint8Array, slot: number, t: CustomTeam) {
+type MakeBlock = (group: Uint8Array, roster: Uint8Array, size?: number) => Uint8Array;
+const designed = (t: CustomTeam): MakeBlock => (group, roster, size) => teamBlock(t, group, roster, size);
+
+function writeWide(d: Uint8Array, slot: number, make: MakeBlock) {
   const src = d.slice();
   const bl = Array.from({ length: PACK.last + 1 }, (_, i) => blockAt(src, i));
   for (let i = PACK.first; i < PACK.last; i++) if (!(bl[i] < bl[i + 1])) throw new Error("This ROM's team blocks aren't in the expected order.");
@@ -179,7 +182,7 @@ function writeWide(d: Uint8Array, slot: number, t: CustomTeam) {
   const group = src.slice(own + rw(src, own + 6), own + rw(src, own + 6) + 8);
   const roster = src.slice(own + rw(src, own), own + rw(src, own) + 0x80);
   if (slot < PACK.first) {
-    const blk = teamBlock(t, group, roster, rw(src, own));
+    const blk = make(group, roster, rw(src, own));
     d.set(blk, own);
     return;
   }
@@ -187,7 +190,7 @@ function writeWide(d: Uint8Array, slot: number, t: CustomTeam) {
   let pos = PACK.at;
   const next = bl.slice();
   for (let i = PACK.first; i <= PACK.last; i++) {
-    const blk = i === slot ? teamBlock(t, group, roster) : src.subarray(bl[i], bl[i] + blockLen(src, bl[i]));
+    const blk = i === slot ? make(group, roster) : src.subarray(bl[i], bl[i] + blockLen(src, bl[i]));
     if (pos >> 16 !== (pos + blk.length - 1) >> 16) pos = (pos + 0xffff) & ~0xffff;
     if (pos + blk.length > PACK.limit) throw new Error('The team blocks no longer fit in their area. Use fewer tiles.');
     d.fill(0xff, i === PACK.first ? PACK.at : next[i - 1] + blockLen(d, next[i - 1]), pos);
@@ -215,13 +218,13 @@ function freeRoom(d: Dynasty94Blocks, from: number, limit: number, len: number, 
 interface Dynasty94Blocks { rom: Uint8Array; used: [number, number][] }
 
 /** The 1994 edition (ROM lane's packing rule, H-080 reply 1). */
-function write1994(d: Uint8Array, slot: number, t: CustomTeam) {
+function write1994(d: Uint8Array, slot: number, make: MakeBlock) {
   const src = d.slice();
   const own = blockAt(src, slot);
   const group = src.slice(own + rw(src, own + 6), own + rw(src, own + 6) + 8);
   const roster = src.slice(own + rw(src, own), own + rw(src, own) + 0x80);
-  if (slot < PACK.first) { d.set(teamBlock(t, group, roster, rw(src, own)), own); return; }
-  const blk = teamBlock(t, group, roster);
+  if (slot < PACK.first) { d.set(make(group, roster, rw(src, own)), own); return; }
+  const blk = make(group, roster);
   const oldLen = blockLen(src, own);
   if (blk.length <= oldLen && !crosses(own, blk.length) && !((own + rw(blk, 0)) & 3)) {
     d.fill(0xff, own, own + oldLen);
@@ -241,14 +244,57 @@ function write1994(d: Uint8Array, slot: number, t: CustomTeam) {
 }
 
 /** End zone, card-stunt colors and short names (both Season Editions). */
-function seasonTables(d: Uint8Array, slot: number, t: CustomTeam, kind: '2026' | '1994') {
+function seasonTables(d: Uint8Array, slot: number, t: { endZone: number; celebration: number[]; stunt?: number }, kind: '2026' | '1994') {
   const T = SEASON_TABLES;
   ww(d, T.endZone + 2 * slot, t.endZone);
-  wl(d, T.stunt + 4 * slot, T.genericStunt);
+  wl(d, T.stunt + 4 * slot, t.stunt ?? T.genericStunt);
   t.celebration.forEach((c, i) => ww(d, T.cheer[kind] + 6 * slot + 2 * i, c));
   for (const at of T.shortNames) {
     for (let a = at; rw(d, a) !== 0xffff && a < at + 6 * 300; a += 6) if (rw(d, a) === slot) ww(d, a, 0x7ffe); // never matches
   }
+}
+
+/**
+ * A team's block as it is in `src` (a Season Edition ROM), its group and roster from the slot it goes into, its roster
+ * moved to `size` when given (an in-place slot).
+ */
+function rawBlock(src: Uint8Array, srcSlot: number): MakeBlock {
+  const b = blockAt(src, srcSlot);
+  const namesOff = rw(src, b + 4);
+  let end = namesOff;
+  for (let k = 0; k < 3; k++) end += rw(src, b + end);
+  end += end & 1;
+  return (group, roster, size) => {
+    const rosterOff = size ?? end;
+    if (end > rosterOff) throw new Error(`The team needs ${end} bytes; this slot has ${rosterOff}.`);
+    const out = new Uint8Array(rosterOff + 0x80).fill(0xff, end, rosterOff);
+    out.set(src.subarray(b, b + end));
+    ww(out, 0, rosterOff);
+    out.set(group.subarray(0, 8), rw(src, b + 6));
+    out.set(roster.subarray(0, 0x80), rosterOff);
+    return out;
+  };
+}
+
+/**
+ * A copy of `rom` with the team of `src`'s `srcSlot` in `slot` (both Season Editions of the same edition): its block as
+ * it is (logos, helmet, names, uniforms), its end zone, card stunt and cheer colors; the slot's ratings group and
+ * roster stay. For a dynasty's team that comes back in another team's place (programs.ts, H-080).
+ */
+export function moveTeam(rom: Uint8Array, slot: number, src: Uint8Array, srcSlot: number): Uint8Array {
+  const kind = designerRomOf(rom);
+  if (kind === '36' || designerRomOf(src) !== kind) throw new Error('Teams move only between ROMs of the same Season Edition.');
+  const out = rom.slice();
+  if (kind === '1994') write1994(out, slot, rawBlock(src, srcSlot));
+  else writeWide(out, slot, rawBlock(src, srcSlot));
+  const T = SEASON_TABLES;
+  seasonTables(out, slot, {
+    endZone: rw(src, T.endZone + 2 * srcSlot),
+    celebration: [0, 1, 2].map((i) => rw(src, T.cheer[kind] + 6 * srcSlot + 2 * i)),
+    stunt: rl(src, T.stunt + 4 * srcSlot),
+  }, kind);
+  fixChecksums(out);
+  return out;
 }
 
 /** The team now in `slot` (for read-back checks and the Replace step's preview). */

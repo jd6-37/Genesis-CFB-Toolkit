@@ -45,6 +45,9 @@ export interface DTeam {
    *  academic grade (absent = the school's). */
   custom?: import('../designer/team').CustomTeam;
   academics?: string;
+  /** A game team now in another slot (or out of the game): the slot its art is in, in the dynasty's ROM. Absent = its
+   *  own slot (programs.ts). */
+  romSlot?: number;
 }
 
 export interface DPlayer {
@@ -304,7 +307,7 @@ export interface Dynasty {
   trophyArt?: Record<string, string>;
   teams: DTeam[];
   /** Teams taken out of the game, with what they took with them (programs.ts; H-080). */
-  away?: import('./programs').DAway[];
+  away?: import('./programIds').DAway[];
   players: DPlayer[];
   seasons: DSeason[];
   /** The offseason in progress (after the last season, before the next one). */

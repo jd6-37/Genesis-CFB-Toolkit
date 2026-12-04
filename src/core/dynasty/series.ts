@@ -4,6 +4,7 @@
 import type { DSeason, Dynasty } from './model';
 import { seasonView, type SeasonView } from './derive';
 import { kickoffRanks } from './kickoffRanks';
+import { idIn, slotIn } from './programIds';
 
 export interface Meeting { year: number; week: number; visitor: number; home: number; vs: number; hs: number; winner: number | null }
 
@@ -12,20 +13,24 @@ const viewOf = (d: Dynasty, s: DSeason) => { let v = views.get(s); if (!v) { v =
 
 type At = { year: number; week: number };
 
-/** Every played game of a team in the dynasty, oldest first, up to and including `at`. */
-function gamesOf(d: Dynasty, team: number, at: At): (Meeting & { rank: number })[] {
+/** Every played game of a team (a team id, programIds.ts) in the dynasty, oldest first, up to and including `at`.
+ *  Teams in the meetings are team ids too, so a team that left the game keeps its series. */
+function gamesOf(d: Dynasty, id: number, at: At): (Meeting & { rank: number })[] {
   const out: (Meeting & { rank: number })[] = [];
   for (const s of d.seasons) {
     if (s.year > at.year) continue;
+    const team = slotIn(d, s, id);
+    if (team === null) continue;
     const v = viewOf(d, s);
+    const of = (slot: number) => idIn(s, slot);
     const ranks = kickoffRanks(d, s);
     for (const g of v.games) {
       if (g.vs === null || g.hs === null || g.visitor === null || g.home === null) continue;
       if (g.visitor !== team && g.home !== team) continue;
       if (s.year === at.year && g.week > at.week) continue;
       const opp = g.visitor === team ? g.home : g.visitor;
-      out.push({ year: s.year, week: g.week, visitor: g.visitor, home: g.home, vs: g.vs, hs: g.hs,
-        winner: g.vs === g.hs ? null : g.vs > g.hs ? g.visitor : g.home, rank: ranks[g.week]?.[opp] ?? 0 });
+      out.push({ year: s.year, week: g.week, visitor: of(g.visitor), home: of(g.home), vs: g.vs, hs: g.hs,
+        winner: g.vs === g.hs ? null : of(g.vs > g.hs ? g.visitor : g.home), rank: ranks[g.week]?.[opp] ?? 0 });
     }
   }
   return out.sort((x, y) => x.year - y.year || x.week - y.week);

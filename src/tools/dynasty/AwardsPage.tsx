@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { AWARD_SPOTS, COACH_AWARDS, HEISMAN, POSITION_AWARDS, seasonAwards, type Candidate } from '../../core/dynasty/awards';
 import { Trophy } from './TrophyPages';
 import { playerTag } from '../../core/dynasty/derive';
-import { Empty, TeamLink, href, playerOf, useDyn } from './ui';
+import { AsOfSeason, Empty, TeamLink, href, playerOf, useDyn } from './ui';
 
 function spotOf(c: Candidate) {
   return AWARD_SPOTS.find((s) => s.roles.includes(c.role))?.label ?? c.role;
@@ -48,6 +48,7 @@ export function Awards({ arg }: { arg?: string }) {
   const winner = a.heisman[0];
   const wp = winner ? playerOf(d, winner.player) : undefined;
   return (
+    <AsOfSeason season={pick.s}>
     <section className="dy-awards">
       <PageHead
         title={`${a.year} awards`}
@@ -112,5 +113,6 @@ export function Awards({ arg }: { arg?: string }) {
       </div>
       <TeamTable list={a.allConference[c] ?? []} />
     </section>
+    </AsOfSeason>
   );
 }

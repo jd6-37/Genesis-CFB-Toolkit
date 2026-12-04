@@ -15,6 +15,8 @@
 // Pure functions: each returns a new dynasty. Randomness is seeded, so the same choices give the
 // same offseason. The players before the offseason are kept so it can be started over.
 
+import { idIn, teamOf } from './programIds';
+import { moveTeam, writeTeam } from '../designer/write';
 import { entryOf, newerRomMessage, readManifest, seasonBaseProblem } from '../manifest';
 import { impactTable } from './impact';
 import { writeDynastySim, writeDynastyStats } from './seasonSim';
@@ -1035,8 +1037,23 @@ export const romStem = (fileName: string) => fileName.split(/[\\/]/).pop()!.repl
 /** A new file name ID: six lowercase letters and digits. */
 export const newRomId = (rand: () => number = Math.random) => Array.from({ length: 6 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(rand() * 31)]).join('');
 
+/**
+ * The dynasty's ROM with the season's teams in their slots (programs.ts, H-080): a custom team written by the Team
+ * Designer, a game team that came back in another team's place moved there from its own slot. Unchanged when the
+ * season has every game team in its own slot.
+ */
+export function withSeasonTeams(d: Dynasty, season: DSeason, rom: Uint8Array): Uint8Array {
+  let out = rom;
+  for (let slot = 0; slot < d.teams.length; slot++) {
+    const t = teamOf(d, idIn(season, slot));
+    if (t.custom) out = writeTeam(out, slot, { ...t.custom, ovr: undefined });
+    else if ((t.romSlot ?? slot) !== slot) out = moveTeam(out, slot, rom, t.romSlot!);
+  }
+  return out;
+}
+
 export function seasonRom(d: Dynasty, season: DSeason, rom: Uint8Array, now = Date.now()): Uint8Array {
-  const out = openRosterRom(rom);
+  const out = openRosterRom(withSeasonTeams(d, season, rom));
   const problem = out.wide ? dynastyAreaProblem(out.data) : `This isn't ${DYNASTY_EDITION}.`;
   if (problem) throw new Error(problem);
   if (editionOfRom(out.data)?.id !== editionOf(d).id) throw new Error(`This dynasty is played in the ${editionOf(d).name}: use that ROM.`);

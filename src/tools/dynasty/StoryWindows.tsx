@@ -3,6 +3,7 @@
 // a ranking story the poll; a stat story that stat's top five; a race the standings; the playoff field or the bowls.
 // Every headline opens a window (user, 2026-11-27: "every headline should open to a modal"): a Top 25 move the poll
 // around the team; any other story without its own window the team's (or player's) week.
+import { idIn, schoolOf } from '../../core/dynasty/programIds';
 import { createPortal } from 'react-dom';
 import { outsideName, outsideOf } from '../../core/dynasty/outside';
 import { useState } from 'react';
@@ -84,7 +85,7 @@ function GameWindow({ s, g, onClose }: { s: Story; g: Played; onClose: () => voi
   };
   const lines = gameLeaders(d, v.season, g.week, [g.visitor, g.home]);
   const latest = !v.games.some((x) => x.week > g.week && x.vs !== null);
-  const series = seriesStory(d, g.visitor, g.home, { year: v.season.year, week: g.week }, name);
+  const series = seriesStory(d, idIn(v.season, g.visitor), idIn(v.season, g.home), { year: v.season.year, week: g.week }, (t) => schoolOf(d, t));
   const poll = (t: number) => {
     if (!latest || !ranks) return null;
     const a = ranks[t], b = v.rank[t];
@@ -154,7 +155,7 @@ function GameWindow({ s, g, onClose }: { s: Story; g: Played; onClose: () => voi
           {series.last.length > 0 && (
             <li>
               <span className="dy-gw-cat">Last met</span>
-              <span>{series.last.map((m) => `${m.year}, ${m.winner === null ? `tie ${m.vs}-${m.hs}` : `${name(m.winner)} ${Math.max(m.vs, m.hs)}-${Math.min(m.vs, m.hs)}`}`).join('; ')}</span>
+              <span>{series.last.map((m) => `${m.year}, ${m.winner === null ? `tie ${m.vs}-${m.hs}` : `${schoolOf(d, m.winner)} ${Math.max(m.vs, m.hs)}-${Math.min(m.vs, m.hs)}`}`).join('; ')}</span>
             </li>
           )}
           <li><span className="dy-gw-cat">Next</span><span>{next(g.visitor)}. {next(g.home)}.</span></li>

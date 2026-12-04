@@ -16,66 +16,9 @@ import { expectedGain } from './progression';
 import { DEFAULT_RULES } from './rules';
 import { rng } from './model';
 import { tierOfRank } from './prestige';
-import { academicGrade } from './academics';
 
-export const AWAY_BASE = 1000;
-
-/** A team out of the game: what it was, and what it takes with it. */
-export interface DAway {
-  /** Its team id while it's out (AWAY_BASE + n). */
-  id: number;
-  /** Its names and colors (index = id). */
-  team: DTeam;
-  /** Its Team Designer art and settings, for a custom team (written into the season ROMs while it's in the game). */
-  custom?: CustomTeam;
-  /** The season year it was last in the game, and the slot it held. */
-  lastYear: number;
-  slot: number;
-  /** The team that took its place. */
-  replacedBy: string;
-  /** Its coach went with it (the user's choice); null = he stayed in the coach pool. */
-  coach: number | null;
-  /** Its players when it left (they're out of the game too: status 'away'). */
-  players: number[];
-  /** Its prestige stars and academic grade when it left. */
-  prestige: number;
-  academics?: string;
-}
-
-/** A season's program in a slot. */
-export const idIn = (season: DSeason, slot: number) => season.slotTeam?.[slot] ?? slot;
-
-/** The slot a program held in a season, or null (not in the game that season: "Not in FBS"). */
-export function slotIn(d: Dynasty, season: DSeason, id: number): number | null {
-  if (!season.slotTeam) return id < d.teams.length ? id : null;
-  const i = season.slotTeam.indexOf(id);
-  if (i >= 0) return i;
-  // a slot without an entry holds its own program
-  return id < d.teams.length && season.slotTeam[id] === undefined ? id : null;
-}
-
-/** A program's names and colors, in the game or out of it. */
-export function teamOf(d: Dynasty, id: number): DTeam {
-  if (id < AWAY_BASE) return d.teams[id];
-  const a = d.away?.find((x) => x.id === id);
-  if (!a) throw new Error(`No team ${id} in this dynasty.`);
-  return a.team;
-}
-
-/** The teams of a season by slot, with the names they had then. */
-export function seasonTeams(d: Dynasty, season: DSeason): DTeam[] {
-  if (!season.slotTeam) return d.teams;
-  return d.teams.map((t, slot) => { const id = idIn(season, slot); return id === slot ? t : { ...teamOf(d, id), index: slot }; });
-}
-
-/** A dynasty seen as it was in a season (its teams' names then): for the pages of a past season. */
-export const asOfSeason = (d: Dynasty, season: DSeason): Dynasty => (season.slotTeam ? { ...d, teams: seasonTeams(d, season) } : d);
-
-/** Every program the dynasty has had: the teams in the game, then the ones out of it. */
-export const allPrograms = (d: Dynasty): DTeam[] => [...d.teams, ...(d.away ?? []).map((a) => a.team)];
-
-/** A program's academic grade (a custom team's own, else the school's). */
-export const gradeOfTeam = (t: DTeam) => t.academics ?? academicGrade(t.school);
+export * from './programIds';
+import { AWAY_BASE, gradeOfTeam, idIn, type DAway } from './programIds';
 
 function remap(d: Dynasty, from: number, to: number) {
   for (const s of d.seasons) {
@@ -113,7 +56,7 @@ function sendAway(d: Dynasty, slot: number, replacedBy: string, coachChoice: 'po
   const coach = d.coaches?.find((c) => c.team === slot) ?? null;
   const players = d.players.filter((p) => p.team === slot && p.status === 'active').map((p) => p.id);
   const away: DAway = {
-    id, team: { ...team, index: id }, ...(team.custom ? { custom: team.custom } : {}),
+    id, team: { ...team, index: id, ...(team.custom ? {} : { romSlot: team.romSlot ?? slot }) }, ...(team.custom ? { custom: team.custom } : {}),
     lastYear: s.year, slot, replacedBy, coach: coachChoice === 'stay' && coach ? coach.id : null, players,
     prestige: (d.offseason?.prestige ?? s.prestige)?.[slot] ?? 3, academics: gradeOfTeam(team),
   };
@@ -167,11 +110,25 @@ function setPrestige(d: Dynasty, slot: number, stars: number) {
   }
 }
 
-/** Where teams can change: between seasons (an offseason in progress) or before the first season is played. */
+/** Offseason steps a team can be changed in: before the portal and recruiting, so the new team recruits for itself. */
+export const CHANGE_STEPS = ['xp', 'carousel', 'depth'] as const;
+
+/** Where teams can change: early in the offseason (CHANGE_STEPS) or before the first season is played. */
 export function canChangeTeams(d: Dynasty): string | null {
-  if (d.offseason) return null;
+  if (d.offseason) return (CHANGE_STEPS as readonly string[]).includes(d.offseason.step) ? null : 'Teams can be changed before the transfer portal opens (the first steps of the offseason).';
   if (d.seasons.length === 1 && !d.seasons[0].imports.length) return null;
   return 'Teams can be changed between seasons (start the offseason) or before the first season is played.';
+}
+
+/** The offseason's start-over copy of the players (OffseasonState.before) gets the same changes, so starting a step
+ *  over doesn't bring a team's players back. */
+function patchBefore(d: Dynasty, d0: Dynasty) {
+  if (!d.offseason) return;
+  const was = new Map(d0.players.map((p) => [p.id, p]));
+  const now = new Map(d.players.map((p) => [p.id, p]));
+  const changed = new Set(d.players.filter((p) => was.get(p.id) !== undefined && JSON.stringify(was.get(p.id)) !== JSON.stringify(p)).map((p) => p.id));
+  const added = d.players.filter((p) => !was.has(p.id));
+  d.offseason = { ...d.offseason, before: [...d.offseason.before.map((p) => (changed.has(p.id) ? now.get(p.id)! : p)), ...added] };
 }
 
 /**
@@ -186,11 +143,12 @@ export function replaceTeam(d0: Dynasty, slot: number, incoming: Incoming, o: Re
   const shape = shapeOf(d, d.players.filter((p) => p.team === slot && p.status === 'active').map((p) => p.id));
   const leaving = d.coaches?.find((c) => c.team === slot)?.id;
   sendAway(d, slot, incoming.team.school, o.coach);
-  d.teams = d.teams.map((t) => (t.index === slot ? { ...incoming.team, index: slot, ...(incoming.custom ? { custom: incoming.custom } : {}), ...(o.academics ? { academics: o.academics } : {}) } : t));
+  d.teams = d.teams.map((t) => (t.index === slot ? { ...incoming.team, romSlot: undefined, index: slot, ...(incoming.custom ? { custom: incoming.custom } : {}), ...(o.academics ? { academics: o.academics } : {}) } : t));
   const tpl = recruitTemplates(d);
   d.players = [...d.players, ...makeRoster(d, tpl, slot, shape, o.strength, o.seed)];
   setPrestige(d, slot, o.prestige ?? starsOfStrength(d.teams.length, o.strength));
   hireIfVacant(d, slot, leaving);
+  patchBefore(d, d0);
   return d;
 }
 
@@ -264,6 +222,7 @@ export function bringBack(d0: Dynasty, awayId: number, slot: number, o: BringBac
   }
   hireIfVacant(d, slot, leaving);
   setPrestige(d, slot, back.prestige);
+  patchBefore(d, d0);
   return d;
 }
 

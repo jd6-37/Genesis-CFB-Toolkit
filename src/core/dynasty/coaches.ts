@@ -3,6 +3,7 @@
 // (coordinators, recently unemployed head coaches), from the built-in lists (coachData.ts). Each coach has five
 // ratings and an OVR, a prestige of 1-5 stars and a career: his real seasons (IRL, from the lists) and the
 // dynasty's seasons, which are read from the dynasty itself (who coached which team each season).
+import { idIn } from './programIds';
 import type { Dynasty } from './model';
 import { rng } from './model';
 import type { CoachData, CoachDataEntry, CoachDataSeason } from './coachData';
@@ -251,7 +252,7 @@ export function dynastySeasons(d: Dynasty, coach: number): CoachSeasonDyn[] {
     if (team < 0) continue;
     const v = seasonView(d, s);
     const r = v.records[team];
-    out.push({ year: s.year, team, w: r.w, l: r.l, t: r.t, rank: v.rank[team], champion: v.champion === team, done: v.done });
+    out.push({ year: s.year, team: idIn(s, team), w: r.w, l: r.l, t: r.t, rank: v.rank[team], champion: v.champion === team, done: v.done });
   }
   return out;
 }
