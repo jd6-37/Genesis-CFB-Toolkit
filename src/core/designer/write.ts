@@ -1,0 +1,177 @@
+// Team Designer (H-080): writes a custom team into a team's slot.
+// - The original game and its 36-team patches: Team Swap's writer (build.ts) with the team as its "CF97 team", so
+//   the menu order, end zone, helmet base and card stunt helpers are the same as a swap's.
+// - The 2026 Season Edition (138 teams): teams 0-35 are rebuilt in place (the block keeps its length); teams 36-137
+//   are repacked from 0x2317A4 in order, no block crossing a 64 KB bank, the team table updated and the space after
+//   the last block filled with FF (the ROM lane's logoswap.py, H-080).
+// - The 1994 Season Edition waits for the ROM lane's packing rule (H-080 reply, Needs 1).
+
+import { rl, rw, wl, ww } from '../bytes';
+import { BW_TABLE, parseBw95, type BwTeam } from '../bw95';
+import { buildRom, fixChecksums, type SlotConfig } from '../build';
+import { is1994Edition, isWideBw95 } from '../romfile';
+import { bbox, packTiles, writeGroups, type Sprite } from '../sprites';
+import { ratingProblems, readRating, writeRating, writeWeather } from '../teamRatings';
+import { parseStyle, readStyle, styleProblems, writeStyle } from '../styles';
+import { asCfTeam, blockBytes, MAX_BLOCK, teamProblems, type CustomTeam } from './team';
+
+/** The 2026 Season Edition's packed blocks (H-080, logoswap.py). */
+export const PACK = { first: 36, last: 137, at: 0x2317a4, limit: 0x290000 };
+
+const G0 = { x: 3, y: -38 };
+const G1 = { x: 3, y: -21 };
+const shift = (g: Sprite[], dx: number, dy: number): Sprite[] => g.map((s) => ({ ...s, x: s.x + dx, y: s.y + dy }));
+function strBytes(s: string): Uint8Array {
+  const n = 2 + s.length;
+  const out = new Uint8Array(n + (n & 1));
+  ww(out, 0, out.length);
+  for (let i = 0; i < s.length; i++) out[2 + i] = s.charCodeAt(i);
+  return out;
+}
+
+/**
+ * A team block for `t` laid out as Team Swap's writeBlock does (header, ratings group from `group`, uniforms,
+ * mascot g0 / g1 / g2, helmet, names), then `roster` (0x80 bytes). With `size` the block is padded to that roster
+ * offset (an in-place slot); without, it is as long as it needs to be.
+ */
+export function teamBlock(t: CustomTeam, group: Uint8Array, roster: Uint8Array, size?: number): Uint8Array {
+  const cf = asCfTeam(t, -1);
+  const lb = bbox(cf.logo);
+  const cx = (lb.x0 + lb.x1) / 2, cy = (lb.y0 + lb.y1) / 2;
+  const g0 = shift(cf.logo, Math.round(G0.x - cx), Math.round(G0.y - cy));
+  const g1 = shift(cf.logo, Math.round(G1.x - cx), Math.round(G1.y - cy));
+  const mascot = packTiles(cf.tiles, [g0, g1, cf.wordmark]);
+  const helmet = packTiles(cf.tiles, [cf.helmet]);
+  const mt = mascot.tiles.length / 32, ht = helmet.tiles.length / 32;
+  const mmap = writeGroups(mascot.groups), hmap = writeGroups(helmet.groups);
+  const names = [t.school, t.city, t.nickname].map(strBytes);
+  const used = 0x54 + 10 + 32 * mt + 32 + mmap.length + 10 + 32 * ht + hmap.length + names.reduce((s, b) => s + b.length, 0);
+  const rosterOff = size ?? used;
+  if (used > rosterOff) throw new Error(`${t.school} needs ${used} bytes; this slot has ${rosterOff}.`);
+  const out = new Uint8Array(rosterOff + 0x80);
+  out.set(group.subarray(0, 8), 0x0c);
+  t.home.forEach((c, i) => ww(out, 0x14 + 2 * i, c));
+  t.away.forEach((c, i) => ww(out, 0x34 + 2 * i, c));
+  let a = 0x54;
+  wl(out, a, 10 + 32 * mt);
+  wl(out, a + 4, 10 + 32 * mt + 32);
+  ww(out, a + 8, mt);
+  out.set(mascot.tiles, a + 10);
+  t.palette.forEach((c, i) => ww(out, a + 10 + 32 * mt + 2 * i, c));
+  out.set(mmap, a + 10 + 32 * mt + 32);
+  a += 10 + 32 * mt + 32 + mmap.length;
+  const helmetOff = a;
+  wl(out, a, 0xffffffff);
+  wl(out, a + 4, 10 + 32 * ht);
+  ww(out, a + 8, ht);
+  out.set(helmet.tiles, a + 10);
+  out.set(hmap, a + 10 + 32 * ht);
+  a += 10 + 32 * ht + hmap.length;
+  const namesOff = a;
+  for (const b of names) { out.set(b, a); a += b.length; }
+  ww(out, 0, rosterOff);
+  ww(out, 2, 0x14);
+  ww(out, 4, namesOff);
+  ww(out, 6, 0x0c);
+  ww(out, 8, 0x54);
+  ww(out, 10, helmetOff);
+  out.set(roster.subarray(0, 0x80), rosterOff);
+  return out;
+}
+
+export type DesignerRom = '36' | '2026' | '1994';
+export const designerRomOf = (rom: Uint8Array): DesignerRom => (!isWideBw95(rom) ? '36' : is1994Edition(rom) ? '1994' : '2026');
+
+/** Why a team can't go into `slot` of `rom` (empty if it can). */
+export function writeProblems(rom: Uint8Array, slot: number, t: CustomTeam): string[] {
+  const out = teamProblems(t);
+  const kind = designerRomOf(rom);
+  if (kind === '1994') out.push("The 1994 Season Edition isn't supported yet.");
+  const n = blockBytes(t);
+  if (n > MAX_BLOCK) out.push(`The team needs ${n} bytes; at most ${MAX_BLOCK} fit every slot. Use fewer tiles.`);
+  if (kind !== '1994') {
+    const teams = kind === '36' ? 36 : PACK.last + 1;
+    if (slot < 0 || slot >= teams) out.push('Pick a team to replace.');
+    else if (slot < 36) {
+      const b = rl(rom, BW_TABLE + 4 * slot);
+      if (n > rw(rom, b)) out.push(`The team needs ${n} bytes; this slot has ${rw(rom, b)}. Pick another team to replace, or use fewer tiles.`);
+    }
+  }
+  return out;
+}
+
+function rateAndStyle(rom: Uint8Array, slot: number, t: CustomTeam) {
+  if (t.ovr || t.weather) {
+    const p = ratingProblems(rom);
+    if (p.length) throw new Error(`Team ratings can't be changed in this ROM: ${p.join('; ')}.`);
+    if (t.ovr) writeRating(rom, slot, { off: t.ovr[0], def: t.ovr[1] });
+    if (t.weather) writeWeather(rom, slot, t.weather);
+  }
+  if (t.offense !== undefined || t.defense !== undefined) {
+    const p = styleProblems(rom);
+    if (p.length) throw new Error(`Team styles can't be changed in this ROM: ${p.join('; ')}.`);
+    const now = readStyle(rom, slot);
+    writeStyle(rom, slot, {
+      offense: t.offense === undefined ? now.offense : parseStyle('offense', t.offense),
+      defense: t.defense === undefined ? now.defense : parseStyle('defense', t.defense),
+    });
+  }
+}
+
+/** A copy of `rom` with `t` in place of the team in `slot`. */
+export function writeTeam(rom: Uint8Array, slot: number, t: CustomTeam): Uint8Array {
+  const errs = writeProblems(rom, slot, t);
+  if (errs.length) throw new Error(errs.join(' '));
+  if (designerRomOf(rom) === '36') {
+    const bw = parseBw95(rom);
+    const index = 0x7f00 + slot;
+    const sc: SlotConfig = {
+      slot, cf97: index, cf97School: t.school, school: t.school, city: t.city, nickname: t.nickname,
+      home: t.home, away: t.away, endZone: t.endZone, celebration: t.celebration,
+      offense: t.offense, defense: t.defense, ovr: t.ovr, weather: t.weather,
+    };
+    return buildRom(rom, bw, [asCfTeam(t, index)], [sc]).rom;
+  }
+  const out = rom.slice();
+  writeWide(out, slot, t);
+  rateAndStyle(out, slot, t);
+  fixChecksums(out);
+  return out;
+}
+
+function blockAt(d: Uint8Array, i: number) { return rl(d, BW_TABLE + 4 * i); }
+const blockLen = (d: Uint8Array, b: number) => rw(d, b) + 0x80;
+
+/** The 2026 edition: rebuild in place (0-35) or repack the season blocks (36-137). */
+function writeWide(d: Uint8Array, slot: number, t: CustomTeam) {
+  const src = d.slice();
+  const bl = Array.from({ length: PACK.last + 1 }, (_, i) => blockAt(src, i));
+  for (let i = PACK.first; i < PACK.last; i++) if (!(bl[i] < bl[i + 1])) throw new Error("This ROM's team blocks aren't in the expected order.");
+  if (bl[PACK.first] !== PACK.at) throw new Error("This ROM's team blocks don't start where the 2026 Season Edition's do.");
+  const own = bl[slot];
+  const group = src.slice(own + rw(src, own + 6), own + rw(src, own + 6) + 8);
+  const roster = src.slice(own + rw(src, own), own + rw(src, own) + 0x80);
+  if (slot < PACK.first) {
+    const blk = teamBlock(t, group, roster, rw(src, own));
+    d.set(blk, own);
+    return;
+  }
+  const oldEnd = bl[PACK.last] + blockLen(src, bl[PACK.last]);
+  let pos = PACK.at;
+  const next = bl.slice();
+  for (let i = PACK.first; i <= PACK.last; i++) {
+    const blk = i === slot ? teamBlock(t, group, roster) : src.subarray(bl[i], bl[i] + blockLen(src, bl[i]));
+    if (pos >> 16 !== (pos + blk.length - 1) >> 16) pos = (pos + 0xffff) & ~0xffff;
+    if (pos + blk.length > PACK.limit) throw new Error('The team blocks no longer fit in their area. Use fewer tiles.');
+    d.fill(0xff, i === PACK.first ? PACK.at : next[i - 1] + blockLen(d, next[i - 1]), pos);
+    d.set(blk, pos);
+    next[i] = pos;
+    pos += blk.length;
+  }
+  if (pos < oldEnd) d.fill(0xff, pos, oldEnd);
+  for (let i = PACK.first; i <= PACK.last; i++) wl(d, BW_TABLE + 4 * i, next[i]);
+}
+
+/** The team now in `slot` (for read-back checks and the Replace step's preview). */
+export const teamInSlot = (rom: Uint8Array, slot: number): BwTeam => parseBw95(rom, slot + 1)[slot];
+export { readRating };

@@ -15,6 +15,7 @@
     "test:styles": "tsx cli/stylestest.ts",
     "test:teams": "tsx cli/teamstest.ts",
     "test:patch": "tsx cli/patchtest.ts",
+    "test:designer": "tsx cli/designertest.ts",
     "test:pad": "tsx cli/padtest.ts",
     "test:nil": "tsx cli/niltest.ts",
     "test:swap": "tsx cli/swaptest.ts",
