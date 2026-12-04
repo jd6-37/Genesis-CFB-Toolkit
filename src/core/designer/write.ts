@@ -4,7 +4,12 @@
 // - The 2026 Season Edition (138 teams): teams 0-35 are rebuilt in place (the block keeps its length); teams 36-137
 //   are repacked from 0x2317A4 in order, no block crossing a 64 KB bank, the team table updated and the space after
 //   the last block filled with FF (the ROM lane's logoswap.py, H-080).
-// - The 1994 Season Edition waits for the ROM lane's packing rule (H-080 reply, Needs 1).
+// - The 1994 Season Edition (107 teams + 32 historic): the ROM lane's packing rule (H-080 reply 1): 0-35 in place;
+//   36-106 in place when not longer, else moved alone to the first free room at or after 0x26AFA0; the historic teams
+//   107-138 in place, else the first free room in 0x3C127E-0x3C3FFF. No new block across a 64 KB line, FF in the
+//   old place.
+// - Both Season Editions also get the team's end zone (EZT), its card-stunt colors (the generic stunt) and no old
+//   short names (the score box and bracket tables), the ROM lane's reply 2 and 3.
 
 import { rl, rw, wl, ww } from '../bytes';
 import { BW_TABLE, parseBw95, type BwTeam } from '../bw95';
@@ -19,6 +24,17 @@ import { openRosterRom } from '../rosterRom';
 
 /** The 2026 Season Edition's packed blocks (H-080, logoswap.py). */
 export const PACK = { first: 36, last: 137, at: 0x2317a4, limit: 0x290000 };
+/** The 1994 Season Edition's areas (H-080, ROM lane's reply 1). */
+export const PACK94 = { seasonLast: 106, last: 138, moveAt: 0x26afa0, moveLimit: 0x290000, histAt: 0x3c127e, histLimit: 0x3c4000 };
+
+/** Season Edition tables by team number (H-080, ROM lane's reply 2 and 3; checked in v2.2.0-rc.26). */
+export const SEASON_TABLES = {
+  endZone: 0x218500, // a word per team; 0 = the stock rule
+  stunt: 0x217800, // the card stunt's pointer per team (a long)
+  genericStunt: 0x001eef00,
+  cheer: { '2026': 0x217a6c, '1994': 0x2179f0 }, // [cards, skirts, tops] per team, for the generic stunt
+  shortNames: [0x2db3ea, 0x2de45c], // { word team, long string }, ends with 0xFFFF
+};
 
 const G0 = { x: 3, y: -38 };
 const G1 = { x: 3, y: -21 };
@@ -88,11 +104,10 @@ export const designerRomOf = (rom: Uint8Array): DesignerRom => (!isWideBw95(rom)
 export function writeProblems(rom: Uint8Array, slot: number, t: CustomTeam): string[] {
   const out = teamProblems(t);
   const kind = designerRomOf(rom);
-  if (kind === '1994') out.push("The 1994 Season Edition isn't supported yet.");
   const n = blockBytes(t);
   if (n > MAX_BLOCK) out.push(`The team needs ${n} bytes; at most ${MAX_BLOCK} fit every slot. Use fewer tiles.`);
-  if (kind !== '1994') {
-    const teams = kind === '36' ? 36 : PACK.last + 1;
+  {
+    const teams = kind === '36' ? 36 : kind === '1994' ? PACK94.last + 1 : PACK.last + 1;
     if (slot < 0 || slot >= teams) out.push('Pick a team to replace.');
     else if (slot < 36) {
       const b = rl(rom, BW_TABLE + 4 * slot);
@@ -143,7 +158,9 @@ function writeTeamOnly(rom: Uint8Array, slot: number, t: CustomTeam): Uint8Array
     return buildRom(rom, bw, [asCfTeam(t, index)], [sc]).rom;
   }
   const out = rom.slice();
-  writeWide(out, slot, t);
+  if (designerRomOf(rom) === '1994') write1994(out, slot, t);
+  else writeWide(out, slot, t);
+  seasonTables(out, slot, t, designerRomOf(rom) as '2026' | '1994');
   rateAndStyle(out, slot, t);
   fixChecksums(out);
   return out;
@@ -180,6 +197,58 @@ function writeWide(d: Uint8Array, slot: number, t: CustomTeam) {
   }
   if (pos < oldEnd) d.fill(0xff, pos, oldEnd);
   for (let i = PACK.first; i <= PACK.last; i++) wl(d, BW_TABLE + 4 * i, next[i]);
+}
+
+const crosses = (at: number, len: number) => at >> 16 !== (at + len - 1) >> 16;
+
+/** Where a block can go in [from, limit): all FF, no other team's block, no 64 KB line, its roster 4-aligned. */
+function freeRoom(d: Dynasty94Blocks, from: number, limit: number, len: number, rosterOff: number): number | null {
+  for (let at = from + (from & 1); at + len <= limit; at += 2) {
+    if ((at + rosterOff) & 3 || crosses(at, len) || d.used.some(([a, b]) => at < b && a < at + len)) continue;
+    let k = 0;
+    while (k < len && d.rom[at + k] === 0xff) k++;
+    if (k === len) return at;
+    at += k & ~1; // the next try starts past the byte that isn't free
+  }
+  return null;
+}
+interface Dynasty94Blocks { rom: Uint8Array; used: [number, number][] }
+
+/** The 1994 edition (ROM lane's packing rule, H-080 reply 1). */
+function write1994(d: Uint8Array, slot: number, t: CustomTeam) {
+  const src = d.slice();
+  const own = blockAt(src, slot);
+  const group = src.slice(own + rw(src, own + 6), own + rw(src, own + 6) + 8);
+  const roster = src.slice(own + rw(src, own), own + rw(src, own) + 0x80);
+  if (slot < PACK.first) { d.set(teamBlock(t, group, roster, rw(src, own)), own); return; }
+  const blk = teamBlock(t, group, roster);
+  const oldLen = blockLen(src, own);
+  if (blk.length <= oldLen && !crosses(own, blk.length) && !((own + rw(blk, 0)) & 3)) {
+    d.fill(0xff, own, own + oldLen);
+    d.set(blk, own);
+    return;
+  }
+  const used: [number, number][] = [];
+  for (let i = 0; i <= PACK94.last; i++) if (i !== slot) { const b = blockAt(src, i); used.push([b, b + blockLen(src, b)]); }
+  const room = { rom: src, used };
+  const at = slot <= PACK94.seasonLast
+    ? freeRoom(room, PACK94.moveAt, PACK94.moveLimit, blk.length, rw(blk, 0))
+    : freeRoom(room, PACK94.histAt, PACK94.histLimit, blk.length, rw(blk, 0));
+  if (at === null) throw new Error('There is no free room for a team this size in this ROM. Use fewer tiles.');
+  d.fill(0xff, own, own + oldLen);
+  d.set(blk, at);
+  wl(d, BW_TABLE + 4 * slot, at);
+}
+
+/** End zone, card-stunt colors and short names (both Season Editions). */
+function seasonTables(d: Uint8Array, slot: number, t: CustomTeam, kind: '2026' | '1994') {
+  const T = SEASON_TABLES;
+  ww(d, T.endZone + 2 * slot, t.endZone);
+  wl(d, T.stunt + 4 * slot, T.genericStunt);
+  t.celebration.forEach((c, i) => ww(d, T.cheer[kind] + 6 * slot + 2 * i, c));
+  for (const at of T.shortNames) {
+    for (let a = at; rw(d, a) !== 0xffff && a < at + 6 * 300; a += 6) if (rw(d, a) === slot) ww(d, a, 0x7ffe); // never matches
+  }
 }
 
 /** The team now in `slot` (for read-back checks and the Replace step's preview). */

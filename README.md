@@ -62,7 +62,7 @@ Design a school of your own and put it in the game. A custom team always replace
 
 **Save team file** (any step) saves the team as a `.bw95team.json` file to open later or share: it holds only your own art and settings.
 
-Which ROMs: the original game and its 36-team patches (written with Team Swap's writer, so Team Swap can add CF97 teams afterwards), and the 2026 Season Edition (teams 0-35 rebuilt in place, the others packed again in their area with every other team unchanged). The 1994 Season Edition isn't supported yet. On the 2026 edition the replaced team's end zone and cheer colors stay.
+Which ROMs: the original game and its 36-team patches (written with Team Swap's writer, so Team Swap can add CF97 teams afterwards), and both Season Editions, 2026 and 1994 (every other team unchanged). On the Season Editions the new team also gets its end zone and the cheerleaders' card colors (the GO TEAM! card stunt), and the replaced team's short name for the score box and bracket is dropped.
 
 ## Team Swap
 

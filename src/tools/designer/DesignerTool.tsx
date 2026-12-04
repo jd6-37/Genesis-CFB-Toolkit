@@ -1,8 +1,7 @@
 // The Team Designer tab (H-080): design a school (names, colors, logo, wordmark, helmet, uniforms) and put it in the
 // game in place of one of its teams. Steps: Start, Names and colors, Logo and art, Uniforms, Replace a team. A custom
 // team always replaces a team (user, 2026-12-04); it takes that team's place: conference, schedule, players and fight
-// song. Works on the original game and its 36-team patches and the 2026 Season Edition; the 1994 Season Edition waits
-// for the ROM lane's packing rule.
+// song. Works on the original game and its 36-team patches and both Season Editions (2026 and 1994).
 import { useMemo, useState } from 'react';
 import { CF96_RECORDS, parseCf97, type CfTeam } from '../../core/cf97';
 import { unzipRom } from '../../core/romfile';
@@ -16,7 +15,7 @@ import { artRgba, artFromRgba, trimArt, type Art } from '../../core/designer/art
 import { artTiles, blockBytes, MAX_BLOCK, newHelmet, newLogo, teamFromBw, teamFromCf, teamProblems, type CustomTeam } from '../../core/designer/team';
 import { badgeLogo, wordmarkFromName } from '../../core/designer/make';
 import { readTeamFile, teamFile } from '../../core/designer/teamFile';
-import { designerRomOf, PACK, writeProblems, writeTeam } from '../../core/designer/write';
+import { designerRomOf, PACK, PACK94, writeProblems, writeTeam } from '../../core/designer/write';
 import { Button, DataTable, Field, FileButton, Note, PageHead, Segments, Select, Steps, Stepper, SubHead } from '../../ui';
 import { PixelEditor, type PixelTool } from '../../ui/pixelEditor';
 import { SpriteCanvas, Swatch, UniformEditor } from '../../components';
@@ -70,7 +69,7 @@ export function scratchTeam(colors: [number, number, number], like: BwTeam | und
 export function DesignerTool({ rom, cf, onFiles, onDownload, onEdit, onSave, initial }: DesignerProps) {
   const [step, setStep] = useState(initial?.step ?? 0);
   const [team, setTeam] = useState<CustomTeam | null>(initial?.team ?? null);
-  const bwTeams = useMemo(() => (rom?.known?.kind === 'bw95' ? parseBw95(rom.data, Math.min(teamsOf(rom.data), PACK.last + 1)) : []), [rom]);
+  const bwTeams = useMemo(() => (rom?.known?.kind === 'bw95' ? parseBw95(rom.data, Math.min(teamsOf(rom.data), (designerRomOf(rom.data) === '1994' ? PACK94 : PACK).last + 1)) : []), [rom]);
   const put = (patch: Partial<CustomTeam>) => setTeam((t) => (t ? { ...t, ...patch } : t));
   const go = (i: number) => { setStep(i); window.scrollTo?.({ top: 0 }); };
   const kind = rom ? designerRomOf(rom.data) : null;
@@ -79,7 +78,6 @@ export function DesignerTool({ rom, cf, onFiles, onDownload, onEdit, onSave, ini
     <div className="des">
       <PageHead title="Team Designer">Design your own school and put it in the game in place of one of its teams.</PageHead>
       <Note>A custom team always replaces a team that's in the game: it takes that team's conference, schedule, players and fight song. You pick the team in the last step.</Note>
-      {kind === '1994' && <Note kind="error">The 1994 Season Edition can't take a custom team yet. Load the original game or the 2026 Season Edition in the Patch tab.</Note>}
       <div onClickCapture={(e) => {
         const m = (e.target as HTMLElement).closest('a')?.getAttribute('href')?.match(/^#design-(\d)$/);
         if (m) { e.preventDefault(); go(+m[1]); }

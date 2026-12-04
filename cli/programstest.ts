@@ -17,7 +17,7 @@ const coachA = d.coaches?.find((c) => c.team === A)?.id;
 d = playSeason(d, rom, 1);
 
 // Season 1 offseason: a custom team takes A's place; A's coach goes with A.
-d = runOffseason(d, 11, { beforeDepth: (x) => replaceTeam(x, A, { team: { ...x.teams[A], school: 'Alabama Tech', nickname: 'Comets', abbr: 'ATU' } }, { coach: 'stay', strength: 60, seed: 3 }) });
+d = runOffseason(d, 11, { beforeDepth: (x) => replaceTeam(x, A, { team: { ...x.teams[A], school: 'Alabama Tech', nickname: 'Comets' } }, { coach: 'stay', strength: 60, seed: 3 }) });
 ok(d.teams[A].school === 'Alabama Tech', 'the custom team holds the slot');
 ok(d.away?.length === 1 && d.away[0].team.school === nameA, `${nameA} is out of the game`);
 const awayA = d.away![0].id;

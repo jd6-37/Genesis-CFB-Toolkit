@@ -1,4 +1,4 @@
-// Team Designer (H-080) core checks: npm run test:designer -- BW95 CF97 [ELEVATED_2026]
+// Team Designer (H-080) core checks: npm run test:designer -- BW95 CF97 [ELEVATED_2026] [ELEVATED_1994]
 // - A CF97 team written by the Designer into the original game draws exactly as Team Swap's swap of it does.
 // - A team read from a ROM and written back draws as before (logo, wordmark, helmet), with its names and uniforms.
 // - The 2026 Season Edition: a team written into a packed slot (36-137) and an in-place slot (0-35); every other team
@@ -11,7 +11,7 @@ import { buildRom, defaultSlot } from '../src/core/build';
 import { unzipRom } from '../src/core/romfile';
 import { artFromSprites, trimArt, type Art } from '../src/core/designer/art';
 import { blockBytes, teamFromBw, teamFromCf, type CustomTeam } from '../src/core/designer/team';
-import { PACK, writeTeam } from '../src/core/designer/write';
+import { PACK, PACK94, SEASON_TABLES, writeTeam } from '../src/core/designer/write';
 import { helmetFrom, wordmarkFromName } from '../src/core/designer/make';
 import { readTeamFile, teamFile } from '../src/core/designer/teamFile';
 import { artTiles, newLogo } from '../src/core/designer/team';
@@ -43,7 +43,7 @@ function drawsAs(rom: Uint8Array, slot: number, t: CustomTeam, label: string, te
   ok(same(artFromSprites(now.helmet.tiles, now.helmet.groups[0]), t.helmet), `${label}: helmet`);
 }
 
-const [bwPath, cfPath, widePath] = process.argv.slice(2);
+const [bwPath, cfPath, widePath, path94] = process.argv.slice(2);
 const base = await load(bwPath);
 const cfRom = await load(cfPath);
 const bw = parseBw95(base);
@@ -186,6 +186,67 @@ if (widePath) {
     catch (e) { console.log(`  2026 ${t.school}: ${(e as Error).message}`); }
   }
   console.log(`2026: ${wback} of ${all.length} teams written back`);
+  seasonTableChecks('2026', wide, 20, teamFromCf(tulane, all[20]));
+}
+
+/** End zone, card stunt and short names in a Season Edition (H-080, ROM lane's reply 2 and 3). */
+function seasonTableChecks(ed: '2026' | '1994', rom: Uint8Array, slot: number, ct: ReturnType<typeof teamFromCf>) {
+  const T = SEASON_TABLES;
+  const shorts = (r: Uint8Array, at: number) => { const o: number[] = []; for (let a = at; rw(r, a) !== 0xffff; a += 6) o.push(rw(r, a)); return o; };
+  ok(T.shortNames.some((at) => shorts(rom, at).includes(slot)), `${ed}: team ${slot} has a short name before`);
+  const out = writeTeam(rom, slot, { ...ct, endZone: 0x0246, celebration: [0x0eee, 0x0222, 0x0444] });
+  ok(rw(out, T.endZone + 2 * slot) === 0x0246, `${ed}: end zone written`);
+  ok(rl(out, T.stunt + 4 * slot) === T.genericStunt, `${ed}: the generic card stunt`);
+  ok([0, 1, 2].map((i) => rw(out, T.cheer[ed] + 6 * slot + 2 * i)).join() === [0x0eee, 0x0222, 0x0444].join(), `${ed}: card stunt colors written`);
+  ok(T.shortNames.every((at) => !shorts(out, at).includes(slot) && shorts(out, at).length === shorts(rom, at).length), `${ed}: its old short names off, the others kept`);
+  for (const [at, n] of [[T.endZone, 2], [T.stunt, 4], [T.cheer[ed], 6]] as const) {
+    let same = true;
+    for (let k = 0; k < 140 * n; k++) if (Math.floor(k / n) !== slot && out[at + k] !== rom[at + k]) same = false;
+    ok(same, `${ed}: other teams' entries unchanged at ${at.toString(16)}`);
+  }
+}
+
+// 4. The 1994 Season Edition (ROM lane's packing rule).
+if (path94) {
+  const r94 = await load(path94);
+  const all = parseBw95(r94, PACK94.last + 1);
+  const big = teamFromCf(tulane, all[0]);
+  for (const slot of [10, 40, 106, 107, PACK94.last]) {
+    const ct = teamFromCf(tulane, all[slot]);
+    for (const [what, t] of [['Tulane', ct], ['a large team', { ...big, logo: made.logo, wordmark: made.wordmark }]] as const) {
+      let out: Uint8Array;
+      try { out = writeTeam(r94, slot, t as typeof ct); } catch (e) { ok(false, `1994: ${what} in ${slot}: ${(e as Error).message}`); continue; }
+      drawsAs(out, slot, t as typeof ct, `1994: ${what} in ${all[slot].school} (${slot})`);
+      const x = rl(out, BW_TABLE + 4 * slot), len = rw(out, x) + 0x80;
+      ok(x % 2 === 0 && (slot < 36 || (x + rw(out, x)) % 4 === 0), `1994 (${slot}): block even${slot < 36 ? '' : ', roster 4-aligned'}`);
+      if (slot >= 36) ok(x >> 16 === (x + len - 1) >> 16, `1994 (${slot}): inside one 64 KB line`);
+      const spans: [number, number][] = [];
+      for (let i = 0; i <= PACK94.last; i++) if (i !== slot) {
+        const x0 = rl(r94, BW_TABLE + 4 * i), x1 = rl(out, BW_TABLE + 4 * i), n = rw(r94, x0) + 0x80;
+        ok(x0 === x1 && r94.subarray(x0, x0 + n).every((v, k) => out[x0 + k] === v), `1994 (${slot}): team ${i} unchanged`);
+        spans.push([x0, x0 + n]);
+        if (x < x0 + n && x0 < x + len) ok(false, `1994 (${slot}): overlaps team ${i}`);
+      }
+      // every changed byte is the slot's old or new block, its table entry, its season tables or the checksum
+      const old = rl(r94, BW_TABLE + 4 * slot), oldLen = rw(r94, old) + 0x80;
+      const T = SEASON_TABLES;
+      const allowed: [number, number][] = [[old, old + oldLen], [x, x + len], [BW_TABLE + 4 * slot, BW_TABLE + 4 * slot + 4], [0x18e, 0x190], [0x1e6430, 0x1e6434],
+        [T.endZone + 2 * slot, T.endZone + 2 * slot + 2], [T.stunt + 4 * slot, T.stunt + 4 * slot + 4], [T.cheer['1994'] + 6 * slot, T.cheer['1994'] + 6 * slot + 6],
+        ...T.shortNames.map((a) => [a, a + 6 * 60] as [number, number])];
+      const ratingsOk = (k: number) => k >= 0x218000 && k < 0x218400; // Elevated's OVR table
+      let bad = -1;
+      for (let k = 0; k < r94.length; k++) if (out[k] !== r94[k] && !allowed.some(([a, b]) => k >= a && k < b) && !ratingsOk(k)) { bad = k; break; }
+      ok(bad < 0, `1994 (${slot}): nothing else changed${bad >= 0 ? ` (first at ${bad.toString(16)})` : ''}`);
+    }
+  }
+  let back = 0;
+  for (const t of all) {
+    try { const out = writeTeam(r94, t.index, teamFromBw(t)); drawsAs(out, t.index, teamFromBw(t), `1994: ${t.school} back`); back++; }
+    catch (e) { console.log(`  1994 ${t.school}: ${(e as Error).message}`); }
+  }
+  console.log(`1994: ${back} of ${all.length} teams written back`);
+  seasonTableChecks('1994', r94, 33, teamFromCf(tulane, all[33]));
+  checkRoster('1994', r94, 40);
 }
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);
