@@ -21,3 +21,9 @@
 @media (min-width: 960px) {
   .des-two { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
 }
+.des-hb { display: grid; gap: var(--sp-3); padding: var(--sp-4); border: var(--rule-w) solid var(--rule-strong); background: var(--surface-raised); }
+.des-hb-stage { display: grid; gap: var(--sp-3); justify-items: start; padding: var(--sp-3); background: var(--field); border: var(--rule-w) solid var(--rule-strong); max-width: 100%; overflow: hidden; }
+.des-hb-stage:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+.des-hb-canvas { display: block; image-rendering: pixelated; max-width: 100%; height: auto; }
+.des-hb-pad { display: grid; grid-template-columns: repeat(3, 48px); gap: var(--sp-1); }
+.des-hb-pad .ui-button { min-width: 48px; padding: 0; }

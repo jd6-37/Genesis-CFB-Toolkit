@@ -8,6 +8,7 @@ import { defaultEndZone, mapUniform } from '../colors';
 import { defaultCelebration } from '../celebration';
 import { artFromSprites, blankArt, coverArt, joinCovers, trimArt, type Art } from './art';
 import { writeGroups } from '../sprites';
+import type { HelmetBuild } from './helmet';
 
 export interface CustomTeam {
   school: string;
@@ -33,6 +34,8 @@ export interface CustomTeam {
   /** Dynasty only: stars 1-6 (from the roster's OVR unless the user sets it) and the academic grade. */
   prestige?: number;
   academics?: string;
+  /** The helmet builder's settings (template, colors, logo placement), when the helmet was built with it. */
+  helmetBuild?: HelmetBuild;
 }
 
 /** Where new art sits in the game's sprite coordinates (medians of BW95's and CF97's teams). */

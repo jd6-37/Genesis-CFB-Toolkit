@@ -19,6 +19,7 @@ import { designerRomOf, PACK, writeProblems, writeTeam } from '../../core/design
 import { Button, Field, FileButton, Note, PageHead, Segments, Select, Steps, Stepper, SubHead } from '../../ui';
 import { PixelEditor, type PixelTool } from '../../ui/pixelEditor';
 import { SpriteCanvas, Swatch, UniformEditor } from '../../components';
+import { HelmetBuilder } from './HelmetBuilder';
 import './designer.css';
 
 const STEPS = ['Start', 'Names and colors', 'Logo and art', 'Uniforms', 'Replace a team'];
@@ -226,6 +227,9 @@ function ArtStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomTeam>
   return (
     <section className="des-step" aria-label="Logo and art">
       <Segments label="Piece" value={piece} onChange={(p) => { setPiece(p); setMsg(null); }} options={(['logo', 'wordmark', 'helmet'] as Piece[]).map((p) => ({ value: p, label: pieceLabel[p] }))} />
+      {piece === 'helmet' && <Note>This helmet is a logo for the game's menus and cutscenes only. It doesn't change the helmets the players wear on the field: those come from the Uniforms step.</Note>}
+      {piece === 'helmet' && <HelmetBuilder team={team} put={put} />}
+      {piece === 'helmet' && <SubHead>Touch up the pixels</SubHead>}
       <div className="des-two">
         <div className="des-fields">
           {piece === 'wordmark' && <div className="des-row"><Button variant="quiet" onClick={() => setArt(wordmarkFromName(team.school, color || 1, 4))}>Make from the school name</Button><span className="des-dim">in the color you draw with, outlined in color 4</span></div>}

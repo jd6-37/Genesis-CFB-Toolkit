@@ -15,6 +15,9 @@ import { PACK, writeTeam } from '../src/core/designer/write';
 import { helmetFrom, wordmarkFromName } from '../src/core/designer/make';
 import { readTeamFile, teamFile } from '../src/core/designer/teamFile';
 import { artTiles, newLogo } from '../src/core/designer/team';
+import { createRequire } from 'node:module';
+import { colorsUsed } from '../src/core/designer/art';
+import { CLASSIC_TEMPLATES, DECAL_DEFAULT, MODERN_TEMPLATES, colorCount, decalFromArt, defaultBuild, fitHelmet, renderBuild, templates, type HelmetData } from '../src/core/designer/helmet';
 
 let fails = 0, passes = 0;
 const ok = (c: boolean, m: string) => { if (c) passes++; else { fails++; console.log('FAIL', m); } };
@@ -84,6 +87,33 @@ const again = readTeamFile(JSON.stringify(teamFile(made)));
 ok(JSON.stringify(teamFile(again)) === JSON.stringify(teamFile(made)), 'team file: same team back');
 let bad = 0; try { readTeamFile('{"app":"x"}'); } catch { bad++; } ok(bad === 1, 'team file: refuses another file');
 console.log(`made team: ${blockBytes(made)} bytes, tiles ${JSON.stringify(artTiles(made))}`);
+
+// 2c. The helmet builder: every template, both styles, with the made logo, fitted into the palette and written.
+{
+  const T = templates(JSON.parse(readFileSync(new URL('../public/data/designer/helmets.json', import.meta.url), 'utf8')) as HelmetData);
+  for (const [style, list] of [['classic', CLASSIC_TEMPLATES], ['modern', MODERN_TEMPLATES]] as const) for (const template of list) {
+    const b = { ...defaultBuild(style), template };
+    const px = renderBuild(T, b, decalFromArt(made.logo, made.palette));
+    const fit = fitHelmet(px, made.palette, [made.logo, made.wordmark]);
+    const t2 = { ...made, palette: fit.palette, helmet: fit.helmet, helmetBuild: b };
+    ok(colorCount(px) <= 15 && artTiles(t2).helmetTiles <= 36, `helmet ${style} ${template}: ${colorCount(px)} colors, ${artTiles(t2).helmetTiles} tiles`);
+    ok(made.palette.every((w, i) => !colorsUsed(made.logo).has(i) || fit.palette[i] === w), `helmet ${style} ${template}: the logo's colors keep their slots`);
+    if (template === list[5]) drawsAs(writeTeam(base, pitt, t2), pitt, t2, `base: built ${style} helmet`);
+  }
+  // The port against the Assets lane's core.js, when its path is given: HELMET_CORE=/path/web/core.js
+  if (process.env.HELMET_CORE) {
+    const ref = createRequire(import.meta.url)(process.env.HELMET_CORE);
+    let diff = 0;
+    for (const [style, list] of [['classic', CLASSIC_TEMPLATES], ['modern', MODERN_TEMPLATES]] as const) for (const template of list) {
+      const b = { ...defaultBuild(style), template }, R = Array.from(T.roles(style, template)), lg = decalFromArt(made.logo, made.palette);
+      const a = renderBuild(T, b, lg);
+      const r = style === 'classic' ? ref.renderClassic(R, b.shell, b.mask, b.parts, T.blackmask) : ref.renderModern(R, b.shell, b.mask, b.parts);
+      ref.applyDecal(r, style, R, Array.from(T.area(style)), lg, { ...DECAL_DEFAULT[style], ...b.decal }, b.ring);
+      for (let i = 0; i < 2304; i++) if (String(a[i]) !== String(r[i])) diff++;
+    }
+    ok(diff === 0, `helmet: the port draws as core.js (${diff} pixels differ)`);
+  }
+}
 
 // 3. The 2026 Season Edition.
 if (widePath) {
