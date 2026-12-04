@@ -32,6 +32,8 @@ Bold marks what a player at that position is good or bad for. Weight is never lo
 - **SPEED** is a player’s top speed. In the original game a ball carrier also slows down as he runs, starting as soon as he gets the ball: he loses speed at random moments until he is down to about a lineman’s speed. Elevated reduces that slowdown on long runs, for every ball carrier: backs, quarterbacks who run, and receivers after the catch. Each keeps his full speed for about the first 1.5 seconds. After that, how fast he slows down depends on his energy: a fresh runner fades a third more slowly than in the original game, a tired one near the original rate. The result is more explosive plays, especially from fresh players.
 - **QUICK** is acceleration: how fast a player gets up to speed. For linemen the same slot is labeled **PWR**. A lineman’s push in a block is his acceleration.
 
+**How to read the formulas.** The formulas below are the game’s own, written in 16 steps per rating (one step is about 6 points on the 0-99 scale). Elevated rounds the 0-99 rating up or down to a step at random, in proportion, at each roll. That gives every roll exactly the chance it would have if the formula used the 0-99 rating directly.
+
 ```
 top speed    = 6144 + 800 * SPEED      (SPEED 15 is about 3 times as fast as SPEED 0)
 acceleration = (10 + QUICK) * push     (QUICK 15 is 2.5 times QUICK 0)
@@ -71,7 +73,7 @@ The same slot also decides whether a player stays up after a big hit:
 goes down after a hard hit: 2 in (6 + last rating)     (rating 0: 33%   15: 10%)
 ```
 
-<New /> **Impact players in Elevated:** each team has three impact players. When one of them is in the zone, he gets about 3 points on two of his ratings and quicker reactions. A receiver in the zone drops 40% fewer catchable balls; a defender makes tackles 1.3 times as often and interceptions 1.2 times as often; and a back or quarterback in the zone makes the first defender who hits him tackle at 0.6 times the normal rate, until another defender gets a hand on him. More in the manual’s [Rosters and ratings](/manual/rosters) chapter.
+<New /> **Impact players in Elevated:** each team has three impact players. When one of them is in the zone, he gets about 3 points on the 0-99 scale on two of his ratings and quicker reactions. A receiver in the zone drops 40% fewer catchable balls; a defender makes tackles 1.3 times as often and interceptions 1.2 times as often; and a back or quarterback in the zone makes the first defender who hits him tackle at 0.6 times the normal rate, until another defender gets a hand on him. More in the manual’s [Rosters and ratings](/manual/rosters) chapter.
 
 ## HANDS
 
