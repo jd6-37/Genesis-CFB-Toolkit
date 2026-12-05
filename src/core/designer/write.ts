@@ -17,7 +17,7 @@ import { emptyKit, hasKits, kitIssues, ktabOf, readKits, writeKits, type TeamKit
 import { hasReport, readReport, reportProblems, showReport, writeOneReport, writeRawReport as putOwnReport } from '../walshReports';
 import { rl, rw, wl, ww } from '../bytes';
 import { BW_TABLE, parseBw95, type BwTeam } from '../bw95';
-import { buildRom, fixChecksums, type SlotConfig } from '../build';
+import { buildRom, fixChecksums, menuOrder, type SlotConfig } from '../build';
 import { is1994Edition, isWideBw95 } from '../romfile';
 import { bbox, packTiles, writeGroups, type Sprite } from '../sprites';
 import { ratingProblems, readRating, writeRating, writeWeather } from '../teamRatings';
@@ -38,7 +38,26 @@ export const SEASON_TABLES = {
   genericStunt: 0x001eef00,
   cheer: { '2026': 0x217a6c, '1994': 0x2179f0 }, // [cards, skirts, tops] per team, for the generic stunt
   shortNames: [0x2db3ea, 0x2de45c], // { word team, long string }, ends with 0xFFFF
+  // The A-Z order the team steppers use (Game Setup, season Team Rosters / Stats): a byte per position (the team
+  // there), then a byte per team (its position); the season teams only (2026 138, 1994 107). Found in v2.2.0-rc.32.
+  order: 0x218300,
+  position: 0x218400,
 };
+/** The teams the steppers step through (the 1994 historic teams aren't in it). */
+const STEPPED = { '2026': PACK.last + 1, '1994': PACK94.seasonLast + 1 };
+
+/** Puts the team in `slot` where its name sorts in the steppers' A-Z order; the others keep theirs (as Team Swap's
+ *  menuOrder). Left alone when the tables aren't the two matching lists (a ROM that keeps them elsewhere). */
+function sortInMenu(d: Uint8Array, slot: number, kind: '2026' | '1994') {
+  const n = STEPPED[kind], T = SEASON_TABLES;
+  if (slot >= n) return;
+  const ord = [...d.subarray(T.order, T.order + n)];
+  const ok = [...ord].sort((a, b) => a - b).every((x, i) => x === i) && ord.every((t, i) => d[T.position + t] === i);
+  if (!ok) return;
+  const names = parseBw95(d, n).map((t) => t.school);
+  const next = menuOrder(names, new Set([slot]), ord);
+  next.forEach((t, i) => { d[T.order + i] = t; d[T.position + t] = i; });
+}
 
 const G0 = { x: 3, y: -38 };
 const G1 = { x: 3, y: -21 };
@@ -174,6 +193,7 @@ function writeTeamOnly(rom: Uint8Array, slot: number, t: CustomTeam): Uint8Array
   if (designerRomOf(rom) === '1994') write1994(out, slot, designed(t));
   else writeWide(out, slot, designed(t));
   seasonTables(out, slot, { endZone: t.endZone, celebration: t.celebration }, designerRomOf(rom) as '2026' | '1994');
+  sortInMenu(out, slot, designerRomOf(rom) as '2026' | '1994');
   rateAndStyle(out, slot, t);
   putKit(out, slot, t.kit ?? emptyKit());
   if (t.walsh && hasReport(out, slot)) writeOneReport(out, slot, t.walsh);
@@ -319,6 +339,7 @@ export function moveTeam(rom: Uint8Array, slot: number, src: Uint8Array, srcSlot
     celebration: [0, 1, 2].map((i) => rw(src, T.cheer[kind] + 6 * srcSlot + 2 * i)),
     stunt: rl(src, T.stunt + 4 * srcSlot),
   }, kind);
+  sortInMenu(out, slot, kind);
   // its alternate uniforms and Walsh Report go with it
   if (hasKits(src) && srcSlot < readKits(src).length) putKit(out, slot, readKits(src)[srcSlot]);
   if (hasReport(src, srcSlot) && hasReport(out, slot)) putOwnReport(out, slot, readReport(src, srcSlot));

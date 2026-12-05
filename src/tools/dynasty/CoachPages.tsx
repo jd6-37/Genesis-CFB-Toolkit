@@ -1,7 +1,7 @@
 // The coaches' pages (spec: claude.ai project notes bw95-dynasty-coaches-spec.md; mockups: the "Dynasty coaches
 // mockups" canvas): the Coaches page (every coach, by job) and a page per coach (ratings against the average
 // head coach, his record and career, real seasons marked IRL).
-import { idAtYear, teamOf } from '../../core/dynasty/programIds';
+import { idAtYear, slotIn, teamOf } from '../../core/dynasty/programIds';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AGE_LABELS, BEARD_LABELS, BUILD_LABELS, BUILDS, drawHeadshot, HEAD_SIZE, JAWS, MOUTH_LABELS, MOUTHS, NECKS, SIZE_LABELS } from '../../core/dynasty/headshot';
 import { SKIN16 } from '../../core/dynasty/portrait';
@@ -364,10 +364,13 @@ export function SeasonCoach({ team, seasonIndex }: { team: number; seasonIndex: 
 export function GoalsBox({ team }: { team: number }) {
   const { d, v } = useDyn();
   const si = d.seasons.length - 1;
-  const id = d.seasons[si].coach?.[team];
+  // The slot the team played the latest season in (another one, or none, in the offseason after a swap; H-080).
+  const at = slotIn(d, d.seasons[si], team);
+  if (at === null) return null;
+  const id = d.seasons[si].coach?.[at];
   const c = id === null || id === undefined ? undefined : d.coaches?.[id];
   if (!c) return null;
-  const res = goalResults(d, si, team, v);
+  const res = goalResults(d, si, at, v);
   const heat = hotSeat(d, c, si);
   const years = tenure(d, c, si);
   return (

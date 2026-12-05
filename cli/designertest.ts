@@ -214,6 +214,17 @@ if (widePath) {
   moveChecks('2026', wide, [[10, 60], [60, 40], [100, 137], [40, 0]], PACK.last + 1);
 }
 
+/** The steppers' A-Z order (0x218300 / 0x218400): sorted by the names now in the ROM, the two lists matching, and every
+ *  team but `slot` in the order it had. */
+function orderCheck(what: string, rom: Uint8Array, out: Uint8Array, slot: number, n: number) {
+  const T = SEASON_TABLES;
+  const ord = [...out.subarray(T.order, T.order + n)], before = [...rom.subarray(T.order, T.order + n)];
+  const names = parseBw95(out, n).map((t) => t.school);
+  ok(ord.every((t, i) => i === 0 || names[ord[i - 1]].localeCompare(names[t], 'en', { sensitivity: 'base' }) <= 0), `${what}: A-Z order sorted with ${names[slot]}`);
+  ok(ord.every((t, i) => out[T.position + t] === i), `${what}: the position list matches`);
+  ok(ord.filter((t) => t !== slot).join() === before.filter((t) => t !== slot).join(), `${what}: the other teams keep their order`);
+}
+
 /** A team moved into another slot (a dynasty's team back in another team's place) draws as it did. */
 function moveChecks(ed: string, rom: Uint8Array, pairs: [number, number][], teams: number) {
   const all = parseBw95(rom, teams);
@@ -226,6 +237,7 @@ function moveChecks(ed: string, rom: Uint8Array, pairs: [number, number][], team
     ok(same(artFromSprites(a.helmet.tiles, a.helmet.groups[0]), artFromSprites(b.helmet.tiles, b.helmet.groups[0])), `${ed}: ${a.school} → ${to}: helmet`);
     const T = SEASON_TABLES;
     ok(rw(out, T.endZone + 2 * to) === rw(rom, T.endZone + 2 * from) && rl(out, T.stunt + 4 * to) === rl(rom, T.stunt + 4 * from), `${ed}: ${a.school} → ${to}: end zone and card stunt`);
+    orderCheck(`${ed}: ${a.school} → ${to}`, rom, out, to, ed === '1994' ? PACK94.seasonLast + 1 : PACK.last + 1);
     if (from < readKits(rom).length && to < readKits(rom).length) ok(JSON.stringify(readKits(out)[to]) === JSON.stringify(readKits(rom)[from]), `${ed}: ${a.school} → ${to}: its alternate uniforms`);
     if (hasReport(rom, from) && hasReport(rom, to)) ok(readReport(out, to).offense.trimEnd() === readReport(rom, from).offense.trimEnd(), `${ed}: ${a.school} → ${to}: its Walsh Report`);
     const x = rl(out, BW_TABLE + 4 * to), x0 = rl(rom, BW_TABLE + 4 * to);
@@ -240,6 +252,7 @@ function seasonTableChecks(ed: '2026' | '1994', rom: Uint8Array, slot: number, c
   ok(T.shortNames.some((at) => shorts(rom, at).includes(slot)), `${ed}: team ${slot} has a short name before`);
   const out = writeTeam(rom, slot, { ...ct, endZone: 0x0246, celebration: [0x0eee, 0x0222, 0x0444] });
   ok(rw(out, T.endZone + 2 * slot) === 0x0246, `${ed}: end zone written`);
+  orderCheck(`${ed}: ${ct.school} in ${slot}`, rom, out, slot, ed === '1994' ? PACK94.seasonLast + 1 : PACK.last + 1);
   ok(rl(out, T.stunt + 4 * slot) === T.genericStunt, `${ed}: the generic card stunt`);
   ok([0, 1, 2].map((i) => rw(out, T.cheer[ed] + 6 * slot + 2 * i)).join() === [0x0eee, 0x0222, 0x0444].join(), `${ed}: card stunt colors written`);
   ok(T.shortNames.every((at) => !shorts(out, at).includes(slot) && shorts(out, at).length === shorts(rom, at).length), `${ed}: its old short names off, the others kept`);
@@ -286,7 +299,7 @@ if (path94) {
       const T = SEASON_TABLES;
       const allowed: [number, number][] = [[old, old + oldLen], [x, x + len], [BW_TABLE + 4 * slot, BW_TABLE + 4 * slot + 4], [0x18e, 0x190], [0x1e6430, 0x1e6434],
         [T.endZone + 2 * slot, T.endZone + 2 * slot + 2], [T.stunt + 4 * slot, T.stunt + 4 * slot + 4], [T.cheer['1994'] + 6 * slot, T.cheer['1994'] + 6 * slot + 6],
-        ...T.shortNames.map((a) => [a, a + 6 * 60] as [number, number])];
+        ...T.shortNames.map((a) => [a, a + 6 * 60] as [number, number]), [T.order, T.order + 107], [T.position, T.position + 107]]; // the A-Z order
       const ratingsOk = (k: number) => (k >= 0x218000 && k < 0x218400) || (k >= ktabOf(r94).at && k < ktabOf(r94).at + ktabOf(r94).size); // Elevated's OVR table; the uniforms table (the slot's alternates cleared)
       let bad = -1;
       for (let k = 0; k < r94.length; k++) if (out[k] !== r94[k] && !allowed.some(([a, b]) => k >= a && k < b) && !ratingsOk(k)) { bad = k; break; }

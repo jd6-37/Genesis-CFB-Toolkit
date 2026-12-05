@@ -1,6 +1,6 @@
 // The Dynasty's reading pages: the news front page, scores, standings, rankings, teams, players,
 // stat leaders and history.
-import { gradeOfTeam, idIn, teamOf } from '../../core/dynasty/programIds';
+import { gradeOfTeam, idIn, slotIn, teamOf } from '../../core/dynasty/programIds';
 import { tierOf, usesTiers } from '../../core/dynasty/recruitTier';
 import { outsideName, outsideOf } from '../../core/dynasty/outside';
 import { TierIcon } from './RecruitTier';
@@ -42,7 +42,7 @@ import { POS_GROUPS } from './RostersPage';
 import { hasNil, money, payroll } from '../../core/dynasty/nil';
 import { CfpArt, CfpLink, useCfpLabel } from './CfpBracket';
 import { BowlLink } from './BowlsPage';
-import { accentOn, Empty, Headshot, ImpactDot, Locked, StoryArt, OutsideTeam, TeamLink, TeamMark, href, heightText, hometownText, inkColor, mainColor, onColor, playerOf, rankText, recordText, teamCss, useDyn, Ranked, CeilingTag, ceilingsOf } from './ui';
+import { AsOfSeason, accentOn, Empty, Headshot, ImpactDot, Locked, StoryArt, OutsideTeam, TeamLink, TeamMark, href, heightText, hometownText, inkColor, mainColor, onColor, playerOf, rankText, recordText, teamCss, useDyn, Ranked, CeilingTag, ceilingsOf } from './ui';
 
 // ---- front page
 
@@ -638,19 +638,23 @@ function StatLeaders({ team, lines }: { team: number; lines: PlayerLine[] }) {
 
 export function Team({ team, tab = 'overview' }: { team: number; tab?: TeamTab }) {
   const { d, v, downloadRom, commit, readOnly, go } = useDyn();
-  const lines = useMemo(() => playerLines(v).filter((l) => l.team === team), [v, team]);
+  // The slot this team played the latest season in: another slot if it moved there, none if it's new to the game
+  // (in the offseason after a team is replaced or brought back; programs.ts, H-080).
+  const ps = d.teams[team] ? slotIn(d, v.season, team) : null;
+  const lines = useMemo(() => (ps === null ? [] : playerLines(v).filter((l) => l.team === ps)), [v, ps]);
   const [moveError, setMoveError] = useState<string | null>(null);
   // The roster tab's position group ('' = everyone; user, 2026-11-22 mockup).
   const [grp, setGrp] = useState('');
   const t = d.teams[team];
   if (!t) return <Empty><p>There's no such team.</p></Empty>;
   const c = mainColor(d, team);
-  const r = v.records[team];
+  const r = ps !== null ? v.records[ps] : null;
   // The team's 32 in the ROM, in the game's roster order, then their backups (QB2, HB3 …), then anyone else.
   const row = (spot: number) => {
+    if (ps === null) return [];
     const slot = slotOfSpot(spot);
-    const p = playerOf(d, isBackup(spot) ? v.season.bench?.[team]?.[slot] ?? null : v.season.slots[team][slot]);
-    const bw = (isBackup(spot) ? v.season.benchBw : v.season.bw)?.[team]?.[slot] ?? null;
+    const p = playerOf(d, isBackup(spot) ? v.season.bench?.[ps]?.[slot] ?? null : v.season.slots[ps][slot]);
+    const bw = (isBackup(spot) ? v.season.benchBw : v.season.bw)?.[ps]?.[slot] ?? null;
     return p ? [{ p, spot, label: spotLabel(spot), ovr: bw ? playerOvr(slot, bw) : null }] : [];
   };
   const roster = SPOTS.filter((x) => !isBackup(x)).flatMap(row);
@@ -660,12 +664,12 @@ export function Team({ team, tab = 'overview' }: { team: number; tab?: TeamTab }
   const mine = d.userTeams.includes(team);
   const lock = mine ? lineupLock(d, team) : null;
   // In a snapshot the lineup is shown, not edited.
-  const edit = mine && !lock && !readOnly ? { team, onError: setMoveError } : undefined;
-  const games = v.games.filter((g) => g.visitor === team || g.home === team);
-  const ovr = v.season.teamOvr?.[team];
+  const edit = mine && !lock && !readOnly && ps === team ? { team, onError: setMoveError } : undefined;
+  const games = ps === null ? [] : v.games.filter((g) => g.visitor === ps || g.home === ps);
+  const ovr = ps !== null ? v.season.teamOvr?.[ps] : undefined;
   const conf = v.season.conf[team];
   const hist = teamHistory(d, team);
-  const impact = teamImpact(d, v.season, team);
+  const impact = ps !== null ? teamImpact(d, v.season, ps) : [];
   const group = POS_GROUPS.find((g) => g.id === grp);
   const inGroup = <T extends { p: DPlayer }>(rows: T[]) => (group ? rows.filter((r) => group.pos.includes(r.p.pos)) : rows);
   // Previous / next team, A to Z (L2 / R2 on a controller; user, 2026-11-22).
@@ -678,7 +682,7 @@ export function Team({ team, tab = 'overview' }: { team: number; tab?: TeamTab }
         <div className="dy-teamhead-id">
           <TeamMark team={team} size={96} />
           <div>
-            <h2>{v.save && v.rank[team] <= 25 && <span className="dy-teamrank" style={{ color: accentOn(d, team) }}>#{v.rank[team]}</span>}{t.school} {t.nickname}</h2>
+            <h2>{v.save && ps !== null && v.rank[ps] <= 25 && <span className="dy-teamrank" style={{ color: accentOn(d, team) }}>#{v.rank[ps]}</span>}{t.school} {t.nickname}</h2>
             <p>
               <Prestige stars={prestigeStars(d, team)} />
               <span>{conf === INDEPENDENT ? 'Independent' : v.season.confNames[conf]}</span>
@@ -686,7 +690,7 @@ export function Team({ team, tab = 'overview' }: { team: number; tab?: TeamTab }
                 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 4 1 9l11 5 8-3.6V16h2V9L12 4zM5 12.7V16c0 1.7 3.1 3 7 3s7-1.3 7-3v-3.3l-7 3.2-7-3.2z" /></svg>
                 {gradeOfTeam(t)}
               </span>
-              {v.save && <span className="dy-record"><strong>{recordText(r)}</strong>{conf !== INDEPENDENT && <>{' '}({r.cw}-{r.cl} in conference)</>}</span>}
+              {v.save && r && <span className="dy-record"><strong>{recordText(r)}</strong>{conf !== INDEPENDENT && <>{' '}({r.cw}-{r.cl} in conference)</>}</span>}
             </p>
           </div>
         </div>
@@ -708,7 +712,7 @@ export function Team({ team, tab = 'overview' }: { team: number; tab?: TeamTab }
       </div>
 
       {tab === 'overview' && <>
-      <ImpactBox team={team} ids={impact} />
+      <ImpactBox team={team} at={ps ?? team} ids={impact} />
 
       <div className="dy-team-cols">
         <div>
@@ -721,10 +725,11 @@ export function Team({ team, tab = 'overview' }: { team: number; tab?: TeamTab }
           <SubHead>Schedule</SubHead>
           {mine && !readOnly && v.season.schedule && !scheduleLock(v.season) && <p className="dy-small"><a href={href(`schedule/${team}`)}>Change the schedule</a></p>}
           {games.length ? (
+            <AsOfSeason season={v.season}>
             <Table figures>
               <tbody>
                 {games.map((g) => {
-                  const home = g.home === team;
+                  const home = g.home === ps;
                   const opp = home ? g.visitor : g.home;
                   const us = home ? g.hs : g.vs, them = home ? g.vs : g.hs;
                   return (
@@ -737,7 +742,8 @@ export function Team({ team, tab = 'overview' }: { team: number; tab?: TeamTab }
                 })}
               </tbody>
             </Table>
-          ) : <p className="dy-dim">No games in the imported season.</p>}
+            </AsOfSeason>
+          ) : <p className="dy-dim">{ps === null ? (hist.some((h) => h.slot !== null && !h.away) ? `No games last season: ${t.school} is back in ${v.season.year + 1}.` : `No games yet: ${t.school}'s first season is ${v.season.year + 1}.`) : 'No games in the imported season.'}</p>}
 
           <SubHead>History</SubHead>
           <Table figures>
@@ -772,7 +778,12 @@ export function Team({ team, tab = 'overview' }: { team: number; tab?: TeamTab }
         label="Positions" side value={grp} onChange={setGrp}
         options={[{ value: '', label: 'All' }, ...POS_GROUPS.map((g) => ({ value: g.id, label: g.id === 'ST' ? 'K / P' : g.id }))]}
       />
-      <div>
+      {ps === null ? <div>
+      {/* New to the game (or back) in this offseason: no lineup yet (programs.ts, H-080). */}
+      <SubHead>Roster</SubHead>
+      <p className="dy-dim dy-small">{reserves.length} players. The lineup for {v.season.year + 1} is set at the end of the offseason.</p>
+      <RosterTable rows={inGroup(reserves.map((p) => ({ p, spot: null, label: p.pos, ovr: null })))} impact={impact} />
+      </div> : <div>
       <SubHead>Active Roster</SubHead>
       <p className="dy-dim dy-small">
         The {roster.length} players in Bill Walsh '95 this season.
@@ -792,7 +803,7 @@ export function Team({ team, tab = 'overview' }: { team: number; tab?: TeamTab }
       <p className="dy-dim dy-small">{bench.length + reserves.length} players who aren't on the Active Roster this season. Each backs up a spot and can move up when it opens.</p>
       <RosterTable rows={inGroup([...bench, ...reserves.map((p) => ({ p, spot: null, label: p.pos, ovr: null }))])} edit={edit} impact={impact} />
       <Locked><AddPlayer team={team} /></Locked>
-      </div>
+      </div>}
       </div>}
     </section>
   );
@@ -812,10 +823,10 @@ const IMPACT_KEYS: Record<string, Attr[]> = {
 const IMPACT_ABBR: Record<string, string> = { Speed: 'SPD', Quickness: 'QUICK', Awareness: 'AWR', Hands: 'HANDS', Tackling: 'TAK', Power: 'PWR', Range: 'RNG' };
 
 /** A team's three impact players (the game's pick for this season's Active Roster, or the user's: H-028). */
-function ImpactBox({ team, ids }: { team: number; ids: number[] }) {
+function ImpactBox({ team, at = team, ids }: { team: number; /** The team's slot in the season shown. */ at?: number; ids: number[] }) {
   const { d, v, readOnly } = useDyn();
   if (!ids.length) return null;
-  const own = ownImpact(v.season, team);
+  const own = ownImpact(v.season, at);
   const latest = v.season === d.seasons[d.seasons.length - 1];
   const canPick = !readOnly && latest && d.userTeams.includes(team) && !impactLock(d);
   return (
@@ -824,8 +835,8 @@ function ImpactBox({ team, ids }: { team: number; ids: number[] }) {
       <ul>
         {ids.map((id) => {
           const p = d.players[id - 1];
-          const slot = v.season.slots[team].indexOf(id);
-          const bw = v.season.bw?.[team]?.[slot];
+          const slot = v.season.slots[at].indexOf(id);
+          const bw = v.season.bw?.[at]?.[slot];
           const group = bw?.group ?? GROUP_OF_ROLE[roleOfPos(p.pos)];
           return (
             <li key={id}>

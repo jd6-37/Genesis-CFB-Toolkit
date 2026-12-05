@@ -23,6 +23,7 @@ import { TeamsInGame } from '../src/tools/dynasty/TeamsPanel';
 import type { ReactNode } from 'react';
 
 let fails = 0, checks = 0;
+const playerOf1 = (x: Dynasty, id: number | null) => { const p = id ? x.players[id - 1] : null; return p ? `${p.first} ${p.last}` : '?'; };
 const ok = (c: boolean, what: string) => { checks++; if (!c) { fails++; console.log('FAIL', what); } };
 
 const rom = await loadRom(process.argv[2]);
@@ -38,7 +39,8 @@ let mid: Dynasty | null = null;
 d = runOffseason(d, 201, { beforeDepth: (x) => (mid = replaceTeam(x, 10, incomingOf(custom, 'B'), { coach: 'stay', strength: 60, seed: 1, userTeam: true })) });
 d = playSeason(d, rom, 2);
 const awayOld = d.away![0];
-d = runOffseason(d, 202, { beforeDepth: (x) => bringBack(x, awayOld.id, 20, { roster: 'aged', strength: 50, seed: 2, coach: 'stay' }) });
+let mid2: Dynasty | null = null;
+d = runOffseason(d, 202, { beforeDepth: (x) => (mid2 = bringBack(x, awayOld.id, 20, { roster: 'aged', strength: 50, seed: 2, coach: 'stay' })) });
 d = playSeason(d, rom, 3);
 const away20 = d.away!.find((a) => a.slot === 20)!;
 d = runOffseason(d, 203, { beforeDepth: (x) => bringBack(x, away20.id, 10, { roster: 'new', strength: 50, seed: 3, coach: 'pool', userTeam: true }) });
@@ -55,6 +57,20 @@ d = playSeason(d, rom, 4);
       ok(html.includes(oldSchool), `offseason ${name}: shows ${oldSchool}, who played the season`);
     } catch (e) { ok(false, `offseason ${name}: ${(e as Error).message.split('\n')[0]}`); }
   }
+}
+// The team pages in the offseason right after a swap: a new team has no season yet; a team back after a season away
+// has none either; neither shows the season of the team that had its slot.
+{
+  const show = (m: Dynasty, el: ReactNode) => renderToString(<Ctx.Provider value={{ d: m, v: seasonView(m, m.seasons[m.seasons.length - 1]), art: null, awayArt: {}, go: () => {}, commit: async () => {}, dark: false, downloadRom: () => {} }}>{el}</Ctx.Provider>);
+  const m1 = mid as unknown as Dynasty, m2 = mid2 as unknown as Dynasty;
+  const last1 = m1.seasons[m1.seasons.length - 1];
+  const star = playerOf1(m1, last1.slots[10][0]);
+  const h1 = show(m1, <Team team={10} />);
+  ok(/first season is/.test(h1), 'offseason: the new team\'s page says its first season is next');
+  ok(!h1.includes(star), `offseason: the new team's page doesn't list ${star} of the team it replaced`);
+  ok(/is back in/.test(show(m2, <Team team={20} />)), 'offseason: a team back after a season away says it is back');
+  ok(!/goals and hot seat/.test(h1), 'offseason: no goals box for a team that didn\'t play the season');
+  ok(/players\. The lineup for/.test(show(m1, <Team team={10} tab="roster" />)), 'offseason: the new team\'s roster tab lists its players for next season');
 }
 const v = seasonView(d, d.seasons[d.seasons.length - 1]);
 const ctx: DynCtx = { d, v, art: null, awayArt: {}, go: () => {}, commit: async () => {}, dark: false, downloadRom: () => {} };
