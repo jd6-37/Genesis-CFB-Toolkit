@@ -6,7 +6,7 @@
 //   the last block filled with FF (the ROM lane's logoswap.py, H-080).
 // - The 1994 Season Edition (107 teams + 32 historic): the ROM lane's packing rule (H-080 reply 1): 0-35 in place;
 //   36-106 in place when not longer, else moved alone to the first free room at or after 0x26AFA0; the historic teams
-//   107-138 in place, else the first free room in 0x3C127E-0x3C3FFF. No new block across a 64 KB line, FF in the
+//   107-138 in place, else the first free room in 0x3C127E-0x3C37FF (cpuxy.py since rc.31 at 0x3C3800). No new block across a 64 KB line, FF in the
 //   old place.
 // - Both Season Editions also get the team's end zone (EZT), its card-stunt colors (the generic stunt) and no old
 //   short names (the score box and bracket tables), the ROM lane's reply 2 and 3.
@@ -25,7 +25,7 @@ import { openRosterRom } from '../rosterRom';
 /** The 2026 Season Edition's packed blocks (H-080, logoswap.py). */
 export const PACK = { first: 36, last: 137, at: 0x2317a4, limit: 0x290000 };
 /** The 1994 Season Edition's areas (H-080, ROM lane's reply 1). */
-export const PACK94 = { seasonLast: 106, last: 138, moveAt: 0x26afa0, moveLimit: 0x290000, histAt: 0x3c127e, histLimit: 0x3c4000 };
+export const PACK94 = { seasonLast: 106, last: 138, moveAt: 0x26afa0, moveLimit: 0x290000, histAt: 0x3c127e, histLimit: 0x3c3800 };
 
 /** Season Edition tables by team number (H-080, ROM lane's reply 2 and 3; checked in v2.2.0-rc.26). */
 export const SEASON_TABLES = {
