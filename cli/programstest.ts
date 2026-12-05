@@ -2,12 +2,13 @@
 // seasons, play on, bring the old team back in place of another, and check the history follows each program.
 // npm run test:programs -- ELEVATED_2026_138
 import { loadRom, newDynasty, playSeason, runOffseason } from './dynastysim';
-import { AWAY_BASE, bringBack, idIn, incomingOf, poolCoaches, replaceTeam, seasonTeams, slotIn, teamOf, uniformsOf } from '../src/core/dynasty/programs';
+import { AWAY_BASE, bringBack, idIn, incomingOf, poolCoaches, removeCustomAtSetup, replaceTeam, seasonTeams, slotIn, teamOf, uniformsOf } from '../src/core/dynasty/programs';
 import { newTeamWalsh } from '../src/core/dynasty/walshNewTeam';
 import { withCoaches } from '../src/core/dynasty/coaches';
 import type { CoachData } from '../src/core/dynasty/coachData';
 import { editionOfRom } from '../src/core/dynasty/edition';
 import { readFileSync } from 'node:fs';
+import { readReport } from '../src/core/walshReports';
 import { seasonReports } from '../src/core/dynasty/walshStore';
 import type { Dynasty } from '../src/core/dynasty/model';
 import { champions, seasonRecords, RECORD_STATS, teamHistory } from '../src/core/dynasty/derive';
@@ -115,6 +116,7 @@ ok(s2.every((t, i) => i === A || i === B || t.school === base[i].school), 'seaso
   const ed = editionOfRom(rom)?.id ?? '2026';
   let e: Dynasty = withCoaches({ ...newDynasty(rom, 9), userTeams: [30] }, JSON.parse(readFileSync(`public/data/coaches-${ed}.json`, 'utf8')) as CoachData);
   const slot = 20, u = 30;
+  const e0 = e;
   e = replaceTeam(e, u, incomingOf(custom, 'B'), { coach: 'pool', strength: 70, seed: 5, userTeam: true });
   ok(e.userTeams.includes(u) && e.teams[u].school === 'Alabama Tech', 'setup: the user coaches the custom team');
   const ids = new Set(e.players.filter((p) => p.team === u && p.status === 'active').map((p) => p.id));
@@ -125,6 +127,8 @@ ok(s2.every((t, i) => i === A || i === B || t.school === base[i].school), 'seaso
   const r = seasonRom(e, e.seasons[0], rom);
   ok(parseBw95(r, n)[u].school === 'Alabama Tech', 'setup: the first season\'s ROM has the custom team');
   ok(e.teams[u].academics === 'B', 'setup: its academic grade');
+  const nums = e.players.filter((p) => p.team === u && p.status === 'active').map((p) => p.jersey);
+  ok(nums.every((n) => n >= 0 && n <= 99), `setup: the new players have numbers (${nums.filter((n) => n < 0).length} without)`);
   // a coach the user creates for it, and one picked from the pool (H-080, 2026-12-05)
   if (e.coaches) {
     const f = replaceTeam(e, 40, incomingOf({ ...custom, school: 'Gulf Coast', nickname: 'Pelicans' }), { coach: 'pool', strength: 50, seed: 6, headCoach: { kind: 'create', name: 'Joe Smith', age: 44, ratings: { passing: 70, running: 65, defense: 72, recruiting: 80, development: 75 } } });
@@ -139,6 +143,19 @@ ok(s2.every((t, i) => i === A || i === B || t.school === base[i].school), 'seaso
     try { replaceTeam(e, 42, incomingOf(custom), { coach: 'pool', strength: 50, seed: 8, headCoach: { kind: 'pool', id: e.coaches.find((c) => c.status === 'coach')!.id } }); } catch { threw = true; }
     ok(threw, 'setup: a coach who has a job can\'t be picked');
   }
+  // Remove at setup: the replaced team back as it was (players, depth chart, coach), the custom team saved
+  const back = removeCustomAtSetup(e, u);
+  ok(back.teams[u].school === e0.teams[u].school && !back.teams[u].custom, 'setup remove: the old team is back');
+  const act = (x: Dynasty) => x.players.filter((p) => p.team === u && p.status === 'active').map((p) => p.id).sort().join();
+  ok(act(back) === act(e0), 'setup remove: its own players');
+  ok(back.seasons[0].slots[u].join() === e0.seasons[0].slots[u].join(), 'setup remove: its depth chart');
+  const oc = e0.coaches?.find((c) => c.team === u && c.status === 'coach');
+  ok(!oc || back.coaches!.find((c) => c.id === oc.id)!.team === u, 'setup remove: its coach back');
+  ok(back.away?.some((a) => a.team.school === 'Alabama Tech') === true && back.userTeams.includes(u), 'setup remove: the custom team saved; still your team');
+  ok(JSON.stringify(uniformsOf(back, u)) === JSON.stringify(uniformsOf(e0, u)), 'setup remove: its uniforms');
+  // an edited first-season report is the one written
+  const edw = { ...e, teams: e.teams.map((t) => (t.index === u ? { ...t, custom: { ...t.custom!, walsh: { offense: 'Edited offense.', defense: 'Edited defense.' } } } : t)) };
+  ok(readReport(seasonRom(edw, edw.seasons[0], rom), u).offense.trimEnd() === 'Edited offense.', 'setup: the edited Walsh Report is written');
   ok(idIn(e.seasons[0], u) === u && teamHistory(e, e.away![0].id).every((h) => h.away), 'setup: the first season is the new team\'s; the old one has no seasons');
 }
 console.log(`${checks - fails}/${checks} checks passed`);

@@ -1,12 +1,16 @@
 // Teams in the game (H-080, user 2026-12-04): between seasons (and at setup), put a custom team from the Team Designer
 // in place of a team in the game, or bring back a team replaced earlier. The team that leaves is saved with its
 // history, art and players (programs.ts). Mockups "Team Designer (mockups)" D2-D4, approved.
+import { newTeamWalsh } from '../../core/dynasty/walshNewTeam';
+import { showReport } from '../../core/walshReports';
+import type { Report } from '../../core/walsh';
+import { WalshField } from '../walsh/WalshEditor';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, Check, Field, FileButton, Modal, Note, Select, Stepper, SubHead } from '../../ui';
 import type { DCoach } from '../../core/dynasty/coaches';
 import type { Dynasty } from '../../core/dynasty/model';
 import {
-  bringBack, canChangeTeams, defaultHire, incomingOf, poolCoaches, programSummary, replaceTeam, starsOfStrength, type BringBackOptions, type DAway, type HeadCoach,
+  bringBack, canChangeTeams, removeCustomAtSetup, defaultHire, incomingOf, poolCoaches, programSummary, replaceTeam, starsOfStrength, type BringBackOptions, type DAway, type HeadCoach,
 } from '../../core/dynasty/programs';
 import { COACH_RATINGS, COACH_RATING_LABELS, coachOvr, type CoachRatings } from '../../core/dynasty/coaches';
 import { gradeOfTeam } from '../../core/dynasty/programIds';
@@ -213,6 +217,23 @@ export function BringBackWindow({ away, onDone, onClose }: { away: DAway; onDone
   );
 }
 
+/** A custom team's first Walsh Report (setup): the written one, or the user's edit (kept with the team). */
+function FirstWalsh({ slot }: { slot: number }) {
+  const { d, commit } = useDyn();
+  const t = d.teams[slot];
+  const written = useMemo(() => newTeamWalsh(d, d.seasons[0], slot), [d, slot]);
+  const own = t.custom?.walsh;
+  const save = (r: Report) => {
+    const same = r.offense === written.offense && r.defense === written.defense;
+    const { walsh: _w, ...rest } = t.custom!;
+    void commit({ ...d, teams: d.teams.map((x) => (x.index === slot ? { ...x, custom: same ? rest : { ...rest, walsh: r } } : x)) });
+  };
+  return (
+    <WalshField team={t.school} value={showReport(own ?? written)} original={showReport(written)} edited={!!own} trims={[]} onSave={save}
+      hint={`Written for ${t.school} from its coach, its styles and its best players.`} originalLabel="Back to the written report" />
+  );
+}
+
 /** The offseason's "Teams in the game" (mockup D2), and setup's "Custom team" step (`setup`, mockup D1). */
 export function TeamsInGame({ setup = false }: { setup?: boolean }) {
   const { d, commit, getRom, setTeamArt, readOnly } = useDyn();
@@ -258,6 +279,13 @@ export function TeamsInGame({ setup = false }: { setup?: boolean }) {
     return <DesignerTool rom={rom} onSave={save} onUse={(t) => { setDesigning(false); setIncoming(t); }} onCancel={() => setDesigning(false)} />;
   }
   const custom = d.teams.filter((t) => t.custom);
+  // Before the first season: a custom team can be removed (its team comes back as it was) and its first Walsh Report
+  // edited (later seasons' reports are edited on the offseason's Walsh Reports step).
+  const firstSeason = !d.offseason && d.seasons.length === 1 && !d.seasons[0].imports.length;
+  const removeAtSetup = async (slot: number) => {
+    setError(null);
+    try { await done(removeCustomAtSetup(d, slot)); } catch (e) { setError((e as Error).message); }
+  };
   return (
     <section className="dy-teams-in-game">
       {setup ? (
@@ -305,6 +333,8 @@ export function TeamsInGame({ setup = false }: { setup?: boolean }) {
                 <li key={t.index} className="dy-teams-row">
                   <TeamMark team={t.index} size={32} />
                   <span><strong>{t.school} {t.nickname}</strong><br /><span className="dy-small dy-dim">{confOf(d, t.index)} · academics {gradeOfTeam(t)}{s.seasons ? ` · ${s.seasons} ${s.seasons === 1 ? 'season' : 'seasons'}, ${s.w}-${s.l}${s.t ? `-${s.t}` : ''}` : ' · first season next'}</span></span>
+                  {firstSeason && <Button variant="quiet" disabled={!rom} onClick={() => void removeAtSetup(t.index)}>Remove</Button>}
+                  {firstSeason && <div className="dy-teams-walsh"><FirstWalsh slot={t.index} /></div>}
                 </li>
               );
             })}

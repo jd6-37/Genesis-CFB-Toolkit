@@ -45,7 +45,7 @@ export function newTeamWalsh(d: Dynasty, season: DSeason, slot: number, variant 
   const byId = new Map(d.players.map((p) => [p.id, p]));
   const players: NewTeamPlayer[] = (season.slots[slot] ?? []).flatMap((i) => {
     const p = i === null ? undefined : byId.get(i);
-    return p ? [{ pos: p.pos, number: p.jersey, name: `${p.first} ${p.last}`.trim(), ovr: ovrOf(p) }] : [];
+    return p ? [{ pos: p.pos, number: p.jersey >= 0 && p.jersey <= 99 ? p.jersey : null, name: `${p.first} ${p.last}`.trim(), ovr: ovrOf(p) }] : [];
   });
   const style = (k: 'offense' | 'defense') => { try { const v = t.custom?.[k]; return v === undefined ? undefined : parseStyle(k, v); } catch { return undefined; } };
   return newTeamReport({

@@ -24,6 +24,7 @@ import { AWAY_BASE, gradeOfTeam, idIn, slotIn, type DAway, type SlotUniforms } f
 import { kitIssues, type TeamKit } from '../kits';
 import { seasonView } from './derive';
 import { depthChart } from './depth';
+import { assignNumbers } from './numbers';
 
 const recordsOf = (d: Dynasty, s: DSeason) => seasonView(d, s).records;
 
@@ -73,6 +74,8 @@ function sendAway(d: Dynasty, slot: number, replacedBy: string, coachChoice: 'po
     lastYear: d.offseason ? s.year : s.year - 1, slot, replacedBy, coach: coachChoice === 'stay' && coach ? coach.id : null, players,
     prestige: (d.offseason?.prestige ?? s.prestige)?.[slot] ?? 3, academics: gradeOfTeam(team),
     uniforms: uniformsOf(d, slot),
+    ...(coach ? { formerCoach: coach.id } : {}),
+    ...(!d.offseason ? { setupDepth: { slots: s.slots[slot], bw: s.bw?.[slot], bench: s.bench?.[slot], benchBw: s.benchBw?.[slot], teamOvr: s.teamOvr?.[slot] } } : {}),
   };
   remap(d, slot, id);
   d.away = [...(d.away ?? []), away];
@@ -162,6 +165,12 @@ export function canChangeTeams(d: Dynasty): string | null {
 /** Before the first season (setup): its depth charts, game ratings, team OVR and head coaches follow the change. */
 function firstSeason(d: Dynasty, slot: number) {
   const s = lastSeason(d);
+  // new players get numbers now (in an offseason the end of the offseason gives them: assignNumbers)
+  const mine = d.players.filter((p) => p.team === slot && p.status === 'active');
+  if (mine.some((p) => p.jersey < 0 || p.jersey > 99)) {
+    const numbered = new Map(assignNumbers(mine, s.year - 1, [], rng(slot + 1)).players.map((p) => [p.id, p]));
+    d.players = d.players.map((p) => numbered.get(p.id) ?? p);
+  }
   const dc = depthChart(d);
   const put = <T,>(a: T[] | undefined, v: T[] | undefined) => { if (a && v) a[slot] = v[slot]; };
   s.slots = s.slots.slice(); s.slots[slot] = dc.slots[slot];
@@ -317,6 +326,33 @@ export function bringBack(d0: Dynasty, awayId: number, slot: number, o: BringBac
   if (o.userTeam && !d.userTeams.includes(slot)) d.userTeams = [...d.userTeams, slot];
   patchBefore(d, d0, slot);
   return d;
+}
+
+/**
+ * Undoes a custom team at setup (before the first season): the team it replaced comes back as it was (its players,
+ * its coach if he's still free) and the custom team goes to the "Bring back" list (H-080).
+ */
+export function removeCustomAtSetup(d: Dynasty, slot: number): Dynasty {
+  if (d.offseason || d.seasons.length !== 1 || d.seasons[0].imports.length) throw new Error('A custom team can be removed this way only before the first season is played.');
+  const t = d.teams[slot];
+  if (!t.custom) throw new Error('That team is not a custom team.');
+  const back = [...(d.away ?? [])].reverse().find((a) => a.slot === slot && a.replacedBy === t.school);
+  if (!back) throw new Error(`The team ${t.school} replaced is not saved.`);
+  const coach = back.coach === null && back.formerCoach !== undefined && d.coaches?.find((c) => c.id === back.formerCoach && c.status === 'pool' && c.team === null);
+  const leaving = d.coaches?.find((c) => c.team === slot && c.status === 'coach');
+  // the custom team's coach goes back to the pool; the old team's coach is hired back (if free)
+  const out = bringBack(d, back.id, slot, {
+    roster: 'asWas', strength: 50, seed: 1, coach: 'pool', userTeam: d.userTeams.includes(slot),
+    ...(coach && coach.id !== leaving?.id ? { headCoach: { kind: 'pool' as const, id: coach.id } } : {}),
+  });
+  // its first season's depth chart as it was (not one worked out again)
+  const dep = back.setupDepth, s = out.seasons[0];
+  if (dep) {
+    const put = (k: 'bw' | 'bench' | 'benchBw' | 'teamOvr', v: unknown) => { const a = s[k] as unknown[] | undefined; if (a && v !== undefined) { const b = a.slice(); b[slot] = v; (s as unknown as Record<string, unknown>)[k] = b; } };
+    s.slots = s.slots.slice(); s.slots[slot] = dep.slots;
+    put('bw', dep.bw); put('bench', dep.bench); put('benchBw', dep.benchBw); put('teamOvr', dep.teamOvr);
+  }
+  return out;
 }
 
 /** The custom teams in the game now, by slot (written into every season ROM). */

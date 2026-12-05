@@ -1556,6 +1556,7 @@ button.dy-tier { min-width: 44px; min-height: 44px; cursor: pointer; }
 .dy-teams-list { list-style: none; margin: 0 0 var(--sp-4); padding: 0; display: grid; gap: var(--sp-2); }
 .dy-teams-row { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--rule); background: var(--surface); min-height: 44px; }
 .dy-teams-row > :last-child:not(:nth-child(2)) { grid-column: 1 / -1; justify-self: start; }
+.dy-teams-row > .dy-teams-walsh { grid-column: 1 / -1; justify-self: stretch; }
 @media (min-width: 600px) {
   .dy-teams-row { grid-template-columns: auto 1fr auto; }
   .dy-teams-row > :last-child:not(:nth-child(2)) { grid-column: auto; }

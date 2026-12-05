@@ -23,6 +23,10 @@ export interface DAway {
   replacedBy: string;
   /** Its coach went with it (the user's choice); null = he stayed in the coach pool. */
   coach: number | null;
+  /** Its head coach when it left (with it or not): Remove at setup puts him back. */
+  formerCoach?: number;
+  /** Replaced at setup: its first season's depth chart, game ratings and OVR as they were (Remove puts them back). */
+  setupDepth?: { slots: (number | null)[]; bw?: unknown; bench?: unknown; benchBw?: unknown; teamOvr?: unknown };
   /** Its players when it left (they're out of the game too: status 'away'). */
   players: number[];
   /** Its prestige stars and academic grade when it left. */

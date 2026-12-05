@@ -1120,7 +1120,7 @@ export function seasonRom(d: Dynasty, season: DSeason, rom: Uint8Array, now = Da
   else {
     // The first season keeps the ROM's reports (a game team in another team's place brings its own: moveTeam),
     // but a custom team gets one (H-080).
-    for (let t = 0; t < d.teams.length; t++) if (d.teams[t].custom && newInSlot(d, season, t) && hasReport(out.data, t)) writeOneReport(out.data, t, newTeamWalsh(d, season, t));
+    for (let t = 0; t < d.teams.length; t++) if (d.teams[t].custom && newInSlot(d, season, t) && hasReport(out.data, t)) writeOneReport(out.data, t, d.teams[t].custom!.walsh ?? newTeamWalsh(d, season, t));
   }
   fixChecksums(out.data, out.game);
   return out.data;
