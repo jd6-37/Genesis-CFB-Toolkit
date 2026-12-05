@@ -5,6 +5,8 @@
 // fine values (the record's step plus the fine table's offset); elsewhere the game's 16 steps. Players' names and
 // classes on the Season Editions stay the replaced team's for now (H-080: Needs from the ROM lane).
 
+import { makeNames } from './names';
+import type { DynastyName } from '../dynasty/dynastyArea';
 import { shownV8, stepAndOffset, V8_SLOT_POOLS } from '../ratingsV8';
 import { FINE_TABLE, readFineOffsets } from '../dynasty/fine';
 import { GROUP_ATTRS, type Group, type SlotDef } from '../rosterLayouts';
@@ -18,7 +20,8 @@ export const ROSTER_STYLES: { value: RosterStyle; label: string }[] = [
 ];
 
 /** One generated player: the jersey number byte and the six ratings as fine values (0-247; weight as its step). */
-export interface MadePlayer { slot: number; numberByte: number; fine: number[] }
+/** A made player; `name` on ROMs with player names (the Season Editions: names.ts). */
+export interface MadePlayer { slot: number; numberByte: number; fine: number[]; name?: DynastyName }
 export interface MadeRoster { strength: number; style: RosterStyle; seed: number; players: MadePlayer[] }
 
 const OFFENSE: Group[] = ['QB', 'RB', 'OL', 'REC'];
@@ -107,6 +110,8 @@ export function makeRoster(rom: RosterRom, slot: number, strength: number, style
     used.add(numberByte);
     players.push({ slot: def.slot, numberByte, fine });
   }
+  const names = makeNames(rom.data, players.map((p) => p.slot), seed);
+  for (const p of players) { const n = names.get(p.slot); if (n) p.name = n; }
   return { strength, style, seed, players };
 }
 

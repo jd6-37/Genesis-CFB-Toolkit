@@ -11,6 +11,8 @@
 // - Both Season Editions also get the team's end zone (EZT), its card-stunt colors (the generic stunt) and no old
 //   short names (the score box and bracket tables), the ROM lane's reply 2 and 3.
 
+import { writeTeamNames } from './names';
+import type { DynastyName } from '../dynasty/dynastyArea';
 import { emptyKit, hasKits, kitIssues, ktabOf, readKits, writeKits, type TeamKit } from '../kits';
 import { hasReport, readReport, reportProblems, showReport, writeOneReport, writeRawReport as putOwnReport } from '../walshReports';
 import { rl, rw, wl, ww } from '../bytes';
@@ -143,6 +145,12 @@ export function writeTeam(rom: Uint8Array, slot: number, t: CustomTeam, roster?:
   const out = writeTeamOnly(rom, slot, t);
   if (!roster) return out;
   writeRoster(openRosterRom(out, true), slot, roster);
+  // its players' names and classes on the Season Editions (names.ts; the replaced team's otherwise stay)
+  if (roster.players.some((p) => p.name)) {
+    const names: (DynastyName | null)[] = Array.from({ length: 32 }, () => null);
+    for (const p of roster.players) if (p.name) names[p.slot] = p.name;
+    writeTeamNames(out, slot, names);
+  }
   fixChecksums(out);
   return out;
 }

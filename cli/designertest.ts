@@ -13,6 +13,7 @@ import { artFromSprites, trimArt, type Art } from '../src/core/designer/art';
 import { blockBytes, teamFromBw, teamFromCf, type CustomTeam } from '../src/core/designer/team';
 import { ktabOf, readKits } from '../src/core/kits';
 import { hasReport, readReport, readReports } from '../src/core/walshReports';
+import { hasNames, nameTables, readTeamNames } from '../src/core/designer/names';
 import { newTeamReport } from '../src/core/designer/walshNew';
 import { moveTeam, PACK, PACK94, SEASON_TABLES, writeTeam } from '../src/core/designer/write';
 import { helmetFrom, wordmarkFromName } from '../src/core/designer/make';
@@ -141,6 +142,26 @@ function checkRoster(label: string, rom: Uint8Array, slot: number) {
   ok(new Set(made.players.map((m) => m.numberByte)).size === made.players.length, `${label}: no jersey number twice`);
   const st = teamStrengths(back).find((t) => t.index === slot)!.strength;
   ok(st >= 25 && st <= 75, `${label}: strength 50 made, measured ${st}`);
+  // names (H-080, NAM1): the made players' names and classes, every other team's as before
+  if (hasNames(rom)) {
+    const names = readTeamNames(out, slot)!;
+    ok(made.players.every((m) => m.name && names[m.slot]?.first === m.name.first && names[m.slot]?.last === m.name.last && names[m.slot]?.cls === m.name.cls), `${label}: made players' names written`);
+    const teams = nameTables(rom).map((t) => (rom[t + 4] << 8) | rom[t + 5])[0];
+    let others = 0;
+    for (let i = 0; i < teams; i++) if (i !== slot && JSON.stringify(readTeamNames(out, i)) === JSON.stringify(readTeamNames(rom, i))) others++;
+    ok(others === teams - 1, `${label}: every other team's names as before (${others} of ${teams - 1})`);
+    // the long way: names that don't fit in place go into the free room, both tables repointed
+    const long = { ...made, players: made.players.map((m, k) => ({ ...m, name: { cls: k % 4, first: 'Bartholomew', last: `Montgomeryville${k}` } })) };
+    const out2 = writeTeam(rom, slot, teamFromBw(parseBw95(rom, slot + 1)[slot]), long);
+    const n2 = readTeamNames(out2, slot)!;
+    ok(long.players.every((m) => n2[m.slot]?.last === m.name.last), `${label}: long names moved to the free room`);
+    const tabs = nameTables(out2);
+    const ptr = (d: Uint8Array, t: number) => ((d[t + 8 + 4 * slot] << 24) | (d[t + 9 + 4 * slot] << 16) | (d[t + 10 + 4 * slot] << 8) | d[t + 11 + 4 * slot]) >>> 0;
+    ok(tabs.length === 2 && ptr(out2, tabs[0]) === ptr(out2, tabs[1]) && ptr(out2, tabs[0]) !== ptr(rom, tabs[0]), `${label}: both names tables repointed`);
+    let others2 = 0;
+    for (let i = 0; i < teams; i++) if (i !== slot && JSON.stringify(readTeamNames(out2, i)) === JSON.stringify(readTeamNames(rom, i))) others2++;
+    ok(others2 === teams - 1, `${label}: the long way leaves every other team's names`);
+  }
 }
 
 // 2e. A picture converted into the logo: fits the canvas, the palette's other pieces keep their colors, at most 15.

@@ -2,6 +2,7 @@
 // game in place of one of its teams. Steps: Start, Names and colors, Logo and art, Uniforms, Replace a team. A custom
 // team always replaces a team (user, 2026-12-04); it takes that team's place: conference, schedule, players and fight
 // song. Works on the original game and its 36-team patches and both Season Editions (2026 and 1994).
+import { readTeamNames } from '../../core/designer/names';
 import { emptyKit, hasKits, readKitSprite } from '../../core/kits';
 import { KitParts } from '../styles/KitParts';
 import { DEFENSE, OFFENSE, parseStyle, readStyle, styleProblems } from '../../core/styles';
@@ -369,10 +370,12 @@ function UniformStep({ team, put, rom }: { team: CustomTeam; put: (p: Partial<Cu
 /** The Replace step's Walsh Report: the new team's, from its coach, styles and best players (walshNew.ts). */
 function writeNewReport(rom: Uint8Array, rr: RosterRom, slot: number, team: CustomTeam, made: MadeRoster | undefined, variant: number): Report {
   const labels = teamLayout(rr, slot);
+  const kept = made ? null : readTeamNames(rom, slot);
   const players: NewTeamPlayer[] = labels.flatMap((def) => {
     if (!sideOf(def.label)) return [];
     const m: MadePlayer = made?.players.find((p) => p.slot === def.slot) ?? (() => { const p = readPlayer(rr, slot, def.slot); return { slot: def.slot, numberByte: p.numberByte, fine: p.ratings.map((r) => r * 16 + 8) }; })();
-    return [{ pos: def.label, number: jerseyNumber(m.numberByte), ovr: madeOverall(rr, m) }];
+    const n = m.name ?? kept?.[def.slot] ?? undefined;
+    return [{ pos: def.label, number: jerseyNumber(m.numberByte), ovr: madeOverall(rr, m), ...(n && n.first && n.last ? { name: `${n.first} ${n.last}` } : {}) }];
   });
   let st: { offense: number; defense: number } | null = null;
   try { if (!styleProblems(rom).length) st = readStyle(rom, slot); } catch { st = null; }
@@ -428,10 +431,14 @@ function ReplaceStep({ team, rom, bwTeams, onDownload, onEdit }: { team: CustomT
                   <p className="des-dim">Strength {strength} of 100 among this ROM's teams: about like {like.join(' or ')}.</p>
                   <Select label="Style" value={style} options={ROSTER_STYLES} onChange={(v) => setStyle(v as RosterStyle)} />
                   <div className="des-row"><Button variant="quiet" onClick={() => setSeed((x) => x + 1)}>Re-roll</Button><span className="des-dim">Ratings come from what each position looks like across this ROM's teams. Edit any player in the Rosters tab afterwards.</span></div>
-                  {rr?.wide && <p className="des-dim">On the Season Editions the players' names and classes stay {replaced.school}'s for now.</p>}
+                  {made.players.some((m) => m.name) && <p className="des-dim">The new players get made-up names from this ROM's name list (a first and a last name of different players) and classes from freshman to senior. Rename them in the Rosters tab afterwards.</p>}
                   <DataTable rows={made.players} rowKey={(m) => String(m.slot)} columns={[
                     { key: 'pos', label: 'Pos', left: true, cell: (m) => labels.find((d) => d.slot === m.slot)?.label ?? m.slot },
                     { key: 'no', label: '#', num: true, cell: (m) => jerseyNumber(m.numberByte) ?? '' },
+                    ...(made.players.some((m) => m.name) ? [
+                      { key: 'name', label: 'Name', left: true, cell: (m: MadePlayer) => (m.name ? `${m.name.first} ${m.name.last}` : '') },
+                      { key: 'cls', label: 'Class', left: true, cell: (m: MadePlayer) => (m.name ? ['FR', 'SO', 'JR', 'SR', 'SR+'][m.name.cls] ?? '' : '') },
+                    ] : []),
                     { key: 'ovr', label: 'Avg rating', num: true, cell: (m) => madeOverall(rr!, m) },
                   ]} />
                 </div>
