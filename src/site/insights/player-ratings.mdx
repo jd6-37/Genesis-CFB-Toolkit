@@ -1,63 +1,170 @@
-export const meta = { slug: 'player-ratings', title: 'What each player rating does in the game', dek: 'We read every part of the game’s code that uses a player rating. Some ratings do what their names say. BLOCK is almost unused, kickers kick with QUICK, and blocks are decided by PWR, weight and speed.', date: '2026-11-12', tag: 'Ratings', minutes: 8 }
+export const meta = { slug: 'player-ratings', title: 'What each player rating does in the game', dek: 'We read every part of the game’s code that uses a player rating. Some ratings do what their names say. BLOCK keeps a lineman on his feet, kickers kick with QUICK, and a block is a push of PWR, weight and speed. Here are the formulas, what each position’s ratings are read for, and what Elevated adds.', date: '2026-11-12', tag: 'Ratings', minutes: 11 }
 
-Team Rosters shows seven ratings for every player. Their names suggest what they do, but the only way to know for sure is to read the code. We read every instruction that uses a player’s ratings during a play. This is what each rating does.
+Team Rosters shows seven ratings for every player. Their names suggest what they do, but the only way to know for sure is to read the code. We read every instruction that uses a player’s ratings during a play. This is what each rating does, with the formulas the game uses.
 
 ## How ratings are stored
 
-A roster stores each rating as a step from 0 to 15. The screen shows step × 100 / 15, so the shown values are 0, 6, 13, 20 … 93, 100. At every snap, the game copies the 22 players’ ratings onto the field and lowers them by each player’s fatigue (except weight). During the play, the game only reads those copies.
+In the original game, a roster stores each rating as a step from 0 to 15. The screen shows step × 100 / 15, so the shown values are 0, 6, 13, 20 … 93, 100. At every snap, the game copies the 22 players’ ratings onto the field and lowers them by each player’s fatigue (except weight). During the play, the game only reads those copies.
 
 Each player has six rating slots. Which rating is in which slot depends on the position, so the same slot has different labels for different positions.
 
+<New /> **In Elevated, ratings are finer.** The original game has only 16 levels per rating. Elevated uses a true 0-99 scale like modern games, so every point counts: a slightly better rating gives a slightly better chance in every formula below. And players in a dynasty can progress gradually rather than by large jumps in ratings.
+
+At the two highest difficulty levels, the CPU team’s players get a boost on every play: about 7 points on most ratings and slightly quicker reactions at Elite; about 13 points (7 on SPEED) and much quicker reactions at Champion.
+
+## What each rating is read for, by position
+
+| Position | WT. | QUICK / PWR | SPEED | INTEL | HANDS / RANGE | Last rating |
+|---|---|---|---|---|---|---|
+| QB | When he is hit or runs | Acceleration when he runs | Top speed when he runs | Accuracy on long throws; the CPU’s reactions | RANGE: how far he throws, and how far he is accurate; also his fumbles | POWER: breaking tackles when he runs |
+| HB, FB | Collisions, blocking | Acceleration | Top speed | A CPU runner’s cuts | Catches, fumbles | POWER: breaking tackles |
+| WR, TE | Collisions, blocking | Acceleration | Top speed | Reactions (CPU) | Catches, fumbles | POWER: breaking tackles after the catch |
+| OL | The push in a block | PWR: the push in a block | Pulling and blocking downfield | Reactions | Loose balls only | BLOCK: staying on his feet when hit hard (a lineman on the ground drops his block) |
+| DE, DT | The push against a block | PWR: the push against a block | Chasing the ball | Reading the play | Deflections, interceptions, loose balls | TACKLE (also keeps him on his feet when hit hard) |
+| LB | Collisions, taking on blocks | Acceleration | Top speed | Reading the play, picking up his man | Deflections and interceptions | TACKLE |
+| CB, S | Collisions | Acceleration | Top speed | Coverage reactions | Deflections and interceptions | TACKLE |
+| K, P | Not read | Leg: kick distance | Not read | Not read | RANGE: not read for kicks | ACCURACY: how far a kick drifts |
+
+The table says what the game reads each rating for, not how much it changes a game: in our tests (at the end), no single rating of one position group moved a team’s results by a lot. Weight is never lowered by fatigue. For the player you control, INTEL doesn’t matter. Any player can be the tackler after a turnover, and then his last rating counts as TACKLE.
+
 ## SPEED and QUICK
 
-- **SPEED** is a player’s top speed. In the original game a ball carrier also slows down as he runs; Elevated reduces that slowdown on long runs.
+- **SPEED** is a player’s top speed. In the original game a ball carrier also slows down as he runs, starting as soon as he gets the ball: he loses speed at random moments until he is down to about a lineman’s speed. Elevated reduces that slowdown on long runs, for every ball carrier: backs, quarterbacks who run, and receivers after the catch. Each keeps his full speed for about the first 1.5 seconds. After that, how fast he slows down depends on his energy: a fresh runner fades a third more slowly than in the original game, a tired one near the original rate. The result is more explosive plays, especially from fresh players.
 - **QUICK** is acceleration: how fast a player gets up to speed. For linemen the same slot is labeled **PWR**. A lineman’s push in a block is his acceleration.
+
+**How to read the formulas.** The formulas below are the game’s own, written in 16 steps per rating (one step is about 6 points on the 0-99 scale). Elevated rounds the 0-99 rating up or down to a step at random, in proportion, at each roll. That gives every roll exactly the chance it would have if the formula used the 0-99 rating directly.
+
+```
+top speed    = 6144 + 800 * SPEED      (SPEED 15 is about 3 times as fast as SPEED 0)
+acceleration = (10 + QUICK) * push     (QUICK 15 is 2.5 times QUICK 0)
+```
+
+<New /> **Pass rush in Elevated.** In the original game, pass blockers only step into a rusher’s path, rushers run straight at the quarterback, and nothing ever lets a rusher shed a block. A rusher gets home only by beating his blocker to the spot. With today’s mobile quarterbacks that almost never happened: about 0.7 sacks per team per game, where real college football has about two. We tested each thing that could help, one at a time over full CPU games: more power, more awareness, more weight on the defensive front, and a weaker offensive line all changed almost nothing; only speed did. So in Elevated a defender chasing the quarterback, while he holds the ball behind the line, runs faster: about 25 points on the 0-99 scale in the 2026 Season Edition and about half that in the 1994 edition. The boost ends the moment the ball is thrown, handed off or crosses the line, so it doesn’t help against the run. We set the size by playing 60 games at each of several sizes and picked the one that lands at about 1.5 to 1.75 sacks per team per game.
 
 ## WT. (weight)
 
-**WT.** is the only rating that fatigue doesn’t lower. When two players collide, the game moves momentum between them based on their weights: the heavier player pushes the lighter one back. A heavier player also keeps his momentum longer when he isn’t pushing.
+**WT.** is the only rating that fatigue doesn’t lower. The weight on screen is 140 pounds plus 16 for every step. When two players collide, the game moves momentum between them based on their weights: the heavier player pushes the lighter one back. A heavier player also keeps his momentum longer when he isn’t pushing.
 
-There is no separate blocking calculation. A block is two players running into each other, and the one with more PWR, more weight and more speed wins. A 330-pound tackle with good PWR pushes a 250-pound end back. A light guard gets pushed into the backfield.
+```
+mass in a collision = 140 + 16 * WT. step     (his weight in pounds)
+```
 
-## BLOCK is almost unused
+There is no separate blocking calculation. A block is two players running into each other: PWR, weight and speed set who pushes whom. In one collision, a 330-pound tackle with good PWR pushes a 250-pound end back, and a light guard gets pushed toward the backfield.
 
-An offensive lineman’s last rating is labeled **BLOCK**, but no blocking code reads it. It is used only by two checks that every position has: staying up after a hard hit, and making a tackle after a turnover. The 2026 rosters still set it from real blocking ratings. When you edit a lineman, change PWR and weight instead.
+## BLOCK keeps a lineman on his feet
+
+An offensive lineman’s last rating is labeled **BLOCK**, but no blocking contest reads it: who wins the push is decided by PWR, weight and speed. What BLOCK decides is whether he stays on his feet. Linemen collide hard all game, and after every hard hit the game rolls whether a player goes down:
+
+```
+goes down after a hard hit: 2 in (6 + last rating)     (rating 0: 33%   15: 10%)
+```
+
+For an offensive lineman that rating is BLOCK; for a defender it is TACKLE. A lineman on the ground stays down for about half a second, and the man he was blocking is free. In our tests, a line at the lowest BLOCK went down after about a third of its hard hits and a line at the highest after about one in ten, as the formula says. Its backs’ yards a carry didn’t change by more than the tests could measure.
 
 ## The tackle check
 
 Every time a ball carrier and a defender touch, the game rolls a random number:
 
 ```
-tackle if random(0 .. 140) <= 2 * (16 - carrier POWER + tackler TACKLE)
+tackle if random(140) <= 2 * (16 - carrier POWER + tackler TACKLE)
 ```
 
-Ratings here are steps (0 to 15) after fatigue. So **POWER** on a back, receiver, tight end or quarterback is how well he breaks tackles, and **TACKLE** is how well a defender makes them. With both at 8, the defender has about a 23% chance to make the tackle on each contact. TACKLE 15 against POWER 4 gives about 39%. If the tackle fails, the ball carrier keeps running until the next contact. On some run plays the random range is four times larger, so one contact rarely ends the play.
+`random(140)` is a whole number from 0 to 139, and ratings are steps (0 to 15) after fatigue. So **POWER** on a back, receiver, tight end or quarterback is how well he breaks tackles, and **TACKLE** is how well a defender makes them. With both at 8, the defender has about a 24% chance to make the tackle on each contact. TACKLE 15 against POWER 4 gives about 39%. If the tackle fails, the ball carrier keeps running until the next contact.
 
-The same slot also decides whether a player stays up after a big hit: his chance of going down is 2 in (6 + rating).
+On a run play, while the ball carrier is still at the line or less than about 2 yards past it, the random range is four times larger. So the first defender to touch a runner at the line rarely stops him alone.
+
+The same rating also keeps a player on his feet after a hard hit (see BLOCK above).
+
+<New /> **Impact players in Elevated:** each team has three impact players. When one of them is in the zone, he gets about 3 points on the 0-99 scale on two of his ratings and quicker reactions. A receiver in the zone drops 40% fewer catchable balls; a defender makes tackles 1.3 times as often and interceptions 1.2 times as often; and a back or quarterback in the zone makes the first defender who hits him tackle at 0.6 times the normal rate, until another defender gets a hand on him. More in the manual’s [Rosters and ratings](/manual/rosters) chapter.
 
 ## HANDS
 
-**HANDS** is used for catches and interceptions (a roll against 8 + HANDS), fumbles (after a tackle, about 1 in 55, minus the force of the hit, plus 2 × HANDS), recovering loose balls, and blocking kicks. On defense, a cornerback with high HANDS knocks down and intercepts more passes.
+**HANDS** is used for catches, interceptions and deflections, fumbles, recovering loose balls, and blocking kicks. On defense, a cornerback with high HANDS knocks down and intercepts more passes.
 
-## A hidden interception rule
+```
+catch         if random(30) <= 8 + HANDS        (HANDS 0: 30%   8: 57%   15: 80% per try)
+interception  if random(260) <= 8 + HANDS       (HANDS 8: 6.5% per try)
+deflection    if random(32) - 8 < HANDS         (only if the interception roll failed; HANDS 8: 50%)
+loose ball    if random(16) - 4 <= HANDS        (HANDS 8: 81%; 11 or more: always)
+kick blocked  if random(16) <= HANDS            (the defender who reaches the kick; HANDS 8: 56%)
+```
 
-When a team is ahead and keeps passing, its passes are intercepted more often. The game keeps a weighted count of the leading team’s recent pass plays; the higher the count, the easier the interception roll. This applies to human and CPU teams. We found nothing else in the game that depends on the score.
+A tackle causes a fumble by this roll. For half a second after a catch (a second after picking up a loose ball), it is harsher:
+
+```
+fumble when tackled     1 in (110 − hit force + 2 × HANDS)               (at most 1 in 10)
+right after a catch     1 in (55 − time left − hit force + 2 × HANDS)    (at most 1 in 2)
+time left: 30 at the catch, down to 0 half a second later (60 after a loose-ball pick-up)
+```
+
+A quarterback has RANGE in the HANDS slot, so his fumbles and loose-ball recoveries are decided by his RANGE.
+
+## The one rubber band: interceptions
+
+When a team is ahead and keeps passing, its passes are intercepted more often. The game counts the leading team’s last 10 plays: 10 points if the last play was a pass, 9 if the one before was, and so on down to 1. The count makes the interception roll easier and the deflection roll harder:
+
+```
+interception  if random(260 - 2 * count) <= 8 + HANDS
+deflection    if random(32 + count) - 8 < HANDS
+```
+
+With HANDS 8, the interception chance goes from 6.5% with no count to 11.3% when all 10 plays were passes, and the deflection chance drops from 50% to 18%. This applies to human and CPU teams.
+
+**One small rubber band.** That interception rule is the only place the score changes a play, and it works against the team that is ahead, human or CPU. Nothing else helps a team that is behind: no rating, speed, tackle or catch roll reads the score, the quarter or the clock. We checked the code and then tested it: with the same game situation and only the score changed, the CPU’s players had identical ratings, and a CPU ball carrier was tackled as often when down 21 late in the 4th quarter as when tied (about 20 to 22% of contacts). What does change with the score is the CPU’s play calling: hurry-up, more passes, 4th-down tries and onside kicks.
 
 ## Quarterback: RANGE and INTEL
 
-- **RANGE** sets how far he can throw: 40 yards plus his RANGE step, so about 40 to 56 yards. If the receiver is farther away, the ball lands at that limit.
+- **RANGE** sets how far he can throw: 40 yards plus his RANGE step, so about 40 to 55 yards. If the receiver is farther away, the ball lands at that limit.
 - **INTEL** sets his accuracy on longer throws. Up to as many yards as his RANGE step (0 to 15), a throw goes exactly where it is aimed. Past that, it drifts off target; the lower his INTEL and the longer the throw, the more it drifts.
+
+```
+longest throw   = 40 + RANGE yards
+exact up to     = RANGE yards
+past that, drift up to (22 - INTEL) * (yards past RANGE) / 16 in each direction
+```
+
+For example, a quarterback with RANGE 10 and INTEL 8 throwing 40 yards is 30 yards past his RANGE, so the ball can land up to about 3 yards off the aim point, to either side and long or short. With INTEL 14, about half that. Even INTEL 15 drifts a little on long throws.
 
 So a quarterback’s accuracy depends on both INTEL and RANGE. A quarterback with low RANGE is inaccurate on deep throws.
 
 ## INTEL for other positions
 
-INTEL is reaction time. A CPU ball carrier with high INTEL sees a defender in his path sooner and cuts sooner. Defenders with high INTEL read the play, start chasing and pick up their man sooner. For a player you control, INTEL doesn’t matter, because you decide when he reacts.
+INTEL is reaction time. A CPU ball carrier with high INTEL sees a defender in his path sooner and cuts sooner. Defenders with high INTEL read the play, start chasing and pick up their man sooner. For the player you control, INTEL doesn’t matter, because you decide when he reacts. Your other players still use theirs.
 
 ## Kickers
 
-The kicker’s ratings are labeled RANGE and ACCURACY, but the kick code uses **QUICK** for distance (in every kick routine), **ACCURACY** for how far a kick can drift off line, and never RANGE. The labels were probably copied from the quarterback’s. In the 2026 Season Edition the kicker’s leg strength is stored in QUICK, where the game reads it.
+The kicker’s ratings are labeled RANGE and ACCURACY, but the kick code uses **QUICK** for distance (in every kick routine), **ACCURACY** for how far a kick can drift off line, and never RANGE. The labels were probably copied from the quarterback’s. In the Elevated editions the kicker’s leg strength is stored in QUICK, where the game reads it.
 
-## How the 2026 ratings were made
+```
+place kick power, CPU   = 360 + random(80) + 8 * QUICK
+place kick power, you   = 176 + 8 * meter + 8 * QUICK
+kickoff power           = 320 + random + 8 * QUICK
+punt distance           grows with 127 + QUICK
+kick drift              = random within (24 - ACCURACY) * a factor
+```
 
-The 2026 rosters were converted from College Football 27. Each BW95 rating was set from the CFB 27 ratings that do the same job in this game: SPEED from Speed; QUICK from Acceleration and Agility; a lineman’s PWR from Strength and his blocking or block shedding; POWER from Break Tackle, Trucking and Strength; TACKLE from Tackle, Hit Power and Pursuit; a quarterback’s INTEL from his awareness and throwing accuracy. The Mod Toolkit’s Rosters tab uses the same conversion when you import a roster.
+About 8 units of power make a yard. A CPU place kick drifts within 16 − ACCURACY instead, and within 32 − ACCURACY once in 20 kicks.
+
+<New /> **Field goals in Elevated:** the leg rating sets a field goal’s distance on a smooth curve instead of the hard limit above. Weak legs reach farther, and strong legs fade out gradually instead of hitting a wall: an average kicker makes about 75% from 45 yards and 45% from 50, and a 99 about 28% from 60. The CPU only tries field goals inside its own kicker’s range. Kickoffs and punts use the formulas above.
+
+## How much one rating changes a game
+
+To check the table, we set one rating of one position group to the lowest and then the highest value for a whole game and let the CPU play a few hundred plays each way. The offensive line’s PWR, weight or SPEED, and the defensive line’s INTEL or HANDS, changed nothing these tests could measure. The defensive line’s TACKLE kept it on its feet more often (knocked down after about a third of its hard hits at the lowest, one in ten at the highest) and about 12 fewer of every 100 opposing runs went 4 yards or more; its PWR did a little less than that. The ratings work together: a team is good when many of them are.
+
+## How the ratings were made
+
+**2026 Season Edition.** The rosters were converted from College Football 27. Each BW95 rating was set from the CFB 27 ratings that do the same job in this game:
+
+- **SPEED** from Speed.
+- **QUICK** from Acceleration, Agility and Change of Direction.
+- A lineman’s **PWR** from Strength, plus his blocking power (offense) or block shedding and pass-rush moves (defense).
+- **POWER** from Break Tackle, Trucking, Stiff Arm, Spin, Juke and Strength; a quarterback’s from Break Sack, Break Tackle and Strength.
+- **TACKLE** from Tackle, Hit Power and Pursuit.
+- **HANDS** from Catching, Spectacular Catch, Catch in Traffic, Carrying and Jumping, by position.
+- **INTEL** from Awareness plus the reading skills of his position: a quarterback’s three throw accuracies, throwing under pressure and on the run, and play action; a receiver’s route running and release; a back’s ball carrier vision; a defender’s play recognition and coverage or pursuit.
+- A quarterback’s **RANGE** from Throw Power.
+- A kicker’s or punter’s **QUICK** from Kick Power, and **ACCURACY** from Kick Accuracy.
+
+The same CFB 27 number gives the same game rating at every position. The Mod Toolkit’s Rosters tab uses the same conversion when you import a roster.
+
+**1994 Season Edition.** The 36 teams of the original game keep EA’s ratings, with fine values inside each step. The 71 added teams’ ratings were built on the original game’s scale from 1994 rosters.
