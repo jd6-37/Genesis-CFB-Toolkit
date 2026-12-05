@@ -2,12 +2,13 @@
 // in place of a team in the game, or bring back a team replaced earlier. The team that leaves is saved with its
 // history, art and players (programs.ts). Mockups "Team Designer (mockups)" D2-D4, approved.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Button, Check, FileButton, Modal, Note, Select, Stepper, SubHead } from '../../ui';
+import { Button, Check, Field, FileButton, Modal, Note, Select, Stepper, SubHead } from '../../ui';
 import type { DCoach } from '../../core/dynasty/coaches';
 import type { Dynasty } from '../../core/dynasty/model';
 import {
-  bringBack, canChangeTeams, incomingOf, programSummary, replaceTeam, starsOfStrength, type BringBackOptions, type DAway,
+  bringBack, canChangeTeams, defaultHire, incomingOf, poolCoaches, programSummary, replaceTeam, starsOfStrength, type BringBackOptions, type DAway, type HeadCoach,
 } from '../../core/dynasty/programs';
+import { COACH_RATINGS, COACH_RATING_LABELS, coachOvr, type CoachRatings } from '../../core/dynasty/coaches';
 import { gradeOfTeam } from '../../core/dynasty/programIds';
 import { GRADES } from '../../core/dynasty/academics';
 import { rivalriesOf } from '../../core/dynasty/schedule';
@@ -68,6 +69,51 @@ function CoachChoice({ d, slot, value, onPick }: { d: Dynasty; slot: number; val
   );
 }
 
+const BLANK: CoachRatings = { passing: 60, running: 60, defense: 60, recruiting: 60, development: 60 };
+
+/** The new team's head coach (user, 2026-12-05): one from the coach pool, or one the user creates. Either way he's a
+ *  regular dynasty coach from then on (the carousel, his record and his page). `value` null = the pool's default. */
+function HeadCoachChoice({ d, school, not, value, onChange }: { d: Dynasty; school: string; not?: number; value: HeadCoach | null; onChange: (h: HeadCoach | null) => void }) {
+  const pool = useMemo(() => poolCoaches(d, not), [d, not]);
+  const first = defaultHire(d, not);
+  const [mode, setMode] = useState<'pool' | 'create'>(value?.kind ?? 'pool');
+  const [name, setName] = useState(value?.kind === 'create' ? value.name : '');
+  const [age, setAge] = useState(value?.kind === 'create' ? String(value.age) : '40');
+  const [r, setR] = useState<CoachRatings>(value?.kind === 'create' ? value.ratings : BLANK);
+  if (!d.coaches) return null;
+  const made = (n = name, a = age, rr = r) => onChange(n.trim() ? { kind: 'create', name: n, age: Number(a), ratings: rr } : null);
+  const picked = value?.kind === 'pool' ? value.id : first?.id;
+  return (
+    <fieldset className="dy-eds">
+      <legend>{school}'s head coach</legend>
+      <div className="dy-eds-grid">
+        <Choice name="dy-head" value="pool" on={mode} title="Hire from the coach pool" onPick={() => { setMode('pool'); onChange(null); }}>
+          {first ? `${first.name} (${coachOvr(first.ratings)}) unless you pick another.` : 'The pool is empty.'}
+        </Choice>
+        <Choice name="dy-head" value="create" on={mode} title="Create a coach" onPick={() => { setMode('create'); made(); }}>
+          A new coach of your own, with his name and ratings.
+        </Choice>
+      </div>
+      {mode === 'pool' && pool.length > 0 && (
+        <Select label="Coach" value={String(picked ?? '')} onChange={(v) => onChange(Number(v) === first?.id ? null : { kind: 'pool', id: Number(v) })}
+          options={pool.map((c) => ({ value: String(c.id), label: `${c.name}, OVR ${coachOvr(c.ratings)}${c.poolNote ? ` (${c.poolNote})` : ''}` }))} />
+      )}
+      {mode === 'create' && (
+        <>
+          <div className="dy-createcoach-fields">
+            <Field label="Name" value={name} maxLength={30} onChange={(v) => { setName(v); made(v); }} />
+            <Field label="Age" type="number" min={25} max={85} value={age} onChange={(v) => { setAge(v); made(name, v); }} />
+            {COACH_RATINGS.map((k) => (
+              <Field key={k} label={COACH_RATING_LABELS[k]} type="number" min={30} max={99} value={String(r[k])} onChange={(x) => { const rr = { ...r, [k]: Number(x) }; setR(rr); made(name, age, rr); }} />
+            ))}
+          </div>
+          <p className="dy-small">OVR {coachOvr(r)}. He's a regular coach from then on: the coaching carousel can move him, and he can be fired or retire.</p>
+        </>
+      )}
+    </fieldset>
+  );
+}
+
 /** Put a custom team in place of a team in the game (mockup D3). */
 export function ReplaceWindow({ team, rom, onDone, onClose }: { team: CustomTeam; /** For the fit check (null in Storybook: no ROM there). */ rom: Uint8Array | null; onDone: (d: Dynasty, slot: number) => Promise<void>; onClose: () => void }) {
   const { d } = useDyn();
@@ -78,26 +124,29 @@ export function ReplaceWindow({ team, rom, onDone, onClose }: { team: CustomTeam
   const [stars, setStars] = useState<number | null>(null);
   const [grade, setGrade] = useState('C');
   const [mine, setMine] = useState<boolean | null>(null);
+  const [head, setHead] = useState<HeadCoach | null>(null);
   const [error, setError] = useState<string | null>(null);
   const old = d.teams[slot];
   const coachIt = mine ?? d.userTeams.includes(slot);
+  const leaving = headCoach(d, slot)?.id;
   const fit = useMemo(() => (rom ? writeProblems(rom, slot, team) : []), [rom, slot, team]);
   const prestige = stars ?? starsOfStrength(d.teams.length, strength);
   const rivals = rivalsText(d, old.school);
   const go = async () => {
     setError(null);
     try {
-      const next = replaceTeam(d, slot, incomingOf(team, grade), { coach, strength, seed: (Date.now() & 0x7fffffff) >>> 0, prestige, userTeam: coachIt });
+      const next = replaceTeam(d, slot, incomingOf(team, grade), { coach, strength, seed: (Date.now() & 0x7fffffff) >>> 0, prestige, userTeam: coachIt, ...(head ? { headCoach: head } : {}) });
       await onDone(next, slot);
     } catch (e) { setError((e as Error).message); }
   };
   return (
     <Modal title={`Replace ${old.school} with ${team.school}`} sub={`From the ${nextYear(d)} season`} onClose={onClose} wide
-      actions={<><Button disabled={fit.length > 0} onClick={go}>Replace {old.school}</Button><Button variant="quiet" onClick={onClose}>Cancel</Button></>}>
+      actions={<><Button disabled={fit.length > 0 || (head?.kind === 'create' && !head.name.trim())} onClick={go}>Replace {old.school}</Button><Button variant="quiet" onClick={onClose}>Cancel</Button></>}>
       <Select label="In place of" value={String(slot)} options={options} onChange={(v) => setSlot(Number(v))} />
       {fit.length > 0 && <Note kind="error">{fit.join(' ')}</Note>}
       <p>{team.school} starts with an empty history and a roster of new players. {old.school} leaves the game with its players; its art, settings and history are saved, so you can bring it back later.</p>
       <CoachChoice d={d} slot={slot} value={coach} onPick={setCoach} />
+      <HeadCoachChoice d={d} school={team.school} not={leaving} value={head} onChange={setHead} />
       <Check checked={coachIt} onChange={setMine}>You coach {team.school}</Check>
       <SubHead>{team.school}'s roster</SubHead>
       <span className="dy-small dy-dim">Roster strength</span>
@@ -125,21 +174,23 @@ export function BringBackWindow({ away, onDone, onClose }: { away: DAway; onDone
   const [strength, setStrength] = useState(50);
   const [coach, setCoach] = useState<'pool' | 'stay'>('pool');
   const [mine, setMine] = useState<boolean | null>(null);
+  const [head, setHead] = useState<HeadCoach | null>(null);
   const [error, setError] = useState<string | null>(null);
   const name = away.team.school;
   const coachIt = mine ?? d.userTeams.includes(slot);
   const missedText = missed === 1 ? `${away.lastYear + 1} shows` : missed > 1 ? `${away.lastYear + 1} to ${year - 1} show` : '';
   const its = away.coach !== null ? d.coaches?.find((c) => c.id === away.coach) : undefined;
+  const comesBack = !!its && its.status === 'away';
   const go = async () => {
     setError(null);
     try {
-      await onDone(bringBack(d, away.id, slot, { roster, strength, seed: (Date.now() & 0x7fffffff) >>> 0, coach, userTeam: coachIt }), slot);
+      await onDone(bringBack(d, away.id, slot, { roster, strength, seed: (Date.now() & 0x7fffffff) >>> 0, coach, userTeam: coachIt, ...(head && !comesBack ? { headCoach: head } : {}) }), slot);
     } catch (e) { setError((e as Error).message); }
   };
   const other = d.teams[slot].school;
   return (
     <Modal title={`Bring back ${name}`} sub={`From the ${year} season`} onClose={onClose} wide
-      actions={<><Button onClick={go}>Bring back {name}</Button><Button variant="quiet" onClick={onClose}>Cancel</Button></>}>
+      actions={<><Button disabled={head?.kind === 'create' && !head.name.trim()} onClick={go}>Bring back {name}</Button><Button variant="quiet" onClick={onClose}>Cancel</Button></>}>
       <Select label="In place of" value={String(slot)} options={options} onChange={(v) => setSlot(Number(v))} />
       <p>{name} gets its history back{missedText ? `; ${missedText} as “Not in FBS”` : ''}. {other} leaves the game and is saved the same way.</p>
       <fieldset className="dy-eds">
@@ -153,8 +204,9 @@ export function BringBackWindow({ away, onDone, onClose }: { away: DAway; onDone
       {roster === 'new' && <span className="dy-small dy-dim">Roster strength</span>}
       {roster === 'new' && <Stepper label="Roster strength" value={strength} downLabel="Weaker roster" upLabel="Stronger roster" onDown={() => setStrength((x) => Math.max(0, x - 5))} onUp={() => setStrength((x) => Math.min(100, x + 5))} atMin={strength <= 0} atMax={strength >= 100} />}
       <SubHead>Coach</SubHead>
-      <p>{its && its.status === 'away' ? `${its.name} comes back with ${name}.` : `${name} hires a coach from the pool.`}</p>
+      {comesBack && <p>{its!.name} comes back with {name}.</p>}
       <CoachChoice d={d} slot={slot} value={coach} onPick={setCoach} />
+      {!comesBack && <HeadCoachChoice d={d} school={name} not={headCoach(d, slot)?.id} value={head} onChange={setHead} />}
       <Check checked={coachIt} onChange={setMine}>You coach {name}</Check>
       {error && <Note kind="error">{error}</Note>}
     </Modal>

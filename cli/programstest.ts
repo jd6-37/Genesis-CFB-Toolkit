@@ -2,7 +2,12 @@
 // seasons, play on, bring the old team back in place of another, and check the history follows each program.
 // npm run test:programs -- ELEVATED_2026_138
 import { loadRom, newDynasty, playSeason, runOffseason } from './dynastysim';
-import { AWAY_BASE, bringBack, idIn, incomingOf, replaceTeam, seasonTeams, slotIn, teamOf, uniformsOf } from '../src/core/dynasty/programs';
+import { AWAY_BASE, bringBack, idIn, incomingOf, poolCoaches, replaceTeam, seasonTeams, slotIn, teamOf, uniformsOf } from '../src/core/dynasty/programs';
+import { newTeamWalsh } from '../src/core/dynasty/walshNewTeam';
+import { withCoaches } from '../src/core/dynasty/coaches';
+import type { CoachData } from '../src/core/dynasty/coachData';
+import { editionOfRom } from '../src/core/dynasty/edition';
+import { readFileSync } from 'node:fs';
 import { seasonReports } from '../src/core/dynasty/walshStore';
 import type { Dynasty } from '../src/core/dynasty/model';
 import { champions, seasonRecords, RECORD_STATS, teamHistory } from '../src/core/dynasty/derive';
@@ -107,7 +112,8 @@ ok(s2[A].school === 'Alabama Tech' && s2[B].school === nameA && art(s2[B]) === a
 ok(s2.every((t, i) => i === A || i === B || t.school === base[i].school), 'season 3: every other team as it was');
 // At setup (before the first season): the first season's depth chart, coach and ROM follow; the user coaches it.
 {
-  let e: Dynasty = { ...newDynasty(rom, 9), userTeams: [30] };
+  const ed = editionOfRom(rom)?.id ?? '2026';
+  let e: Dynasty = withCoaches({ ...newDynasty(rom, 9), userTeams: [30] }, JSON.parse(readFileSync(`public/data/coaches-${ed}.json`, 'utf8')) as CoachData);
   const slot = 20, u = 30;
   e = replaceTeam(e, u, incomingOf(custom, 'B'), { coach: 'pool', strength: 70, seed: 5, userTeam: true });
   ok(e.userTeams.includes(u) && e.teams[u].school === 'Alabama Tech', 'setup: the user coaches the custom team');
@@ -119,6 +125,20 @@ ok(s2.every((t, i) => i === A || i === B || t.school === base[i].school), 'seaso
   const r = seasonRom(e, e.seasons[0], rom);
   ok(parseBw95(r, n)[u].school === 'Alabama Tech', 'setup: the first season\'s ROM has the custom team');
   ok(e.teams[u].academics === 'B', 'setup: its academic grade');
+  // a coach the user creates for it, and one picked from the pool (H-080, 2026-12-05)
+  if (e.coaches) {
+    const f = replaceTeam(e, 40, incomingOf({ ...custom, school: 'Gulf Coast', nickname: 'Pelicans' }), { coach: 'pool', strength: 50, seed: 6, headCoach: { kind: 'create', name: 'Joe Smith', age: 44, ratings: { passing: 70, running: 65, defense: 72, recruiting: 80, development: 75 } } });
+    const js = f.coaches!.find((c) => c.name === 'Joe Smith');
+    ok(!!js && js.team === 40 && js.status === 'coach' && !!js.created && f.seasons[0].coach?.[40] === js.id, 'setup: a created coach is the new team\'s head coach');
+    ok(newTeamWalsh(f, f.seasons[0], 40).offense.includes('Joe Smith'), 'setup: the Walsh Report names him');
+    const pool = poolCoaches(e);
+    const pick = pool[pool.length - 1];
+    const g = replaceTeam(e, 41, incomingOf({ ...custom, school: 'Gulf Coast', nickname: 'Pelicans' }), { coach: 'pool', strength: 50, seed: 7, headCoach: { kind: 'pool', id: pick.id } });
+    ok(g.coaches!.find((c) => c.id === pick.id)!.team === 41 && g.coaches!.filter((c) => c.team === 41 && c.status === 'coach').length === 1, `setup: ${pick.name} hired from the pool`);
+    let threw = false;
+    try { replaceTeam(e, 42, incomingOf(custom), { coach: 'pool', strength: 50, seed: 8, headCoach: { kind: 'pool', id: e.coaches.find((c) => c.status === 'coach')!.id } }); } catch { threw = true; }
+    ok(threw, 'setup: a coach who has a job can\'t be picked');
+  }
   ok(idIn(e.seasons[0], u) === u && teamHistory(e, e.away![0].id).every((h) => h.away), 'setup: the first season is the new team\'s; the old one has no seasons');
 }
 console.log(`${checks - fails}/${checks} checks passed`);

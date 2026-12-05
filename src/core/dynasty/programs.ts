@@ -9,6 +9,8 @@
 // When teams move, only those maps are rewritten. History across seasons goes by id: `idIn` per season, `teamOf` for
 // the names, `seasonTeams` for a past season's names by slot.
 
+import { createCoach } from './carousel';
+import { coachOvr, type CoachRatings, type DCoach } from './coaches';
 import type { DPlayer, DSeason, DTeam, Dynasty } from './model';
 import type { CustomTeam } from '../designer/team';
 import { drawStars, develop, makeRecruit, recruitTemplates, type RecruitTemplates } from './offseason';
@@ -53,6 +55,8 @@ export interface ReplaceOptions {
   academics?: string;
   /** The user coaches the new team (it joins d.userTeams). */
   userTeam?: boolean;
+  /** Its head coach (absent: the pool's most prestigious). */
+  headCoach?: HeadCoach;
 }
 
 const lastSeason = (d: Dynasty) => d.seasons[d.seasons.length - 1];
@@ -200,7 +204,7 @@ export function replaceTeam(d0: Dynasty, slot: number, incoming: Incoming, o: Re
     ? { own: { home: incoming.custom.home, away: incoming.custom.away }, kit: incoming.custom.kit, whiteHome: incoming.custom.kit?.whiteHome }
     : {});
   setPrestige(d, slot, o.prestige ?? starsOfStrength(d.teams.length, o.strength));
-  hireIfVacant(d, slot, leaving);
+  placeCoach(d, slot, leaving, o.headCoach);
   if (o.userTeam && !d.userTeams.includes(slot)) d.userTeams = [...d.userTeams, slot];
   patchBefore(d, d0, slot);
   return d;
@@ -209,9 +213,38 @@ export function replaceTeam(d0: Dynasty, slot: number, incoming: Incoming, o: Re
 /** A slot left without a head coach hires the best coach in the pool (by prestige, then OVR order). */
 function hireIfVacant(d: Dynasty, slot: number, not?: number) {
   if (!d.coaches || d.coaches.some((c) => c.team === slot && c.status === 'coach')) return;
-  const pick = d.coaches.filter((c) => c.status === 'pool' && c.team === null && c.id !== not).sort((a, b) => b.prestige - a.prestige)[0];
-  if (!pick) return;
-  d.coaches = d.coaches.map((c) => (c.id === pick.id ? { ...c, team: slot, status: 'coach', poolNote: undefined } : c));
+  const pick = defaultHire(d, not);
+  if (pick) seat(d, pick.id, slot);
+}
+
+/** The coaches a new team can hire: the pool (not the coach who just left the slot), best first (OVR, then prestige). */
+export function poolCoaches(d: Dynasty, not?: number): DCoach[] {
+  return (d.coaches ?? []).filter((c) => c.status === 'pool' && c.team === null && c.id !== not)
+    .sort((a, b) => coachOvr(b.ratings) - coachOvr(a.ratings) || b.prestige - a.prestige);
+}
+/** The coach a team new to the game hires unless the user picks another: the pool's most prestigious. */
+export const defaultHire = (d: Dynasty, not?: number): DCoach | undefined =>
+  (d.coaches ?? []).filter((c) => c.status === 'pool' && c.team === null && c.id !== not).sort((a, b) => b.prestige - a.prestige)[0];
+
+function seat(d: Dynasty, id: number, slot: number) {
+  d.coaches = d.coaches!.map((c) => (c.id === id ? { ...c, team: slot, status: 'coach', poolNote: undefined, awayWith: undefined }
+    : c.team === slot && c.status === 'coach' ? { ...c, team: null, status: 'pool', poolNote: `Replaced at ${d.teams[slot].school}` } : c));
+}
+
+/** The new team's head coach (H-080, user 2026-12-05): one from the pool, or one the user creates (a regular dynasty
+ *  coach from then on, as Create a coach makes him). Absent = the pool's most prestigious. */
+export type HeadCoach = { kind: 'pool'; id: number } | { kind: 'create'; name: string; age: number; ratings: CoachRatings };
+
+function placeCoach(d: Dynasty, slot: number, leaving: number | undefined, h: HeadCoach | undefined) {
+  if (!d.coaches) return;
+  if (!h) return hireIfVacant(d, slot, leaving);
+  if (h.kind === 'pool') {
+    if (!poolCoaches(d, leaving).some((c) => c.id === h.id)) throw new Error('That coach is not in the coach pool.');
+    return seat(d, h.id, slot);
+  }
+  const made = createCoach(d, { name: h.name, age: h.age, ratings: h.ratings });
+  d.coaches = made.coaches;
+  seat(d, d.coaches!.length - 1, slot);
 }
 
 export interface BringBackOptions {
@@ -224,6 +257,8 @@ export interface BringBackOptions {
   coach: 'pool' | 'stay';
   /** The user coaches it (it joins d.userTeams). */
   userTeam?: boolean;
+  /** Its head coach when its own didn't come back with it (absent: the pool's most prestigious). */
+  headCoach?: HeadCoach;
 }
 
 /** Brings a team that's out of the game back, in place of the team in `slot`, with its history (H-080). */
@@ -276,7 +311,7 @@ export function bringBack(d0: Dynasty, awayId: number, slot: number, o: BringBac
     // its coach comes back with it, unless another school has hired him meanwhile
     d.coaches = d.coaches.map((c) => (c.id === back.coach && c.status === 'away' && c.awayWith === awayId ? { ...c, team: slot, status: 'coach', awayWith: undefined, poolNote: undefined } : c));
   }
-  hireIfVacant(d, slot, leaving);
+  if (!d.coaches?.some((c) => c.team === slot && c.status === 'coach')) placeCoach(d, slot, leaving, o.headCoach);
   setUniforms(d, slot, back.uniforms ?? {});
   setPrestige(d, slot, back.prestige);
   if (o.userTeam && !d.userTeams.includes(slot)) d.userTeams = [...d.userTeams, slot];
