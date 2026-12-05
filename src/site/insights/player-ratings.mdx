@@ -1,4 +1,4 @@
-export const meta = { slug: 'player-ratings', title: 'What each player rating does in the game', dek: 'We read every part of the game’s code that uses a player rating. Some ratings do what their names say. BLOCK keeps a lineman on his feet, kickers kick with QUICK, and blocks are won with PWR, weight and speed. Here are the formulas, which ratings matter for each position, and what Elevated adds.', date: '2026-11-12', tag: 'Ratings', minutes: 11 }
+export const meta = { slug: 'player-ratings', title: 'What each player rating does in the game', dek: 'We read every part of the game’s code that uses a player rating. Some ratings do what their names say. BLOCK keeps a lineman on his feet, kickers kick with QUICK, and a block is a push of PWR, weight and speed. Here are the formulas, what each position’s ratings are read for, and what Elevated adds.', date: '2026-11-12', tag: 'Ratings', minutes: 11 }
 
 Team Rosters shows seven ratings for every player. Their names suggest what they do, but the only way to know for sure is to read the code. We read every instruction that uses a player’s ratings during a play. This is what each rating does, with the formulas the game uses.
 
@@ -12,20 +12,20 @@ Each player has six rating slots. Which rating is in which slot depends on the p
 
 At the two highest difficulty levels, the CPU team’s players get a boost on every play: about 7 points on most ratings and slightly quicker reactions at Elite; about 13 points (7 on SPEED) and much quicker reactions at Champion.
 
-## Which ratings matter for each position
+## What each rating is read for, by position
 
 | Position | WT. | QUICK / PWR | SPEED | INTEL | HANDS / RANGE | Last rating |
 |---|---|---|---|---|---|---|
-| QB | When he is hit or runs | Acceleration when he runs | Top speed when he runs | **Accuracy on long throws**; the CPU’s reactions | **RANGE: how far he throws, and how far he is exact**; also his fumbles | POWER: breaking tackles when he runs |
-| HB, FB | **Yes** (collisions, blocking) | **Acceleration** | **Top speed** | A CPU runner’s cuts | Catches, **fumbles** | **POWER: breaking tackles** |
-| WR, TE | Yes (blocking, collisions) | **Acceleration** | **Top speed** | Reactions (CPU) | **Catches**, fumbles | POWER: breaking tackles after the catch |
-| OL | **Yes, with PWR the one that counts** | **PWR: the push in a block** | A little (pulling, downfield) | Reactions | Little (loose balls only) | **BLOCK: staying on his feet when hit hard** (a lineman on the ground drops his block) |
-| DE, DT | **Yes** | **PWR: the push against a block** | **Chasing the ball** | **Reading the play** | Little (deflections, interceptions, loose balls) | **TACKLE** (also keeps him on his feet when hit hard) |
-| LB | **Yes** (taking on blocks) | **Acceleration** | **Top speed** | **Reading the play, picking up his man** | Deflections and interceptions | **TACKLE** |
-| CB, S | Some (collisions) | **Acceleration** | **Top speed** | **Coverage reactions** | **Deflections and interceptions** | **TACKLE** |
-| K, P | No | **Leg: kick distance** | No | No | RANGE: never read for kicks | **ACCURACY: how far a kick drifts** |
+| QB | When he is hit or runs | Acceleration when he runs | Top speed when he runs | Accuracy on long throws; the CPU’s reactions | RANGE: how far he throws, and how far he is accurate; also his fumbles | POWER: breaking tackles when he runs |
+| HB, FB | Collisions, blocking | Acceleration | Top speed | A CPU runner’s cuts | Catches, fumbles | POWER: breaking tackles |
+| WR, TE | Collisions, blocking | Acceleration | Top speed | Reactions (CPU) | Catches, fumbles | POWER: breaking tackles after the catch |
+| OL | The push in a block | PWR: the push in a block | Pulling and blocking downfield | Reactions | Loose balls only | BLOCK: staying on his feet when hit hard (a lineman on the ground drops his block) |
+| DE, DT | The push against a block | PWR: the push against a block | Chasing the ball | Reading the play | Deflections, interceptions, loose balls | TACKLE (also keeps him on his feet when hit hard) |
+| LB | Collisions, taking on blocks | Acceleration | Top speed | Reading the play, picking up his man | Deflections and interceptions | TACKLE |
+| CB, S | Collisions | Acceleration | Top speed | Coverage reactions | Deflections and interceptions | TACKLE |
+| K, P | Not read | Leg: kick distance | Not read | Not read | RANGE: not read for kicks | ACCURACY: how far a kick drifts |
 
-Bold marks what a player at that position is good or bad for. Weight is never lowered by fatigue. For the player you control, INTEL doesn’t matter. Any player can be the tackler after a turnover, and then his last rating counts as TACKLE.
+The table says what the game reads each rating for, not how much it changes a game: in our tests (at the end), no single rating of one position group moved a team’s results by a lot. Weight is never lowered by fatigue. For the player you control, INTEL doesn’t matter. Any player can be the tackler after a turnover, and then his last rating counts as TACKLE.
 
 ## SPEED and QUICK
 
@@ -49,7 +49,7 @@ acceleration = (10 + QUICK) * push     (QUICK 15 is 2.5 times QUICK 0)
 mass in a collision = 140 + 16 * WT. step     (his weight in pounds)
 ```
 
-There is no separate blocking calculation. A block is two players running into each other, and the one with more PWR, more weight and more speed wins. A 330-pound tackle with good PWR pushes a 250-pound end back. A light guard gets pushed into the backfield.
+There is no separate blocking calculation. A block is two players running into each other: PWR, weight and speed set who pushes whom. In one collision, a 330-pound tackle with good PWR pushes a 250-pound end back, and a light guard gets pushed toward the backfield.
 
 ## BLOCK keeps a lineman on his feet
 
@@ -59,7 +59,7 @@ An offensive lineman’s last rating is labeled **BLOCK**, but no blocking conte
 goes down after a hard hit: 2 in (6 + last rating)     (rating 0: 33%   15: 10%)
 ```
 
-For an offensive lineman that rating is BLOCK; for a defender it is TACKLE. A lineman on the ground stays down for about half a second, and the man he was blocking is free. In our tests, a line set to the lowest BLOCK was knocked down about 127 times a game and its backs averaged about 2 yards a carry. The same line at the highest BLOCK went down about 51 times, and its backs averaged about 4 yards a carry. When you edit a lineman, PWR and weight decide who wins the push, and BLOCK decides who stays up.
+For an offensive lineman that rating is BLOCK; for a defender it is TACKLE. A lineman on the ground stays down for about half a second, and the man he was blocking is free. In our tests, a line at the lowest BLOCK went down after about a third of its hard hits and a line at the highest after about one in ten, as the formula says. Its backs’ yards a carry didn’t change by more than the tests could measure.
 
 ## The tackle check
 
@@ -89,7 +89,13 @@ loose ball    if random(16) - 4 <= HANDS        (HANDS 8: 81%; 11 or more: alway
 kick blocked  if random(16) <= HANDS            (the defender who reaches the kick; HANDS 8: 56%)
 ```
 
-A fumble after a tackle happens about 1 time in 55, minus the force of the hit, plus 2 × HANDS. A receiver hit right after the catch fumbles more easily.
+A tackle causes a fumble by this roll. For half a second after a catch (a second after picking up a loose ball), it is harsher:
+
+```
+fumble when tackled     1 in (110 − hit force + 2 × HANDS)               (at most 1 in 10)
+right after a catch     1 in (55 − time left − hit force + 2 × HANDS)    (at most 1 in 2)
+time left: 30 at the catch, down to 0 half a second later (60 after a loose-ball pick-up)
+```
 
 A quarterback has RANGE in the HANDS slot, so his fumbles and loose-ball recoveries are decided by his RANGE.
 
@@ -140,6 +146,10 @@ kick drift              = random within (24 - ACCURACY) * a factor
 About 8 units of power make a yard. A CPU place kick drifts within 16 − ACCURACY instead, and within 32 − ACCURACY once in 20 kicks.
 
 <New /> **Field goals in Elevated:** the leg rating sets a field goal’s distance on a smooth curve instead of the hard limit above. Weak legs reach farther, and strong legs fade out gradually instead of hitting a wall: an average kicker makes about 75% from 45 yards and 45% from 50, and a 99 about 28% from 60. The CPU only tries field goals inside its own kicker’s range. Kickoffs and punts use the formulas above.
+
+## How much one rating changes a game
+
+To check the table, we set one rating of one position group to the lowest and then the highest value for a whole game and let the CPU play a few hundred plays each way. The offensive line’s PWR, weight or SPEED, and the defensive line’s INTEL or HANDS, changed nothing these tests could measure. The defensive line’s TACKLE kept it on its feet more often (knocked down after about a third of its hard hits at the lowest, one in ten at the highest) and about 12 fewer of every 100 opposing runs went 4 yards or more; its PWR did a little less than that. The ratings work together: a team is good when many of them are.
 
 ## How the ratings were made
 
