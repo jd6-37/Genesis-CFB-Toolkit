@@ -26,7 +26,7 @@ import {
   deleteDynasty, dynastyFileName, dynastyFileText, listDynasties, loadArt, loadAwayArt, loadDynasty, loadRom, readDynastyFile, saveArt, saveAwayArt, saveDynasty, saveRom,
   type DynastySummary, type TeamArt,
 } from '../../core/dynasty/storage';
-import { Ctx, href, TeamMark, type DynCtx } from './ui';
+import { AsOfSeason, Ctx, SEASON_PAGES, href, TeamMark, type DynCtx } from './ui';
 import { ImportsTable, RomName } from './KeptSaves';
 import { keepFile } from '../../core/dynasty/keptSaves';
 import { SharePanel } from './SharePanel';
@@ -607,7 +607,7 @@ export default function DynastyApp({ toolkitHref }: { toolkitHref: string }) {
       <main className={`dy-main${navPage === 'home' ? ' dy-main-home' : ''}`}>
         {note && page !== 'manage' && <Note kind={note.kind}>{note.text}</Note>}
         <Ctx.Provider value={ctx}>
-          {body}
+          {v && SEASON_PAGES.includes(page) ? <AsOfSeason season={v.season}>{body}</AsOfSeason> : body}
           {/* The Heisman ceremony opens by itself once, after the import that hands the awards out. */}
           {ceremony && d && (
             <HeismanCeremony season={ceremony} awards={ceremony.awards!}

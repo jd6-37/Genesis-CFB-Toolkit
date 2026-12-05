@@ -58,6 +58,14 @@ export function AsOfSeason({ season, children }: { season: import('../../core/dy
 }
 /** A team number on a page: the team id it stands for (that season's slot under AsOfSeason). */
 const idOf = (c: DynCtx, team: number) => (c.asOf && team < AWAY_BASE ? idIn(c.asOf, team) : team);
+/** A team number's school name as text, for the season shown (AsOfSeason). */
+export function useSchoolOf() {
+  const c = useDyn();
+  return (team: number) => teamOf(c.d, idOf(c, team)).school;
+}
+/** The pages that show one season's games (the latest season's slots): in the offseason after a team is replaced they
+ *  still show the team that played it. */
+export const SEASON_PAGES = ['scores', 'standings', 'rankings', 'stats'];
 
 export const href = (path: string) => `#${path}`;
 

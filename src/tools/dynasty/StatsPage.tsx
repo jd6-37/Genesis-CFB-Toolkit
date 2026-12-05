@@ -10,7 +10,7 @@ import { AwardWatch } from './TrophyPages';
 import { useMemo, useState } from 'react';
 import { Button, Check, Field, Num, PageHead, Segments, Select, Table, Tabs } from '../../ui';
 import { INDEPENDENT, leaders, playerLines, playerName, statValue, type PlayerLine, type StatCategory } from '../../core/dynasty/derive';
-import { href, playerOf, TeamLink, useDyn, Ranked } from './ui';
+import { href, playerOf, TeamLink, useDyn, useSchoolOf, Ranked } from './ui';
 
 type Val = (s: Record<string, number>) => number | null;
 interface Col { key: string; label: string; title: string; val: Val; digits?: number }
@@ -215,6 +215,7 @@ const perGame = (k: string) => !['pct', 'ypa', 'rate', 'avg', 'long', 'w', 'l', 
 
 function AllPlayers({ cat, q: given }: { cat: StatCategory; q?: string }) {
   const { d, v } = useDyn();
+  const schoolOf = useSchoolOf();
   const def = catOf(cat);
   const [q, set] = useQuery(`stats/players/${cat}`, def.sort, given);
   const games = useMemo(() => v.records.map((r) => r.w + r.l), [v]);
@@ -234,7 +235,7 @@ function AllPlayers({ cat, q: given }: { cat: StatCategory; q?: string }) {
     const qualified = (l: PlayerLine) => !rate || statValue(l, def.base) >= top / 4;
     const val = (l: PlayerLine) => {
       if (q.sort === 'name') return playerName(playerOf(d, l.player)).toLowerCase();
-      if (q.sort === 'team') return d.teams[l.team].school;
+      if (q.sort === 'team') return schoolOf(l.team);
       const x = col ? col.val(l.s as never) : null;
       return x === null ? null : q.per && col && perGame(col.key) ? x / Math.max(1, games[l.team]) : x;
     };
@@ -362,6 +363,7 @@ export function teamTotals(lines: PlayerLine[], records: { team: number; w: numb
 
 function TeamStats({ q: given }: { q?: string }) {
   const { d, v } = useDyn();
+  const schoolOf = useSchoolOf();
   const [view, rest] = (given ?? '').includes('=') ? ['overview', given] : [given || 'overview', undefined];
   const def = TEAM_VIEWS.find((x) => x.id === view) ?? TEAM_VIEWS[0];
   const [q, set] = useQuery(`stats/teams/${def.id}`, def.sort, rest);
@@ -369,7 +371,7 @@ function TeamStats({ q: given }: { q?: string }) {
   const shown = useMemo(() => {
     const col = def.cols.find((c) => c.key === q.sort);
     const val = (r: TeamRow) => {
-      if (q.sort === 'team') return d.teams[r.team].school;
+      if (q.sort === 'team') return schoolOf(r.team);
       const x = col ? col.val(r.s) : null;
       return x === null ? null : q.per && col && perGame(col.key) && !/pg$|^diff$/.test(col.key) ? x / Math.max(1, r.g) : x;
     };

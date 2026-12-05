@@ -1,7 +1,7 @@
 // The coaches' pages (spec: claude.ai project notes bw95-dynasty-coaches-spec.md; mockups: the "Dynasty coaches
 // mockups" canvas): the Coaches page (every coach, by job) and a page per coach (ratings against the average
 // head coach, his record and career, real seasons marked IRL).
-import { idAtYear } from '../../core/dynasty/programIds';
+import { idAtYear, teamOf } from '../../core/dynasty/programIds';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AGE_LABELS, BEARD_LABELS, BUILD_LABELS, BUILDS, drawHeadshot, HEAD_SIZE, JAWS, MOUTH_LABELS, MOUTHS, NECKS, SIZE_LABELS } from '../../core/dynasty/headshot';
 import { SKIN16 } from '../../core/dynasty/portrait';
@@ -258,7 +258,7 @@ export function Coach({ id }: { id: number }) {
   const rec = coachRecord(d, c);
   const year = v.season.year;
   const irl = [...c.irl].reverse();
-  const job = team !== null ? `Head coach, ${d.teams[team].school}` : c.status === 'retired' ? 'Retired' : `In the pool: ${c.poolNote ?? 'Not coaching'}`;
+  const job = team !== null ? `Head coach, ${d.teams[team].school}` : c.status === 'retired' ? 'Retired' : c.status === 'away' && c.awayWith !== undefined ? `With ${teamOf(d, c.awayWith).school}, out of the game` : `In the pool: ${c.poolNote ?? 'Not coaching'}`;
   return (
     <section>
       <header className="dy-teamhead" style={bg ? { background: teamCss(bg), color: onColor(bg) } : undefined}>

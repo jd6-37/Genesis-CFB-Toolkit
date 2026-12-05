@@ -1,6 +1,6 @@
 // The Dynasty's reading pages: the news front page, scores, standings, rankings, teams, players,
 // stat leaders and history.
-import { gradeOfTeam, idIn } from '../../core/dynasty/programIds';
+import { gradeOfTeam, idIn, teamOf } from '../../core/dynasty/programIds';
 import { tierOf, usesTiers } from '../../core/dynasty/recruitTier';
 import { outsideName, outsideOf } from '../../core/dynasty/outside';
 import { TierIcon } from './RecruitTier';
@@ -1004,6 +1004,7 @@ export function Player({ id }: { id: number }) {
             <CeilingTag c={ceil} />
             <span>{heightText(p.heightIn)}, {p.weight} lb</span>
             {team !== null && <a href={href(`team/${team}`)}><Ranked team={team} /></a>}
+            {p.status === 'away' && p.awayWith !== undefined && <span>With {teamOf(d, p.awayWith).school}, out of the game</span>}
             {p.hometown && <span>{hometownText(p)}</span>}
             {(p.transfers ?? []).filter((x) => x.to !== null && !(x.to === team && experience.label === 'TR')).map((x) => <span key={`${x.year}-${x.from}`}>Transferred from {d.teams[x.from].school} ({x.year + 1})</span>)}
             {p.fcs && <span>Came up from {p.fcs.school} (FCS)</span>}

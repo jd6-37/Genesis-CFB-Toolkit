@@ -1,5 +1,6 @@
 // The records book (records.ts): single-season and career player records and team records,
 // league-wide or one school's. Mobile first: the tables stack on phones.
+import { teamOf } from '../../core/dynasty/programIds';
 import { Num, PageHead, Select, SubHead, Table } from '../../ui';
 import { useMemo, useState } from 'react';
 import { playerName, RECORD_STATS, seasonRecords } from '../../core/dynasty/derive';
@@ -43,7 +44,7 @@ export function Records({ arg }: { arg?: string }) {
                 {season.map((r, i) => (
                   <tr key={i}>
                     <td className="dy-dim">{i + 1}</td>
-                    <td className="ui-left">{who(r.player)}{school === undefined && <div className="dy-small dy-dim">{d.teams[r.team].school}</div>}</td>
+                    <td className="ui-left">{who(r.player)}{school === undefined && <div className="dy-small dy-dim">{teamOf(d, r.team).school}</div>}</td>
                     <td className="ui-text dy-rec-year">{r.year}</td>
                     <td className="dy-strong"><Num value={r.value} /></td>
                   </tr>
@@ -60,7 +61,7 @@ export function Records({ arg }: { arg?: string }) {
                 {career.map((r, i) => (
                   <tr key={r.player}>
                     <td className="dy-dim">{i + 1}</td>
-                    <td className="ui-left">{who(r.player)}{school === undefined && <div className="dy-small dy-dim">{d.teams[r.team].school}</div>}</td>
+                    <td className="ui-left">{who(r.player)}{school === undefined && <div className="dy-small dy-dim">{teamOf(d, r.team).school}</div>}</td>
                     <td className="ui-text dy-rec-year">{r.first === r.last ? r.first : `${r.first}-${String(r.last).slice(2)}`}</td>
                     <td className="dy-strong"><Num value={r.value} /></td>
                   </tr>

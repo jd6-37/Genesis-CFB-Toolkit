@@ -11,7 +11,7 @@ import { readSnapshot, type Snapshot } from '../../core/dynasty/snapshot';
 import { SAMPLE_FILE, SAMPLE_ID, snapshotExpires, SNAPSHOT_DAYS } from '../../core/dynasty/snapshotId';
 import { AppBar, Button, Masthead, MenuDrawer, NavBar, Note, ThemeToggle } from '../../ui';
 import { navClick } from '../../appNav';
-import { Ctx, href, TeamMark, type DynCtx } from './ui';
+import { AsOfSeason, Ctx, SEASON_PAGES, href, TeamMark, type DynCtx } from './ui';
 import { Awards } from './AwardsPage';
 import { Records } from './RecordsPage';
 import { History, Home, Player, Rankings, Scores, Standings, Team, teamRoute, Teams } from './pages';
@@ -171,7 +171,7 @@ export default function SnapshotApp({ id, toolkitHref }: { id: string; toolkitHr
             <div className="dy-row"><Button href="/dynasty">Start your own dynasty</Button><Button variant="quiet" href="/">About the mod</Button></div>
           </section>
         )}
-        <Ctx.Provider value={ctx}>{body}</Ctx.Provider>
+        <Ctx.Provider value={ctx}>{v && SEASON_PAGES.includes(page) ? <AsOfSeason season={v.season}>{body}</AsOfSeason> : body}</Ctx.Provider>
       </main>
       </PadLayer>
     </div>

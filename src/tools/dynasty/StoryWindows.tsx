@@ -17,7 +17,7 @@ import { rivalryOf } from '../../core/dynasty/rivalries';
 import { gameLeaders } from '../../core/dynasty/gameBox';
 import { seriesStory } from '../../core/dynasty/series';
 import { statsHref } from './StatsPage';
-import { Headshot, TeamLink, TeamMark, href, recordText, useDyn, Ranked } from './ui';
+import { AsOfSeason, Headshot, TeamLink, TeamMark, href, recordText, useDyn, useSchoolOf, Ranked } from './ui';
 
 type Played = SaveGame & { visitor: number; home: number; vs: number; hs: number };
 type Win = 'game' | 'potw' | 'poll' | 'unbeaten' | 'stat' | 'race' | 'field' | 'rank' | 'team';
@@ -50,7 +50,7 @@ export function StoryLink({ s }: { s: Story }) {
           type (user, 2026-11-28: the playoff field window in the lead story's big title font). Into the app's own root,
           not <body>, so it keeps the Dynasty theme (light / dark) instead of the toolkit's colors. */}
       {open && createPortal(
-        win === 'game' ? <GameWindow s={s} g={g!} onClose={close} />
+        <AsOfSeason season={v.season}>{win === 'game' ? <GameWindow s={s} g={g!} onClose={close} />
           : win === 'potw' ? <PlayerGameWindow s={s} onClose={close} />
             : win === 'poll' ? <PollWindow s={s} onClose={close} />
               : win === 'unbeaten' ? <UnbeatenWindow s={s} onClose={close} />
@@ -58,7 +58,7 @@ export function StoryLink({ s }: { s: Story }) {
                   : win === 'race' ? <RaceWindow s={s} onClose={close} />
                     : win === 'field' ? <FieldWindow s={s} onClose={close} />
                       : win === 'rank' ? <RankWindow s={s} onClose={close} />
-                        : <TeamWindow s={s} onClose={close} />,
+                        : <TeamWindow s={s} onClose={close} />}</AsOfSeason>,
         document.querySelector<HTMLElement>('.dy[data-brand="dynasty"]') ?? document.body,
       )}
     </>
@@ -325,7 +325,7 @@ function nextAfter(d: ReturnType<typeof useDyn>['d'], v: ReturnType<typeof useDy
 function RankWindow({ s, onClose }: { s: Story; onClose: () => void }) {
   const { d, v } = useDyn();
   const t = s.teams[0], { was, now } = s.poll!;
-  const name = (x: number) => d.teams[x].school;
+  const name = useSchoolOf();
   const before = kickoffRanks(d, v.season)[s.week];
   const from = Math.max(1, Math.min(was || 26, now, 26) - 4);
   const rows = v.order.slice(from - 1, 25);
@@ -360,7 +360,7 @@ function RankWindow({ s, onClose }: { s: Story; onClose: () => void }) {
 /** Any other story: the story's text, then its team's week (record, rank, result, next game) and its links. */
 function TeamWindow({ s, onClose }: { s: Story; onClose: () => void }) {
   const { d, v } = useDyn();
-  const name = (x: number) => d.teams[x].school;
+  const name = useSchoolOf();
   const teams = s.teams.slice(0, 2);
   return (
     <Modal title={s.headline} onClose={onClose} sub={<>{v.season.year}, {weekName(v, s.week)}</>}

@@ -18,6 +18,7 @@
     "test:designer": "tsx cli/designertest.ts",
     "test:programs": "tsx cli/programstest.ts",
     "test:programs-long": "tsx cli/programslong.ts",
+    "test:programs-pages": "node -r ./cli/render/stub-assets.cjs --import tsx --import ./cli/render/stub-assets.mjs cli/programspages.tsx",
     "test:pad": "tsx cli/padtest.ts",
     "test:nil": "tsx cli/niltest.ts",
     "test:swap": "tsx cli/swaptest.ts",
