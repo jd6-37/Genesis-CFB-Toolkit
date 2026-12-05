@@ -1,6 +1,7 @@
 // Long-run dynasty simulation for studies (not a test): plays seasons without the game. Each season's results are
 // made up from the teams' OFF / DEF ratings and written as a battery save the app reads like a real one, then the
 // whole offseason runs as the computer would run it for every team. Used by cli/nilstudy.ts.
+import * as Car from '../src/core/dynasty/carousel';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { openRom } from '../src/core/romfile';
@@ -188,7 +189,9 @@ export function playSeason(d: Dynasty, rom: Uint8Array, seed: number): Dynasty {
 /** The whole offseason as the computer runs it for every team (full recruiting). `hooks` run between the steps. */
 export function runOffseason(d: Dynasty, seed: number, hooks: { beforeDepth?: (d: Dynasty) => Dynasty; beforeRecruiting?: (d: Dynasty) => Dynasty; beforeSigning?: (d: Dynasty) => void; afterWeek?: (d: Dynasty) => Dynasty; userPlans?: (d: Dynasty) => Record<number, Rec.TeamPlan> } = {}): Dynasty {
   let x = Off.startOffseason(d, { seed, force: true });
-  if (x.offseason!.step === 'carousel') throw new Error('Coaches are off in the study.');
+  // with coaches: their XP and the carousel as the computer does them
+  if (x.offseason!.step === 'xp') x = Off.finishCoachXp(x);
+  if (x.offseason!.step === 'carousel') x = Car.finishCarousel(x);
   if (hooks.beforeDepth) x = hooks.beforeDepth(x);
   x = Off.confirmDepth(x);
   if (hooks.beforeRecruiting) x = hooks.beforeRecruiting(x);

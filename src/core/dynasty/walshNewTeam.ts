@@ -3,7 +3,7 @@
 // report doesn't fit; the Team Designer's template (designer/walshNew.ts) does, with the dynasty's coach and players.
 
 import type { DSeason, Dynasty } from './model';
-import { idIn } from './programIds';
+import { idIn, teamOf } from './programIds';
 import { newTeamReport, type NewTeamPlayer } from '../designer/walshNew';
 import { parseStyle } from '../styles';
 import { ovrOf } from './ratings';
@@ -13,7 +13,7 @@ import type { Report } from '../walsh';
  *  custom team or a team moved from its own slot. */
 export function newInSlot(d: Dynasty, season: DSeason, slot: number): boolean {
   const prev = d.seasons[season.index - 1];
-  if (!prev) return !!d.teams[slot].custom || (d.teams[slot].romSlot ?? slot) !== slot;
+  if (!prev) { const t = teamOf(d, idIn(season, slot)); return !!t.custom || (t.romSlot ?? slot) !== slot; }
   return idIn(prev, slot) !== idIn(season, slot);
 }
 
@@ -34,14 +34,16 @@ function awaySeasons(d: Dynasty, season: DSeason, slot: number): number {
  *  the game it comes from: a game team back before the first season counts as back). */
 function playedBefore(d: Dynasty, season: DSeason, slot: number): boolean {
   const id = idIn(season, slot);
-  if (!d.teams[slot].custom) return true;
+  if (!teamOf(d, id).custom) return true;
   return d.seasons.slice(0, season.index).some((s) => (s.slotTeam ? s.slotTeam.includes(id) : id < d.teams.length));
 }
 
 /** The report: the team, its head coach, a custom team's offense and defense styles, and its best starters. */
 export function newTeamWalsh(d: Dynasty, season: DSeason, slot: number, variant = 0): Report {
-  const t = d.teams[slot];
-  const coach = d.coaches?.find((c) => c.team === slot && c.status === 'coach');
+  // the team that held the slot that season, and its coach then (the season's coaches; the current one before it's set)
+  const t = teamOf(d, idIn(season, slot));
+  const was = season.coach?.[slot];
+  const coach = (was !== undefined && was !== null ? d.coaches?.find((c) => c.id === was) : undefined) ?? d.coaches?.find((c) => c.team === slot && c.status === 'coach');
   const byId = new Map(d.players.map((p) => [p.id, p]));
   const players: NewTeamPlayer[] = (season.slots[slot] ?? []).flatMap((i) => {
     const p = i === null ? undefined : byId.get(i);

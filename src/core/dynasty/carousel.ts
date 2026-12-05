@@ -471,6 +471,7 @@ function jobOffers(d: Dynasty, r: Rand): Record<number, number[]> {
 export function placeCoach(d: Dynasty, coachId: number, team: number): Dynasty {
   carouselOpen(d);
   if (d.coaches![coachId]?.status === 'retired') throw new Error('He has retired.');
+  if (d.coaches![coachId]?.status === 'away') throw new Error('He is out of the game with his school.');
   if (d.coaches![coachId]?.team === team) return d;
   const year = d.offseason!.year;
   const coaches = d.coaches!.map((c) => {
@@ -563,7 +564,7 @@ export function finishCarousel(d: Dynasty, picks: Record<number, number> = {}, t
       const m = c.poolNote?.match(new RegExp(`^(?:Fired by|Replaced at) ${school.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\((\\d{4})\\)`));
       return !!m && d.offseason!.year - Number(m[1]) < 4;
     };
-    const cands = coaches.filter((c) => c.status !== 'retired' && !(c.team !== null && protectedCoach(c)) && !c.manageXp && !pushedOut(c)
+    const cands = coaches.filter((c) => c.status !== 'retired' && c.status !== 'away' && !(c.team !== null && protectedCoach(c)) && !c.manageXp && !pushedOut(c)
       && (c.team === null || (stars[c.team] < stars[t] && quality(c) >= bar)));
     if (!cands.length) break;
     const score = (c: DCoach) => quality(c) + r() * 6 + (c.alma && d.teams[t].school.startsWith(c.alma) ? 3 : 0) - (c.team === null ? 0 : 2);

@@ -8,6 +8,7 @@ import type { DSeason, Dynasty } from './model';
 import { walshLeague, walshReport, walshText } from './walshGen';
 import { reportProblems, type Report } from '../walshReports';
 import { newInSlot, newTeamWalsh } from './walshNewTeam';
+import { asOfSeason } from './programIds';
 
 /** Why the newest season's reports can't be changed (null if they can). */
 export function walshLock(d: Dynasty): string | null {
@@ -25,7 +26,8 @@ export interface SeasonReport {
 
 /** Every team's report for a season (null for the first season). */
 export function seasonReports(d: Dynasty, season: DSeason): SeasonReport[] | null {
-  const L = walshLeague(d, season);
+  // a past season's reports name the teams it had (programs.ts)
+  const L = walshLeague(asOfSeason(d, season), season);
   if (!L) return null;
   const v = season.walsh?.variants ?? {};
   const e = season.walsh?.edited ?? {};
@@ -37,7 +39,7 @@ export function seasonReports(d: Dynasty, season: DSeason): SeasonReport[] | nul
 
 /** One team's report (cheaper than all of them). */
 export function teamReport(d: Dynasty, season: DSeason, team: number): SeasonReport | null {
-  const L = walshLeague(d, season);
+  const L = walshLeague(asOfSeason(d, season), season);
   if (!L) return null;
   const variant = season.walsh?.variants?.[team] ?? 0;
   const generated = newInSlot(d, season, team) ? newTeamWalsh(d, season, team, variant) : walshReport(L, team, variant);
