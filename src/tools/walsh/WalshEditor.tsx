@@ -147,6 +147,8 @@ export function WalshField({
   edited,
   trims,
   onSave,
+  hint,
+  originalLabel,
 }: {
   team: string;
   /** The report the build will write (shown form; may be longer than REPORT_LIMIT if not edited). */
@@ -156,6 +158,9 @@ export function WalshField({
   edited: boolean;
   trims: string[];
   onSave: (r: Report) => void;
+  /** The line under the button while it's not edited, and Reset's label (the Team Designer: a written report). */
+  hint?: string;
+  originalLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const n = reportLength(value);
@@ -168,13 +173,13 @@ export function WalshField({
       <Button variant="quiet" onClick={() => setOpen(true)}>
         Edit Walsh Report
       </Button>
-      {!edited && <p className="hint">The original team's report with the new names.</p>}
+      {!edited && <p className="hint">{hint ?? "The original team's report with the new names."}</p>}
       {open && (
         <WalshEditor
           team={team}
           value={n > REPORT_LIMIT ? trimReport(value) : value}
           original={reportLength(original) > REPORT_LIMIT ? trimReport(original) : original}
-          originalLabel="Back to the original text"
+          originalLabel={originalLabel ?? 'Back to the original text'}
           trims={trims}
           onSave={onSave}
           onClose={() => setOpen(false)}

@@ -18,7 +18,8 @@ import { rng } from './model';
 import { tierOfRank } from './prestige';
 
 export * from './programIds';
-import { AWAY_BASE, gradeOfTeam, idIn, slotIn, type DAway } from './programIds';
+import { AWAY_BASE, gradeOfTeam, idIn, slotIn, type DAway, type SlotUniforms } from './programIds';
+import { kitIssues, type TeamKit } from '../kits';
 import { seasonView } from './derive';
 import { depthChart } from './depth';
 
@@ -67,6 +68,7 @@ function sendAway(d: Dynasty, slot: number, replacedBy: string, coachChoice: 'po
     id, team: { ...team, index: id, ...(team.custom ? {} : { romSlot: team.romSlot ?? slot }) }, ...(team.custom ? { custom: team.custom } : {}),
     lastYear: d.offseason ? s.year : s.year - 1, slot, replacedBy, coach: coachChoice === 'stay' && coach ? coach.id : null, players,
     prestige: (d.offseason?.prestige ?? s.prestige)?.[slot] ?? 3, academics: gradeOfTeam(team),
+    uniforms: uniformsOf(d, slot),
   };
   remap(d, slot, id);
   d.away = [...(d.away ?? []), away];
@@ -79,6 +81,30 @@ function sendAway(d: Dynasty, slot: number, replacedBy: string, coachChoice: 'po
   }
   d.userTeams = d.userTeams.filter((t) => t !== slot);
   return d;
+}
+
+/** The uniforms of the team in `slot` now (the user's changes, else its ROM's: the slot's own, or for a game team in
+ *  another slot, its own slot's). */
+export function uniformsOf(d: Dynasty, slot: number): SlotUniforms {
+  const from = d.teams[slot].romSlot ?? slot;
+  const own = d.ownEdits?.[slot] ?? (d.teams[slot].custom ? undefined : d.romUniforms?.own[from]);
+  const kit = d.kitEdits?.[slot] ?? (d.teams[slot].custom ? undefined : d.romUniforms?.kits[from]);
+  return { ...(own ? { own } : {}), ...(kit ? { kit } : {}), whiteHome: !!d.whiteHome?.[slot] };
+}
+
+/** Puts uniforms on a slot (programs.ts replace / bring back): the dynasty's edits for it, written into its ROMs
+ *  (kit.ts applyKits). Nothing on a dynasty without the uniform table. */
+function setUniforms(d: Dynasty, slot: number, u: SlotUniforms) {
+  if (!d.romUniforms) return;
+  const own = { ...(d.ownEdits ?? {}) };
+  if (u.own) own[slot] = { home: u.own.home.slice(), away: u.own.away.slice() }; else delete own[slot];
+  d.ownEdits = Object.keys(own).length ? own : undefined;
+  const kits = { ...(d.kitEdits ?? {}) };
+  kits[slot] = { ...(u.kit ?? { helmets: [], dark: [], white: [], pants: [] }), whiteHome: false } as TeamKit;
+  const issues = kitIssues(d.romUniforms.kits.map((k, t) => kits[t] ?? k), undefined, d.romUniforms.room);
+  if (issues.length) throw new Error(`Alternate uniforms: ${issues[0]}`);
+  d.kitEdits = kits;
+  if (d.whiteHome) { d.whiteHome = d.whiteHome.slice(); d.whiteHome[slot] = !!u.whiteHome; }
 }
 
 /** Positions and classes of a roster to copy (a leaving team's), so the new one has the same shape. */
@@ -170,6 +196,9 @@ export function replaceTeam(d0: Dynasty, slot: number, incoming: Incoming, o: Re
   d.teams = d.teams.map((t) => (t.index === slot ? { ...incoming.team, romSlot: undefined, index: slot, ...(incoming.custom ? { custom: incoming.custom } : {}), ...(o.academics ? { academics: o.academics } : {}) } : t));
   const tpl = recruitTemplates(d);
   d.players = [...d.players, ...makeRoster(d, tpl, slot, shape, o.strength, o.seed)];
+  setUniforms(d, slot, incoming.custom
+    ? { own: { home: incoming.custom.home, away: incoming.custom.away }, kit: incoming.custom.kit, whiteHome: incoming.custom.kit?.whiteHome }
+    : {});
   setPrestige(d, slot, o.prestige ?? starsOfStrength(d.teams.length, o.strength));
   hireIfVacant(d, slot, leaving);
   if (o.userTeam && !d.userTeams.includes(slot)) d.userTeams = [...d.userTeams, slot];
@@ -248,6 +277,7 @@ export function bringBack(d0: Dynasty, awayId: number, slot: number, o: BringBac
     d.coaches = d.coaches.map((c) => (c.id === back.coach && c.status === 'away' && c.awayWith === awayId ? { ...c, team: slot, status: 'coach', awayWith: undefined, poolNote: undefined } : c));
   }
   hireIfVacant(d, slot, leaving);
+  setUniforms(d, slot, back.uniforms ?? {});
   setPrestige(d, slot, back.prestige);
   if (o.userTeam && !d.userTeams.includes(slot)) d.userTeams = [...d.userTeams, slot];
   patchBefore(d, d0, slot);

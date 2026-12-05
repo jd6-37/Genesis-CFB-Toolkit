@@ -1,6 +1,8 @@
 // Team Designer (H-080): a custom team, as the user designs it and as the team file stores it. A custom team always
 // takes the place of a team in the ROM (user, 2026-12-04); write.ts writes it.
 
+import type { TeamKit } from '../kits';
+import type { Report } from '../walsh';
 import type { BwTeam } from '../bw95';
 import type { CfTeam } from '../cf97';
 import { CITY, MAX_LEN, NAME_CHARS, NICKNAME_FIX } from '../defaults';
@@ -36,6 +38,13 @@ export interface CustomTeam {
   academics?: string;
   /** The helmet builder's settings (template, colors, logo placement), when the helmet was built with it. */
   helmetBuild?: HelmetBuild;
+  /** Alternate uniforms for the controller screen's picker (Season Editions; kits.ts): extra helmets, jerseys and
+   *  pants, and whether it wears white at home. Absent = none (the replaced team's are cleared). */
+  kit?: TeamKit;
+  /** The head coach's name for the Walsh Report (the Toolkit; a dynasty uses its own coach). */
+  coach?: string;
+  /** The Walsh Report (walshNew.ts makes one; the user can edit it). Absent = written when the team is placed. */
+  walsh?: Report;
 }
 
 /** Where new art sits in the game's sprite coordinates (medians of BW95's and CF97's teams). */

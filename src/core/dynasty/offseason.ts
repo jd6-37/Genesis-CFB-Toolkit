@@ -25,7 +25,8 @@ import { COACH_RATINGS, type DCoach } from './coaches';
 import { developmentBoost, headCoach, recruitingLift, simNudges, transferFactor } from './coachEffects';
 import { pollSet, preseasonPoll } from './poll';
 import { seasonReports } from './walshStore';
-import { writeReports } from '../walshReports';
+import { hasReport, writeOneReport, writeReports } from '../walshReports';
+import { newInSlot, newTeamWalsh } from './walshNewTeam';
 import { fineSetBytes, putFineOffsets } from './fine';
 import { applyKits } from './kit';
 import { lastGames, makeSchedule, RELEASE_CONF_WEEKS, rivalriesOf, scheduleSet, seasonDivisions } from './schedule';
@@ -1116,6 +1117,11 @@ export function seasonRom(d: Dynasty, season: DSeason, rom: Uint8Array, now = Da
   // The season's Walsh Reports (walshStore.ts), every team, from the second season on.
   const reports = seasonReports(d, season);
   if (reports) writeReports(out.data, new Map(reports.map((x, t) => [t, x.report])));
+  else {
+    // The first season keeps the ROM's reports (a game team in another team's place brings its own: moveTeam),
+    // but a custom team gets one (H-080).
+    for (let t = 0; t < d.teams.length; t++) if (d.teams[t].custom && newInSlot(d, season, t) && hasReport(out.data, t)) writeOneReport(out.data, t, newTeamWalsh(d, season, t));
+  }
   fixChecksums(out.data, out.game);
   return out.data;
 }

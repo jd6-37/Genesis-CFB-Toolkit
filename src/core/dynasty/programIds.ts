@@ -3,6 +3,7 @@
 
 import type { DSeason, DTeam, Dynasty } from './model';
 import type { CustomTeam } from '../designer/team';
+import type { OwnUniforms, TeamKit } from '../kits';
 import { academicGrade, gradeValue } from './academics';
 
 export const AWAY_BASE = 1000;
@@ -27,7 +28,13 @@ export interface DAway {
   /** Its prestige stars and academic grade when it left. */
   prestige: number;
   academics?: string;
+  /** Its uniforms when it left (H-080: they come back with it): its own home and away, its alternates for the
+   *  controller screen, and whether it wears white at home. */
+  uniforms?: SlotUniforms;
 }
+
+/** A team's uniforms as the dynasty keeps them for its slot (kit.ts: ownEdits, kitEdits, whiteHome). */
+export interface SlotUniforms { own?: OwnUniforms; kit?: TeamKit; whiteHome?: boolean }
 
 /** A season's program in a slot. */
 export const idIn = (season: DSeason, slot: number) => season.slotTeam?.[slot] ?? slot;

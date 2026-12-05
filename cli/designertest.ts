@@ -11,6 +11,9 @@ import { buildRom, defaultSlot } from '../src/core/build';
 import { unzipRom } from '../src/core/romfile';
 import { artFromSprites, trimArt, type Art } from '../src/core/designer/art';
 import { blockBytes, teamFromBw, teamFromCf, type CustomTeam } from '../src/core/designer/team';
+import { ktabOf, readKits } from '../src/core/kits';
+import { hasReport, readReport, readReports } from '../src/core/walshReports';
+import { newTeamReport } from '../src/core/designer/walshNew';
 import { moveTeam, PACK, PACK94, SEASON_TABLES, writeTeam } from '../src/core/designer/write';
 import { helmetFrom, wordmarkFromName } from '../src/core/designer/make';
 import { readTeamFile, teamFile } from '../src/core/designer/teamFile';
@@ -202,6 +205,8 @@ function moveChecks(ed: string, rom: Uint8Array, pairs: [number, number][], team
     ok(same(artFromSprites(a.helmet.tiles, a.helmet.groups[0]), artFromSprites(b.helmet.tiles, b.helmet.groups[0])), `${ed}: ${a.school} → ${to}: helmet`);
     const T = SEASON_TABLES;
     ok(rw(out, T.endZone + 2 * to) === rw(rom, T.endZone + 2 * from) && rl(out, T.stunt + 4 * to) === rl(rom, T.stunt + 4 * from), `${ed}: ${a.school} → ${to}: end zone and card stunt`);
+    if (from < readKits(rom).length && to < readKits(rom).length) ok(JSON.stringify(readKits(out)[to]) === JSON.stringify(readKits(rom)[from]), `${ed}: ${a.school} → ${to}: its alternate uniforms`);
+    if (hasReport(rom, from) && hasReport(rom, to)) ok(readReport(out, to).offense.trimEnd() === readReport(rom, from).offense.trimEnd(), `${ed}: ${a.school} → ${to}: its Walsh Report`);
     const x = rl(out, BW_TABLE + 4 * to), x0 = rl(rom, BW_TABLE + 4 * to);
     ok(out.subarray(x + rw(out, x), x + rw(out, x) + 0x80).join() === rom.subarray(x0 + rw(rom, x0), x0 + rw(rom, x0) + 0x80).join(), `${ed}: ${a.school} → ${to}: the slot's roster kept`);
   }
@@ -217,6 +222,16 @@ function seasonTableChecks(ed: '2026' | '1994', rom: Uint8Array, slot: number, c
   ok(rl(out, T.stunt + 4 * slot) === T.genericStunt, `${ed}: the generic card stunt`);
   ok([0, 1, 2].map((i) => rw(out, T.cheer[ed] + 6 * slot + 2 * i)).join() === [0x0eee, 0x0222, 0x0444].join(), `${ed}: card stunt colors written`);
   ok(T.shortNames.every((at) => !shorts(out, at).includes(slot) && shorts(out, at).length === shorts(rom, at).length), `${ed}: its old short names off, the others kept`);
+  // alternate uniforms and the Walsh Report (H-080, 2026-12-05)
+  const kit = { helmets: [[0x0e00, 0x0a00, 0x0eee]], dark: [], white: [[0x0e00, 0x0eee, 0x0ccc, 0x0aaa]], pants: [], whiteHome: true };
+  const walsh = newTeamReport({ school: ct.school, nickname: ct.nickname, coach: 'Joe Smith', offense: 3, defense: 1, players: [{ pos: 'QB', number: 7, ovr: 80 }, { pos: 'LDE', number: 91, ovr: 84 }] });
+  const k2 = writeTeam(rom, slot, { ...ct, kit, walsh });
+  ok(JSON.stringify(readKits(k2)[slot]) === JSON.stringify(kit), `${ed}: alternate uniforms written`);
+  ok(readKits(k2).every((k, i) => i === slot || JSON.stringify(k) === JSON.stringify(readKits(rom)[i])), `${ed}: other teams' alternate uniforms unchanged`);
+  ok(JSON.stringify(readKits(out)[slot]) === JSON.stringify({ helmets: [], dark: [], white: [], pants: [], whiteHome: false }), `${ed}: no alternates = the replaced team's cleared`);
+  const rep = readReport(k2, slot);
+  ok(rep.offense.trimEnd() === walsh.offense && rep.defense.trimEnd() === walsh.defense, `${ed}: Walsh Report written`);
+  ok(readReports(k2).every((r, i) => i === slot || (r.offense === readReports(rom)[i].offense && r.defense === readReports(rom)[i].defense)), `${ed}: other Walsh Reports unchanged`);
   for (const [at, n] of [[T.endZone, 2], [T.stunt, 4], [T.cheer[ed], 6]] as const) {
     let same = true;
     for (let k = 0; k < 140 * n; k++) if (Math.floor(k / n) !== slot && out[at + k] !== rom[at + k]) same = false;
@@ -251,7 +266,7 @@ if (path94) {
       const allowed: [number, number][] = [[old, old + oldLen], [x, x + len], [BW_TABLE + 4 * slot, BW_TABLE + 4 * slot + 4], [0x18e, 0x190], [0x1e6430, 0x1e6434],
         [T.endZone + 2 * slot, T.endZone + 2 * slot + 2], [T.stunt + 4 * slot, T.stunt + 4 * slot + 4], [T.cheer['1994'] + 6 * slot, T.cheer['1994'] + 6 * slot + 6],
         ...T.shortNames.map((a) => [a, a + 6 * 60] as [number, number])];
-      const ratingsOk = (k: number) => k >= 0x218000 && k < 0x218400; // Elevated's OVR table
+      const ratingsOk = (k: number) => (k >= 0x218000 && k < 0x218400) || (k >= ktabOf(r94).at && k < ktabOf(r94).at + ktabOf(r94).size); // Elevated's OVR table; the uniforms table (the slot's alternates cleared)
       let bad = -1;
       for (let k = 0; k < r94.length; k++) if (out[k] !== r94[k] && !allowed.some(([a, b]) => k >= a && k < b) && !ratingsOk(k)) { bad = k; break; }
       ok(bad < 0, `1994 (${slot}): nothing else changed${bad >= 0 ? ` (first at ${bad.toString(16)})` : ''}`);

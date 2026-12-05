@@ -2,6 +2,13 @@
 // game in place of one of its teams. Steps: Start, Names and colors, Logo and art, Uniforms, Replace a team. A custom
 // team always replaces a team (user, 2026-12-04); it takes that team's place: conference, schedule, players and fight
 // song. Works on the original game and its 36-team patches and both Season Editions (2026 and 1994).
+import { emptyKit, hasKits, readKitSprite } from '../../core/kits';
+import { KitParts } from '../styles/KitParts';
+import { DEFENSE, OFFENSE, parseStyle, readStyle, styleProblems } from '../../core/styles';
+import { newTeamReport, sideOf, type NewTeamPlayer } from '../../core/designer/walshNew';
+import { hasReport, showReport } from '../../core/walshReports';
+import type { Report } from '../../core/walsh';
+import { WalshField } from '../walsh/WalshEditor';
 import { useMemo, useState } from 'react';
 import { CF96_RECORDS, parseCf97, type CfTeam } from '../../core/cf97';
 import { unzipRom } from '../../core/romfile';
@@ -21,8 +28,8 @@ import { PixelEditor, type PixelTool } from '../../ui/pixelEditor';
 import { SpriteCanvas, Swatch, UniformEditor } from '../../components';
 import { HelmetBuilder } from './HelmetBuilder';
 import { convertPicture } from '../../core/designer/convert';
-import { makeRoster, madeOverall, ROSTER_STYLES, teamStrengths, type RosterStyle } from '../../core/designer/roster';
-import { detectGame, jerseyNumber, openRosterRom, teamLayout } from '../../core/rosterRom';
+import { makeRoster, madeOverall, ROSTER_STYLES, teamStrengths, type MadePlayer, type MadeRoster, type RosterStyle } from '../../core/designer/roster';
+import { detectGame, jerseyNumber, openRosterRom, readPlayer, teamLayout, type RosterRom } from '../../core/rosterRom';
 import './designer.css';
 
 const STEPS = ['Start', 'Names and colors', 'Logo and art', 'Uniforms', 'Replace a team'];
@@ -91,9 +98,9 @@ export function DesignerTool({ rom, cf, onFiles = () => {}, onDownload = () => {
         <Steps label="Design a team" steps={steps.map((label, i) => ({ label, href: team && i !== step ? `#design-${i}` : undefined }))} current={step} />
       </div>
       {step === 0 && <StartStep bwTeams={bwTeams} cf={cf} onFiles={onFiles} onStart={(t) => { setTeam(t); go(1); }} />}
-      {team && step === 1 && <NamesStep team={team} put={put} />}
+      {team && step === 1 && <NamesStep team={team} put={put} dynasty={!!onUse} />}
       {team && step === 2 && <ArtStep team={team} put={put} />}
-      {team && step === 3 && <UniformStep team={team} put={put} />}
+      {team && step === 3 && <UniformStep team={team} put={put} rom={rom} />}
       {team && onUse && step === steps.length - 1 && teamProblems(team).length > 0 && <Note kind="error">{teamProblems(team).join(' ')}</Note>}
       {team && !onUse && step === 4 && <ReplaceStep team={team} rom={rom} bwTeams={bwTeams} onDownload={onDownload} onEdit={onEdit} />}
       {!team && onCancel && <div className="des-actions"><Button variant="link" onClick={onCancel}>Cancel</Button></div>}
@@ -184,7 +191,8 @@ function StartStep({ bwTeams, cf, onFiles, onStart }: { bwTeams: BwTeam[]; cf?: 
   );
 }
 
-function NamesStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomTeam>) => void }) {
+function NamesStep({ team, put, dynasty }: { team: CustomTeam; put: (p: Partial<CustomTeam>) => void; dynasty: boolean }) {
+  const keep = 'keep';
   return (
     <section className="des-step des-two" aria-label="Names and colors">
       <div className="des-fields">
@@ -192,6 +200,13 @@ function NamesStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomTea
         <Field label="Nickname" value={team.nickname} maxLength={MAX_LEN.nickname} onChange={(v) => put({ nickname: v })} />
         <Field label="City" value={team.city} maxLength={MAX_LEN.city} onChange={(v) => put({ city: v })} />
         <p className="des-dim">The stadium says “Welcome to {team.city || 'your city'}.” Letters, numbers, spaces and . , &amp; ' - only.</p>
+        {!dynasty && <Field label="Head coach" value={team.coach ?? ''} maxLength={30} onChange={(v) => put({ coach: v || undefined })} />}
+        {!dynasty && <p className="des-dim">For the Walsh Report only: the game doesn't show coaches.</p>}
+        <div className="des-row">
+          <Select label="Offense" value={team.offense ?? keep} options={[{ value: keep, label: "The replaced team's" }, ...OFFENSE.map((o) => ({ value: o, label: o }))]} onChange={(v) => put({ offense: v === keep ? undefined : v })} />
+          <Select label="Defense" value={team.defense ?? keep} options={[{ value: keep, label: "The replaced team's" }, ...DEFENSE.map((o) => ({ value: o, label: o }))]} onChange={(v) => put({ defense: v === keep ? undefined : v })} />
+        </div>
+        <p className="des-dim">The plays the CPU calls for this team, as on the Teams tab. The Walsh Report mentions them.</p>
       </div>
       <div className="des-fields">
         <SubHead>Team palette</SubHead>
@@ -319,7 +334,10 @@ function ArtStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomTeam>
   );
 }
 
-function UniformStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomTeam>) => void }) {
+function UniformStep({ team, put, rom }: { team: CustomTeam; put: (p: Partial<CustomTeam>) => void; rom?: OpenedRom }) {
+  const kits = !!rom && hasKits(rom.data);
+  const sprite = useMemo(() => (rom && kits ? readKitSprite(rom.data) : null), [rom, kits]);
+  const kit = team.kit ?? emptyKit();
   return (
     <section className="des-step" aria-label="Uniforms">
       <div className="des-two">
@@ -334,8 +352,35 @@ function UniformStep({ team, put }: { team: CustomTeam; put: (p: Partial<CustomT
         ))}
       </div>
       <p className="des-dim">Facemasks are white for every team. The cheerleaders' card colors show with the game's GO TEAM! card stunt.</p>
+      <SubHead>Alternate uniforms</SubHead>
+      {kits ? (
+        <>
+          <p className="des-dim">Extra helmets, jerseys and pants {team.school || 'your team'} can pick on the controller screen (Y on a 6-button pad). The replaced team's alternates don't come with it: these are {team.school || 'your team'}'s own.</p>
+          <Select label="Home jersey" value={kit.whiteHome ? 'white' : 'dark'} options={[{ value: 'dark', label: 'Dark at home' }, { value: 'white', label: 'White at home' }]} onChange={(v) => put({ kit: { ...kit, whiteHome: v === 'white' } })} />
+          <KitParts kit={kit} own={{ home: team.home, away: team.away }} sprite={sprite} name={team.school || 'Your team'} put={(k) => put({ kit: { ...k, whiteHome: kit.whiteHome } })} putOwn={(o) => put({ home: o.home, away: o.away })} />
+        </>
+      ) : (
+        <p className="des-dim">{rom ? 'This ROM has no alternate uniforms: only the 2026 and 1994 Season Editions have them.' : 'Alternate uniforms come with the 2026 and 1994 Season Editions: load one in the Patch tab to design them.'}</p>
+      )}
     </section>
   );
+}
+
+/** The Replace step's Walsh Report: the new team's, from its coach, styles and best players (walshNew.ts). */
+function writeNewReport(rom: Uint8Array, rr: RosterRom, slot: number, team: CustomTeam, made: MadeRoster | undefined, variant: number): Report {
+  const labels = teamLayout(rr, slot);
+  const players: NewTeamPlayer[] = labels.flatMap((def) => {
+    if (!sideOf(def.label)) return [];
+    const m: MadePlayer = made?.players.find((p) => p.slot === def.slot) ?? (() => { const p = readPlayer(rr, slot, def.slot); return { slot: def.slot, numberByte: p.numberByte, fine: p.ratings.map((r) => r * 16 + 8) }; })();
+    return [{ pos: def.label, number: jerseyNumber(m.numberByte), ovr: madeOverall(rr, m) }];
+  });
+  let st: { offense: number; defense: number } | null = null;
+  try { if (!styleProblems(rom).length) st = readStyle(rom, slot); } catch { st = null; }
+  const style = (k: 'offense' | 'defense') => { const v = team[k]; try { return v !== undefined ? parseStyle(k, v) : st?.[k]; } catch { return st?.[k]; } };
+  return newTeamReport({
+    school: team.school, nickname: team.nickname, coach: team.coach, offense: style('offense'), defense: style('defense'), players,
+    level: designerRomOf(rom) === '2026' ? 'the FBS' : 'Division I-A', variant,
+  });
 }
 
 function ReplaceStep({ team, rom, bwTeams, onDownload, onEdit }: { team: CustomTeam; rom?: OpenedRom; bwTeams: BwTeam[]; onDownload: NonNullable<DesignerProps['onDownload']>; onEdit: NonNullable<DesignerProps['onEdit']> }) {
@@ -345,6 +390,8 @@ function ReplaceStep({ team, rom, bwTeams, onDownload, onEdit }: { team: CustomT
   const [strength, setStrength] = useState(50);
   const [style, setStyle] = useState<RosterStyle>('balanced');
   const [seed, setSeed] = useState(1);
+  const [variant, setVariant] = useState(0);
+  const [ownWalsh, setOwnWalsh] = useState<Report | null>(null);
   const rr = useMemo(() => { try { return rom ? openRosterRom(rom.data) : null; } catch { return null; } }, [rom]);
   const strengths = useMemo(() => (rr ? teamStrengths(rr) : []), [rr]);
   if (!rom || !bwTeams.length) return <section className="des-step"><Note>Load your Bill Walsh College Football '95 ROM in the Patch tab: the original game, a 36-team patch or the 2026 Season Edition.</Note></section>;
@@ -355,9 +402,14 @@ function ReplaceStep({ team, rom, bwTeams, onDownload, onEdit }: { team: CustomT
   const labels = rr && s >= 0 ? teamLayout(rr, s) : [];
   const replaced = s >= 0 ? bwTeams[s] : null;
   const fileName = () => rom.name.replace(/\.(md|bin|gen|zip)$/i, '') + ` [${team.school}].md`;
+  // The Walsh Report (H-080, user 2026-12-05): written from the team, its coach, its styles and its best players
+  // (the made ones, or the kept ones), editable; "Write it again" picks other wordings.
+  const written = s >= 0 && rr ? writeNewReport(rom.data, rr, s, team, made, variant) : null;
+  const walsh = ownWalsh ?? written;
+  const placed = walsh ? { ...team, walsh } : team;
   const build = (then: (name: string, data: Uint8Array) => void) => {
     setError(null);
-    try { then(fileName(), writeTeam(rom.data, s, team, made)); } catch (e) { setError((e as Error).message); }
+    try { then(fileName(), writeTeam(rom.data, s, placed, made)); } catch (e) { setError((e as Error).message); }
   };
   return (
     <section className="des-step" aria-label="Replace a team">
@@ -385,6 +437,14 @@ function ReplaceStep({ team, rom, bwTeams, onDownload, onEdit }: { team: CustomT
                 </div>
               )}
             </>
+          )}
+          {walsh && written && hasReport(rom.data, s) && (
+            <div className="des-fields">
+              <WalshField team={team.school} value={showReport(walsh)} original={showReport(written)} edited={!!ownWalsh} trims={[]}
+                onSave={(r) => setOwnWalsh(r.offense === written.offense && r.defense === written.defense ? null : r)}
+                hint={`Written for ${team.school || 'your team'} from its coach, its styles and its best players.`} originalLabel="Back to the written report" />
+              {!ownWalsh && <div className="des-row"><Button variant="quiet" onClick={() => setVariant((v) => v + 1)}>Write it again</Button></div>}
+            </div>
           )}
           {problems.map((p) => <Note key={p} kind="error">{p}</Note>)}
           {s >= 0 && !problems.length && <Note kind="ok">It fits: {blockBytes(team).toLocaleString('en-US')} bytes.</Note>}

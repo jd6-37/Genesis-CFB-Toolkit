@@ -11,6 +11,8 @@
 // - Both Season Editions also get the team's end zone (EZT), its card-stunt colors (the generic stunt) and no old
 //   short names (the score box and bracket tables), the ROM lane's reply 2 and 3.
 
+import { emptyKit, hasKits, kitIssues, ktabOf, readKits, writeKits, type TeamKit } from '../kits';
+import { hasReport, readReport, reportProblems, showReport, writeOneReport, writeRawReport as putOwnReport } from '../walshReports';
 import { rl, rw, wl, ww } from '../bytes';
 import { BW_TABLE, parseBw95, type BwTeam } from '../bw95';
 import { buildRom, fixChecksums, type SlotConfig } from '../build';
@@ -114,6 +116,7 @@ export function writeProblems(rom: Uint8Array, slot: number, t: CustomTeam): str
       if (n > rw(rom, b)) out.push(`The team needs ${n} bytes; this slot has ${rw(rom, b)}. Pick another team to replace, or use fewer tiles.`);
     }
   }
+  if (t.walsh) out.push(...reportProblems(showReport(t.walsh)).map((p) => `Walsh Report: ${p}`));
   return out;
 }
 
@@ -155,15 +158,30 @@ function writeTeamOnly(rom: Uint8Array, slot: number, t: CustomTeam): Uint8Array
       home: t.home, away: t.away, endZone: t.endZone, celebration: t.celebration,
       offense: t.offense, defense: t.defense, ovr: t.ovr, weather: t.weather,
     };
-    return buildRom(rom, bw, [asCfTeam(t, index)], [sc]).rom;
+    const built = buildRom(rom, bw, [asCfTeam(t, index)], [sc]).rom;
+    if (t.walsh) { writeOneReport(built, slot, t.walsh); fixChecksums(built); }
+    return built;
   }
   const out = rom.slice();
   if (designerRomOf(rom) === '1994') write1994(out, slot, designed(t));
   else writeWide(out, slot, designed(t));
   seasonTables(out, slot, { endZone: t.endZone, celebration: t.celebration }, designerRomOf(rom) as '2026' | '1994');
   rateAndStyle(out, slot, t);
+  putKit(out, slot, t.kit ?? emptyKit());
+  if (t.walsh && hasReport(out, slot)) writeOneReport(out, slot, t.walsh);
   fixChecksums(out);
   return out;
+}
+
+/** A team's alternate uniforms into the Season Editions' table (the replaced team's go; kits.ts). */
+function putKit(d: Uint8Array, slot: number, kit: TeamKit) {
+  if (!hasKits(d)) return;
+  const kits = readKits(d);
+  if (slot >= kits.length) return; // the 1994 historic teams aren't in the table
+  kits[slot] = kit;
+  const issues = kitIssues(kits, undefined, ktabOf(d).size);
+  if (issues.length) throw new Error(`Alternate uniforms: ${issues[0]}`);
+  writeKits(d, kits);
 }
 
 function blockAt(d: Uint8Array, i: number) { return rl(d, BW_TABLE + 4 * i); }
@@ -293,6 +311,9 @@ export function moveTeam(rom: Uint8Array, slot: number, src: Uint8Array, srcSlot
     celebration: [0, 1, 2].map((i) => rw(src, T.cheer[kind] + 6 * srcSlot + 2 * i)),
     stunt: rl(src, T.stunt + 4 * srcSlot),
   }, kind);
+  // its alternate uniforms and Walsh Report go with it
+  if (hasKits(src) && srcSlot < readKits(src).length) putKit(out, slot, readKits(src)[srcSlot]);
+  if (hasReport(src, srcSlot) && hasReport(out, slot)) putOwnReport(out, slot, readReport(src, srcSlot));
   fixChecksums(out);
   return out;
 }

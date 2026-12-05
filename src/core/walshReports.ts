@@ -34,6 +34,8 @@ export const cleanText = (s: string) =>
 
 // The 138-team edition has its own paragraph table (src/core/walshWide.ts); same paragraph order.
 const paragraphs = (rom: Uint8Array) => (isWide(rom) ? readWideWalsh(rom) : readWalsh(rom));
+/** Whether a team has a Walsh Report in this ROM (the 1994 edition's historic teams have none). */
+export const hasReport = (rom: Uint8Array, slot: number) => reportParas(slot)[1] < paragraphs(rom).length;
 
 /** Sets reports in the text: the 36-team game's block in place (renames and trims as rewriteWalsh
  *  does them), or the 138-team edition's table. */
@@ -117,6 +119,21 @@ export function writeReports(rom: Uint8Array, reports: Map<number, Report>): num
     putReports(rom, all);
   } else rewriteWalsh(rom, [], reports);
   return long;
+}
+
+/** Sets one team's report and leaves every other report as it is (the Season Editions; the 36-team block
+ *  trims long reports as it always does: writeReports). For a team written by the Team Designer (H-080). */
+export function writeOneReport(rom: Uint8Array, slot: number, r: Report): void {
+  const p = reportProblems(showReport(r));
+  if (p.length) throw new Error(`Walsh Report ${slot + 1}: ${p.join(' ')}`);
+  if (isWide(rom)) putReports(rom, new Map([[slot, r]]));
+  else writeReports(rom, new Map([[slot, r]]));
+}
+
+/** A game team's own report, as it is (no checks: it may be longer than REPORT_LIMIT), into another slot of a
+ *  Season Edition (moveTeam). */
+export function writeRawReport(rom: Uint8Array, slot: number, r: Report): void {
+  if (isWide(rom)) putReports(rom, new Map([[slot, r]]));
 }
 
 /** Conference names written back as they were in `base`, so a renamed conference (the Season tab

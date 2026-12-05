@@ -7,6 +7,7 @@
 import type { DSeason, Dynasty } from './model';
 import { walshLeague, walshReport, walshText } from './walshGen';
 import { reportProblems, type Report } from '../walshReports';
+import { newInSlot, newTeamWalsh } from './walshNewTeam';
 
 /** Why the newest season's reports can't be changed (null if they can). */
 export function walshLock(d: Dynasty): string | null {
@@ -29,7 +30,7 @@ export function seasonReports(d: Dynasty, season: DSeason): SeasonReport[] | nul
   const v = season.walsh?.variants ?? {};
   const e = season.walsh?.edited ?? {};
   return d.teams.map((_, t) => {
-    const generated = walshReport(L, t, v[t] ?? 0);
+    const generated = newInSlot(d, season, t) ? newTeamWalsh(d, season, t, v[t] ?? 0) : walshReport(L, t, v[t] ?? 0);
     return { report: e[t] ?? generated, generated, edited: !!e[t] };
   });
 }
@@ -38,7 +39,8 @@ export function seasonReports(d: Dynasty, season: DSeason): SeasonReport[] | nul
 export function teamReport(d: Dynasty, season: DSeason, team: number): SeasonReport | null {
   const L = walshLeague(d, season);
   if (!L) return null;
-  const generated = walshReport(L, team, season.walsh?.variants?.[team] ?? 0);
+  const variant = season.walsh?.variants?.[team] ?? 0;
+  const generated = newInSlot(d, season, team) ? newTeamWalsh(d, season, team, variant) : walshReport(L, team, variant);
   const own = season.walsh?.edited?.[team];
   return { report: own ?? generated, generated, edited: !!own };
 }

@@ -2,7 +2,8 @@
 // seasons, play on, bring the old team back in place of another, and check the history follows each program.
 // npm run test:programs -- ELEVATED_2026_138
 import { loadRom, newDynasty, playSeason, runOffseason } from './dynastysim';
-import { AWAY_BASE, bringBack, idIn, incomingOf, replaceTeam, seasonTeams, slotIn, teamOf } from '../src/core/dynasty/programs';
+import { AWAY_BASE, bringBack, idIn, incomingOf, replaceTeam, seasonTeams, slotIn, teamOf, uniformsOf } from '../src/core/dynasty/programs';
+import { seasonReports } from '../src/core/dynasty/walshStore';
 import type { Dynasty } from '../src/core/dynasty/model';
 import { champions, seasonRecords, RECORD_STATS, teamHistory } from '../src/core/dynasty/derive';
 import { careerRecords, teamRecords } from '../src/core/dynasty/records';
@@ -24,7 +25,9 @@ const coachA = d.coaches?.find((c) => c.team === A)?.id;
 d = playSeason(d, rom, 1);
 
 // Season 1 offseason: a custom team takes A's place; A's coach goes with A.
-const custom = { ...teamFromBw(parseBw95(rom, 6)[5]), school: 'Alabama Tech', nickname: 'Comets', city: 'Huntsville' };
+const kit = { helmets: [[0x0e00, 0x0a00, 0x0eee]], dark: [], white: [], pants: [], whiteHome: true };
+const custom = { ...teamFromBw(parseBw95(rom, 6)[5]), school: 'Alabama Tech', nickname: 'Comets', city: 'Huntsville', kit, offense: 'Shotgun', defense: '4-3' };
+const uniA = uniformsOf(d, A);
 d = runOffseason(d, 11, { beforeDepth: (x) => replaceTeam(x, A, { team: { ...x.teams[A], school: 'Alabama Tech', nickname: 'Comets' }, custom }, { coach: 'stay', strength: 60, seed: 3 }) });
 ok(d.teams[A].school === 'Alabama Tech', 'the custom team holds the slot');
 ok(d.away?.length === 1 && d.away[0].team.school === nameA, `${nameA} is out of the game`);
@@ -43,7 +46,15 @@ if (coachA !== undefined) {
   ok(d.coaches!.some((x) => x.team === A && x.status === 'coach'), 'the new team has a head coach');
 }
 ok(teamOf(d, awayA).school === nameA, 'teamOf finds the away team');
+ok(!d.romUniforms || JSON.stringify(d.away![0].uniforms) === JSON.stringify(uniA), `${nameA}'s uniforms saved with it`);
+ok(!d.romUniforms || (JSON.stringify(d.kitEdits?.[A]?.helmets) === JSON.stringify(kit.helmets) && d.whiteHome?.[A] === true && d.ownEdits?.[A]?.home.join() === custom.home.join()), 'the custom team wears its own uniforms');
 
+{
+  const reps = seasonReports(d, d.seasons[1]);
+  const all = seasonReports(d, d.seasons[1]);
+  ok(!!reps && /joins|debut|new to/.test(reps[A].report.offense) && reps[A].report.offense.includes('Alabama Tech'), `season 2: Alabama Tech's Walsh Report is a new team's (${reps?.[A].report.offense.slice(0, 70)})`);
+  ok(!!all && all.every((r, t) => t === A || !/joins the FBS|FBS debut/.test(r.report.offense)), 'season 2: the other teams\' reports as before');
+}
 d = playSeason(d, rom, 2);
 // Season 2 offseason: A comes back, in place of B, its players a season older.
 d = runOffseason(d, 12, { beforeDepth: (x) => bringBack(x, awayA, B, { roster: 'aged', strength: 50, seed: 4, coach: 'pool' }) });
@@ -55,7 +66,13 @@ ok(seasonTeams(d, d.seasons[1])[A].school === 'Alabama Tech', 'season 2 shows th
 ok(seasonTeams(d, d.seasons[2])[B].school === nameA, 'season 3 has it in B');
 ok(!d.players.some((p) => p.status === 'away' && p.awayWith === awayA), 'no player is left away with it');
 const backRoster = d.players.filter((p) => p.team === B && p.status === 'active').length;
+{
+  const reps = seasonReports(d, d.seasons[2]);
+  ok(!!reps && /back in|returns to/.test(reps[B].report.offense) && reps[B].report.offense.includes(nameA), `season 3: ${nameA} is back (${reps?.[B].report.offense.slice(0, 80)})`);
+  ok(!!reps && !/joins|debut|back in|returns to/.test(reps[A].report.offense), 'season 3: Alabama Tech gets a regular report');
+}
 ok(backRoster > 40, `it has a full roster (${backRoster})`);
+ok(!d.romUniforms || JSON.stringify(uniformsOf(d, B)) === JSON.stringify(uniA), `${nameA} wears its own uniforms in B`);
 if (coachA !== undefined) ok(d.coaches!.find((x) => x.id === coachA)!.team === B, 'its coach came back with it');
 d = playSeason(d, rom, 3);
 ok(d.seasons.length === 3, 'three seasons played');
