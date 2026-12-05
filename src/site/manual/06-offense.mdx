@@ -34,6 +34,29 @@ The first two rows are new in Elevated <New />: **Singleback, SB 3WR, SB 4WR, Pi
 
 **Option sweeps** <New />: NEAR's HB TS. SWEEP and FAR's HB TOSS SWP. run the same way as before, but they are options now: the quarterback keeps the ball unless you press <Btn k="C" /> to pitch.
 
+**Nine famous plays** <New />: each sits in place of one of the original game's plays on its formation's page (that play is still in the other formations), and the computer calls them too.
+
+| Formation | Play | What it is |
+|---|---|---|
+| 4 WR | FOUR VERTS | Four receivers on streaks |
+| TRIPS | PA CROSSERS | Play action: the tight end on a shallow cross, the slot on a deep cross to the far side, the outside receivers deep; the halfback fakes and leaks to the other flat |
+| EMPTY | MESH POST | The two slots run drags at two depths that cross in the middle, with a post, a wheel and a go |
+| SB 3WR | DAGGER | The slot runs the seam with the split end's dig at about 14 yards under it; the tight end runs a corner, the flanker a 5-yard in |
+| SB 4WR | DRIVE POST | A shallow drag with a dig from the other side over it, a deep post on the drag side and a go; the halfback checks, then releases to the flat |
+| SB 4WR | TEXAS | The halfback runs an angle around the end of the line and back inside, with a deep post, a 5-yard out, a hitch and a go |
+| SINGLEBACK | STICK | A 5-yard hitch (the stick), a deep post, a 12-yard comeback and a go; the halfback to the flat |
+| NEAR | Y-SAIL | Rollout: a corner, a flat and a go on one side, a deep dig from the other |
+| SINGLEBACK | HB STRETCH | Outside zone: the quarterback opens to the play side and hands off, the halfback heads for the edge behind the tight end, and the line steps to the play side |
+
+**Backs as receivers** <New /> <Six />: on these plays a back is the X or Y receiver, so you can throw to him with <Btn k="X" /> or <Btn k="Y" />. On a 3-button pad the plays run the same way.
+
+- **PRO FORM:** CROSS PASS (fullback to the left flat), HOOK OUTS (both backs), RLLOUT PASS (halfback swings right), ALL IN, QUICK POSTS (fullback swings left) and PLAY ACTION (halfback to the right flat after his fake step).
+- **TEE:** the fullback lines up in the middle, behind the quarterback, with a halfback on each side. QB BOOT (left halfback to the flat ahead of the boot), CURLS and TE OUT (right halfback to the flat; in TE OUT the left tight end runs a go). The run plays are named after the back who carries: FB LEAD L. and FB LEAD R., HB COUNTER, HB TOSS R.
+- **TRAP ROLLOUT P.:** send the right wingback in motion and he runs a wheel as the X receiver: out to the flat on the rollout side, then up the sideline. Not sent in motion, he leads the way as a blocker.
+- **Check-release:** on PRO FORM HOOK OUTS and ALL IN and on TEE CURLS, the back steps toward his side, blocks a rusher for about a second, then runs his route.
+
+The computer's quarterback throws to these backs too.
+
 **Flip Play** keeps the offensive line on its side <New />: the backs and receivers swap sides, and the five linemen stay where they are and block the mirrored play.
 
 ## Before the snap
@@ -49,7 +72,7 @@ The first two rows are new in Elevated <New />: **Singleback, SB 3WR, SB 4WR, Pi
 ]} />
 
 <Controls rows={[
-  [['X'], 'Hold: each receiver’s button, jersey number and route above his head, and the play’s diagram', 'new six'],
+  [['X'], 'Hold: each receiver’s button, jersey number and route above his head, and the play’s diagram. On a run play, the jersey numbers of the backs and receivers', 'new six'],
   [['Y'], 'Hot route menu (pass plays)', 'new six'],
 ]} />
 
@@ -60,7 +83,8 @@ The first two rows are new in Elevated <New />: **Singleback, SB 3WR, SB 4WR, Pi
 - The I-Form fullback takes a short shift to the side you press, at his depth.
 - A tight end on the line sent toward the sideline goes to the slot on his side, and the receiver outside him steps up to the line.
 - **Several motions in a row:** once the man in motion has stopped (at the end of his motion, or back on his spot), up and down pick the next man, or the same one again. Only one man moves at a time.
-- Goal Line and Tee formations have no motion, and the ball carrier can't go in motion.
+- **Tee:** a back sent left or right goes straight up to one step off the line, then across to a wideout spot outside the tight end, so the tight end stays an eligible receiver. A second back sent the same way stops in the slot. If the quarterback or another back is in his way, he steps aside first.
+- Goal Line has no motion, and the ball carrier can't go in motion.
 
 **Audibles:** when you don't like what the defense shows, change the play at the line. Press <Btn k="A" />, then the button of the audible you want, then <Btn k="C" /> to snap. Each team has three; set yours in the pregame or on the pause menu (chapter 4).
 
@@ -71,17 +95,19 @@ The first two rows are new in Elevated <New />: **Singleback, SB 3WR, SB 4WR, Pi
 <Six /> <New /> Before the snap on a pass play, you can change one receiver's route:
 
 1. Press <Btn k="Y" />. "Hot Route" and "Z = CANCEL" show at the top right, and every receiver shows his button, number and route.
-2. Press the receiver's button: <Btn k="A" />, <Btn k="B" />, <Btn k="C" />, <Btn k="X" /> or <Btn k="Y" />. Only he stays marked.
+2. Press the receiver's button: <Btn k="A" />, <Btn k="B" />, <Btn k="C" />, <Btn k="X" /> or <Btn k="Y" />. Only he stays marked, and his routes and their buttons are listed under "Z = CANCEL".
 3. Pick his route:
 
-| Press | Receiver or tight end | Back in the backfield |
+| Press | Receiver, tight end, or a back in the slot or out wide | Back in the backfield |
 |---|---|---|
 | Up | Streak | Wheel |
 | Toward his sideline | Out | Swing |
 | Toward the middle | Slant | Angle |
-| Down | Curl | Check-release (waits, then runs to the flat) |
+| Down | Curl | Check-release (steps toward his side, blocks a rusher for about a second, then runs to the flat) |
 | <Btn k="Y" /> | Drag | Screen |
 | <Btn k="C" /> | Block | Block |
+
+A back sent in motion to the slot or out wide gets the receivers' routes. A back straight behind the quarterback has no side of his own: left or right is a swing that way. His check-release and wheel go away from the strong side of the formation (the side with the only tight end on the line, or else the side with more players on the line). If two such backs both get a check-release or a wheel, the second goes the other way from the first.
 
 <Btn k="Z" /> cancels at either step. Picking the receiver's hot route again puts him back on the called route. Inside the 12-yard line the streak becomes a fade, and the out and the curl break shorter. Flip Play and the flip at the line mirror hot routes; an audible or the next play clears them. Hold <Btn k="X" /> to check them: the route above each receiver shows his hot route, while the diagram top right still shows the called play. While the menu is open, the other buttons and the snap do nothing.
 
